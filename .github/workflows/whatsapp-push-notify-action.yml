@@ -3,17 +3,20 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@master
-      - name: whatsapp-notify
-        id: whatsapp-notify
+      - uses: actions/checkout@v4
+
+      - name: WhatsApp notify
         env:
-          account_sid: ${{ secrets.account_sid }}
-          auth_token: ${{ secrets.auth_token }}
-          to_whatsapp_no: ${{ secrets.to_whatsapp_no }}
+          TWILIO_SID: ${{ secrets.account_sid }}
+          TWILIO_TOKEN: ${{ secrets.auth_token }}
+          TO: ${{ secrets.to_whatsapp_no }}
+        run: |
+          curl -sS --fail-with-body -X POST "https://api.twilio.com/2010-04-01/Accounts/$TWILIO_SID/Messages.json" \
+            --data-urlencode "From=whatsapp:+14155238886" \
+            --data-urlencode "To=whatsapp:$TO" \
+            --data-urlencode "Body=Push to ${{ github.repository }} by ${{ github.actor }}" \
+            -u "$TWILIO_SID:$TWILIO_TOKEN"
 
-
-        uses: ishween/whatsapp-push-notify-action@master
-      
-      - name : Run
+      - name: Run
         run: |
           echo 'Start!'
