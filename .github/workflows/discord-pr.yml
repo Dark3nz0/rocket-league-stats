@@ -1,0 +1,49 @@
+name: Notify Discord on PR
+
+on:
+  pull_request:
+    types: [opened, ready_for_review, closed]
+
+jobs:
+  notify:
+    # Skip if the PR was closed without being merged (optional)
+    if: github.event.action != 'closed' || github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send Discord Notification
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          PR_AUTHOR: ${{ github.actor }}
+          REPO_NAME: ${{ github.repository }}
+          ACTION: ${{ github.event.action }}
+          IS_MERGED: ${{ github.event.pull_request.merged }}
+        run: |
+          if [ "$IS_MERGED" == "true" ]; then
+            STATUS="Merged"
+            COLOR=10181046 # Purple
+          elif [ "$ACTION" == "ready_for_review" ]; then
+            STATUS="Ready for Review"
+            COLOR=3447003  # Blue
+          else
+            STATUS="Opened"
+            COLOR=3066993  # Green
+          fi
+
+          # Safely construct JSON payload using jq
+          PAYLOAD=$(jq -n \
+            --arg title "PR $STATUS: $PR_TITLE" \
+            --arg url "$PR_URL" \
+            --arg desc "Author: **$PR_AUTHOR** | Repo: \`$REPO_NAME\`" \
+            --argjson color "$COLOR" \
+            '{
+              embeds: [{
+                title: $title,
+                url: $url,
+                description: $desc,
+                color: $color
+              }]
+            }')
+
+          curl -H "Content-Type: application/json" -d "$PAYLOAD" "$DISCORD_WEBHOOK"
