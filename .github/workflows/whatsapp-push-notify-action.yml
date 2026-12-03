@@ -13,7 +13,12 @@ jobs:
           CONTENT_SID: ${{ secrets.content_sid }}
           PUSHER: ${{ github.actor }}
         run: |
+          if ! [[ "$CONTENT_SID" =~ ^HX[0-9a-f]{32}$ ]]; then
+            echo "content_sid secret is empty or not a valid HX... SID (length ${#CONTENT_SID})" >&2
+            exit 1
+          fi
           VARS=$(jq -cn --arg name "$PUSHER" '{"1": $name}')
+          echo "ContentVariables=$VARS"
           curl -sS --fail-with-body -X POST "https://api.twilio.com/2010-04-01/Accounts/$TWILIO_SID/Messages.json" \
             --data-urlencode "From=whatsapp:+14155238886" \
             --data-urlencode "To=whatsapp:$TO" \
