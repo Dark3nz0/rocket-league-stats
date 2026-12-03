@@ -10,11 +10,15 @@ jobs:
           TWILIO_SID: ${{ secrets.account_sid }}
           TWILIO_TOKEN: ${{ secrets.auth_token }}
           TO: ${{ secrets.to_whatsapp_no }}
+          CONTENT_SID: ${{ secrets.content_sid }}
+          PUSHER: ${{ github.actor }}
         run: |
+          VARS=$(jq -cn --arg name "$PUSHER" '{"1": $name}')
           curl -sS --fail-with-body -X POST "https://api.twilio.com/2010-04-01/Accounts/$TWILIO_SID/Messages.json" \
             --data-urlencode "From=whatsapp:+14155238886" \
             --data-urlencode "To=whatsapp:$TO" \
-            --data-urlencode "Body=Push to ${{ github.repository }} by ${{ github.actor }}" \
+            --data-urlencode "ContentSid=$CONTENT_SID" \
+            --data-urlencode "ContentVariables=$VARS" \
             -u "$TWILIO_SID:$TWILIO_TOKEN"
 
       - name: Run
