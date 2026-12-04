@@ -91,6 +91,7 @@ A bot is a `players` row with `is_bot`. It keeps individual stats, but team iden
 | `player_skill_ratings` | grade 0..5 per player, skill and date; history is kept, `v_player_skills_current` gives the latest |
 | `team_logos` kinds | `LOGO`, `SCENE` and the alternates `LOGO_ALT`, `SCENE_ALT` (a team's second logo / scene) |
 | `player_logos` | representative image of a player over time (same asset and no-overlap rules as team logos) |
+| `tournaments`, `tournament_formats`, `tournament_format_links` | side tournaments (no stats): name, formats, Challonge link, organizer, rules, logo |
 | `record_definitions` | the record catalogue with its `source`: DERIVED, NEEDS_DEFINITION, NEEDS_DATA |
 | `record_entries` | hand-entered claims (old record sheet and records the system cannot compute) |
 | `v_record_candidates`, `v_record_current` | every candidate value per derived record and the current holder(s) |
@@ -147,6 +148,7 @@ To change a definition, change the view in a new migration (`V2__...`) and the n
 Errors are RFC 7807 problem responses; overlapping dates or duplicates return 409.
 
 Added endpoints: `GET /skills`, `GET|PUT /players/{id}/skills[?history=true]`, `GET|POST /players/{id}/logos`, `GET /records[?source=]`, `POST /records/{code}/claims`. Rules: BR-SKILLS, BR-PLAYER-LOGO, BR-RECORDS, BR-SESSION in [BLUEPRINT](BLUEPRINT.md).
+Side tournaments: `GET|POST /tournaments`, `GET|PUT /tournaments/{id}` (BR-TOURNAMENT). Loaded by `migration/seed_tournaments.py`; player logos by `migration/import_player_logos.py`.
 
 ## 7. Extension points
 | To add | Do |

@@ -1,0 +1,112 @@
+package com.thursdayrl.api;
+
+import com.thursdayrl.assets.AssetService;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+
+/** Side tournaments: tracked for the record only, never with stats. */
+@RestController
+@RequestMapping("/api/v1/tournaments")
+public class TournamentController {
+
+    public record TournamentDto(Long id, String name, List<String> formats, String challongeUrl, String organizer,
+                                String rules, String logoUrl, LocalDate heldOn) {}
+    public record TournamentRequest(@NotBlank String name, List<String> formats, String challongeUrl, String organizer,
+                                    String rules, String logoUrl, LocalDate heldOn) {}
+
+    private static final String SELECT = """
+        SELECT t.id, t.name, t.challonge_url, t.organizer, t.rules, t.logo_asset_id, t.held_on,
+               COALESCE((SELECT array_to_string(array_agg(l.format_code ORDER BY l.format_code), ',')
+                         FROM tournament_format_links l WHERE l.tournament_id = t.id), '') AS formats
+        FROM tournaments t""";
+
+    private final NamedParameterJdbcTemplate jdbc;
+    private final AssetService assets;
+
+    public TournamentController(NamedParameterJdbcTemplate jdbc, AssetService assets) {
+        this.jdbc = jdbc; this.assets = assets;
+    }
+
+    @GetMapping
+    public List<TournamentDto> list(@RequestParam(required = false) String format) {
+        var all = jdbc.query(SELECT + " ORDER BY t.held_on DESC NULLS LAST, t.name", (rs, i) -> map(rs));
+        if (format == null || format.isBlank()) return all;
+        return all.stream().filter(t -> t.formats().contains(format.toUpperCase())).toList();
+    }
+
+    @GetMapping("/{id}")
+    public TournamentDto get(@PathVariable long id) {
+        var l = jdbc.query(SELECT + " WHERE t.id = :id", Map.of("id", id), (rs, i) -> map(rs));
+        if (l.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "tournament " + id);
+        return l.get(0);
+    }
+
+    @PostMapping
+    @Transactional
+    @ResponseStatus(HttpStatus.CREATED)
+    public TournamentDto create(@Valid @RequestBody TournamentRequest r) {
+        Integer dup = jdbc.queryForObject("SELECT COUNT(*) FROM tournaments WHERE lower(name) = lower(:n)",
+                Map.of("n", r.name().trim()), Integer.class);
+        if (dup != null && dup > 0) throw new ResponseStatusException(HttpStatus.CONFLICT, "tournament name exists");
+        checkFormats(r.formats());
+        Long id = jdbc.queryForObject("""
+            INSERT INTO tournaments (name, challonge_url, organizer, rules, logo_asset_id, held_on)
+            VALUES (:n, :u, :o, :r, :a, :d) RETURNING id""", params(r), Long.class);
+        setFormats(id, r.formats());
+        return get(id);
+    }
+
+    @PutMapping("/{id}")
+    @Transactional
+    public TournamentDto update(@PathVariable long id, @Valid @RequestBody TournamentRequest r) {
+        get(id);
+        checkFormats(r.formats());
+        jdbc.update("""
+            UPDATE tournaments SET name = :n, challonge_url = :u, organizer = :o, rules = :r,
+                   logo_asset_id = :a, held_on = :d WHERE id = :id""", params(r).addValue("id", id));
+        setFormats(id, r.formats());
+        return get(id);
+    }
+
+    private MapSqlParameterSource params(TournamentRequest r) {
+        Long asset = r.logoUrl() == null || r.logoUrl().isBlank() ? null : assets.registerExternalUrl(r.logoUrl()).getId();
+        return new MapSqlParameterSource().addValue("n", r.name().trim()).addValue("u", r.challongeUrl())
+                .addValue("o", r.organizer()).addValue("r", r.rules()).addValue("a", asset).addValue("d", r.heldOn());
+    }
+
+    private void checkFormats(List<String> formats) {
+        if (formats == null) return;
+        for (String f : formats) {
+            Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM tournament_formats WHERE code = :c",
+                    Map.of("c", f.toUpperCase()), Integer.class);
+            if (n == null || n == 0) throw new IllegalArgumentException("unknown format " + f + " (INDIVIDUAL, PAIRS, TEAMS)");
+        }
+    }
+
+    private void setFormats(long id, List<String> formats) {
+        jdbc.update("DELETE FROM tournament_format_links WHERE tournament_id = :t", Map.of("t", id));
+        if (formats == null) return;
+        for (String f : formats.stream().map(String::toUpperCase).distinct().toList()) {
+            jdbc.update("INSERT INTO tournament_format_links (tournament_id, format_code) VALUES (:t, :f)",
+                    Map.of("t", id, "f", f));
+        }
+    }
+
+    private TournamentDto map(java.sql.ResultSet rs) throws java.sql.SQLException {
+        String f = rs.getString("formats");
+        Object a = rs.getObject("logo_asset_id");
+        return new TournamentDto(rs.getLong("id"), rs.getString("name"),
+                f.isEmpty() ? List.of() : List.of(f.split(",")), rs.getString("challonge_url"),
+                rs.getString("organizer"), rs.getString("rules"),
+                assets.urlFor(a == null ? null : ((Number) a).longValue()), rs.getObject("held_on", LocalDate.class));
+    }
+}

@@ -10,3 +10,5 @@ python import_sqlserver_gap.py                         # matches/players the SQL
 python create_declared_teams.py                        # teams that exist only on paper, with their members
 python apply_former_names.py                           # former team names (placeholder dates)
 python import_team_logos.py --folder-id "$FOLDER"      # logos and scenes from the Drive folder
+python import_player_logos.py --folder-id "${3:-1hKFDUdYHPr29vbmsU4oN9522kYXC2UcB}"   # representative player logos
+python seed_tournaments.py                             # side tournaments + their logos (legacy/data/tournaments.json)
