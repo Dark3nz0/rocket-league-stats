@@ -42,11 +42,13 @@ def main():
     ap.add_argument("--create-missing", action="store_true")
     args = ap.parse_args()
 
-    fixes, former = {}, {}
+    fixes, former, aliases, player_files = {}, {}, {}, {}
     if os.path.exists(args.hint):
         h = json.load(open(args.hint))
         fixes = {k.lower(): v for k, v in h.get("team_name_fixes", {}).items()}
         former = {k.lower(): v for k, v in h.get("team_former_names", {}).items()}
+        aliases = {k.lower(): v for k, v in h.get("team_logo_aliases", {}).items()}
+        player_files = {k.lower(): v for k, v in h.get("player_logo_files", {}).items()}
 
     pg = psycopg2.connect(args.dsn)
     cur = pg.cursor()
@@ -64,8 +66,28 @@ def main():
             bad.append(fname)
             continue
         team, alt, what = m.group(1).strip(), bool(m.group(2)), m.group(3).lower()
+        if team.lower() in player_files:            # a logo that belongs to one player, not a team
+            who = player_files[team.lower()]
+            cur.execute("SELECT id FROM players WHERE lower(name) = lower(%s)", (who,))
+            pr = cur.fetchone()
+            pkind = "LOGO" if what == "logo" else "SCENE"
+            if pr:
+                cur.execute("""INSERT INTO assets (provider_code, storage_key) VALUES ('URL', %s)
+                               ON CONFLICT (provider_code, storage_key) DO UPDATE SET storage_key = EXCLUDED.storage_key
+                               RETURNING id""", (f"https://drive.google.com/uc?export=view&id={fid}",))
+                paid = cur.fetchone()[0]
+                cur.execute("SELECT 1 FROM player_logos WHERE player_id = %s AND kind_code = %s", (pr[0], pkind))
+                if not cur.fetchone():
+                    cur.execute("INSERT INTO player_logos (player_id, kind_code, asset_id, description) VALUES (%s,%s,%s,%s)",
+                                (pr[0], pkind, paid, fname))
+                    added += 1
+            continue
         is_former = team.lower() in former
-        canon = fixes.get(team.lower()) or former.get(team.lower()) or team
+        alias_hit = aliases.get(team.lower())
+        canon = fixes.get(team.lower()) or former.get(team.lower()) or alias_hit or team
+        if alias_hit and not alt:
+            # a variant file name of a team that may already have this kind: keep it as the alternate
+            pass
         kind = ("LOGO" if what == "logo" else "SCENE") + ("_ALT" if alt else "")
         tid = index.get(_norm_team(canon))
         if tid is None:
@@ -98,6 +120,15 @@ def main():
         elif renamed_on and have and all(r[2] is not None for r in have):
             cur.execute("INSERT INTO team_logos (team_id, kind_code, asset_id, description, valid_from) VALUES (%s,%s,%s,%s,%s)",
                         (tid, kind, aid, fname, renamed_on))
+        elif have and (alias_hit or not is_former) and not kind.endswith("_ALT"):
+            alt_kind = kind + "_ALT"
+            cur.execute("SELECT 1 FROM team_logos WHERE team_id = %s AND kind_code = %s", (tid, alt_kind))
+            if cur.fetchone():
+                skipped += 1
+                skipped_files.append(f"{fname} (team '{canon}' already has {kind} and {alt_kind})")
+                continue
+            cur.execute("INSERT INTO team_logos (team_id, kind_code, asset_id, description) VALUES (%s,%s,%s,%s)",
+                        (tid, alt_kind, aid, fname))
         elif have:
             skipped += 1
             skipped_files.append(f"{fname} (team '{canon}' already has {kind})")

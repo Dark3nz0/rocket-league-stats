@@ -79,10 +79,12 @@ def main():
             d["own_goals"] += iv(r["Autogoals"]); d["mvp"] = d["mvp"] or r["Mvp"] == "1"
         return out
 
-    cur.execute("SELECT id, played_on, blue_score, orange_score FROM matches WHERE ingestion_source <> 'LEGACY_SQLSERVER' ORDER BY played_on, id")
+    cur.execute("SELECT id, played_on, blue_score, orange_score, blue_team_id, orange_team_id FROM matches "
+                "WHERE ingestion_source <> 'LEGACY_SQLSERVER' ORDER BY played_on, id")
     pg_by_day = collections.defaultdict(list)
-    for i, d, b, o in cur.fetchall():
-        pg_by_day[d.isoformat()].append({"id": i, "scores": (b, o), "used": False})
+    for i, d, b, o, bt, ot in cur.fetchall():
+        pg_by_day[d.isoformat()].append({"id": i, "scores": (b, o), "used": False, "teams": {"BLUE": bt, "ORANGE": ot}})
+    votes = collections.defaultdict(collections.Counter)   # database team id -> names the backup uses for it
     cur.execute("""SELECT s.match_id, s.side, p.name, p.is_bot FROM match_player_stats s JOIN players p ON p.id = s.player_id""")
     pg_players = collections.defaultdict(lambda: {"BLUE": set(), "ORANGE": set()})
     for mid, side, name, bot in cur.fetchall():
@@ -123,6 +125,8 @@ def main():
                         side = "ORANGE"
                     else:
                         side = "BLUE" if iv(t["Goals"]) == best["scores"][0] else "ORANGE"
+                    if not is_lineup_label(tcat[t["TeamId"]]):
+                        votes[best["teams"][side]][tcat[t["TeamId"]]] += 1
                     for name in sorted(h - (pp["BLUE"] | pp["ORANGE"])):
                         d = s[name]
                         cur.execute("""INSERT INTO match_player_stats (match_id, player_id, side, points, goals, assists, saves,
@@ -169,6 +173,22 @@ def main():
                                WHERE match_id IS NULL AND won_on = %s AND team_id = %s""",
                             (mid, day, team_ids[winner]))
                 stats["finals_linked_to_championships"] += cur.rowcount
+    # name teams the database knows only by roster with the name the backup (more recent) gives them
+    for team_id, c in votes.items():
+        if team_id is None:
+            continue
+        cur.execute("SELECT 1 FROM team_names WHERE team_id = %s", (team_id,))
+        if cur.fetchone():
+            continue
+        name = TEAM_FIX.get(c.most_common(1)[0][0].lower(), c.most_common(1)[0][0])
+        cur.execute("SELECT team_id FROM team_names WHERE lower(name) = lower(%s)", (name,))
+        other = cur.fetchone()
+        if other:
+            issues.add("teams", team_id, "BACKUP_NAME_TAKEN", f"{name!r} already names team {other[0]}; left unnamed")
+            continue
+        cur.execute("INSERT INTO team_names (team_id, name) VALUES (%s,%s)", (team_id, name))
+        stats["teams_named_from_backup"] += 1
+        print(f"named team {team_id}: {name!r} ({sum(c.values())} matches)")
     # crown the nights the backup lists a champion for and the database has none (winner side of that night's final)
     for day in sorted(champs):
         cur.execute("SELECT 1 FROM championships WHERE won_on BETWEEN %s::date - 3 AND %s::date + 3", (day, day))

@@ -87,3 +87,36 @@ Feature: Teams, names and logos over time
     Then the response status is 409
     When I send GET to "/api/v1/teams/logo-gaps"
     Then the JSON at "$[?(@.name=='{{run}}-Gamma')]" does not exist
+
+  @BR-TEAM-MEMBERS
+  Scenario: Declared members of a team, humans only
+    Given I send POST to "/api/v1/players" with JSON
+      """
+      {"name": "{{uid}}-M1"}
+      """
+    And I remember the JSON at "$.id" as "p1"
+    And I send POST to "/api/v1/players" with JSON
+      """
+      {"name": "{{uid}}-Botty", "bot": true}
+      """
+    And I remember the JSON at "$.id" as "pb"
+    And I send POST to "/api/v1/matches" with JSON
+      """
+      {"playedOn": "2004-01-01", "blueScore": 1, "orangeScore": 0, "blueTeamName": "{{uid}}-Declared",
+       "players": [{"playerName": "{{uid}}-M1", "side": "BLUE", "goals": 1, "points": 100},
+                   {"playerName": "{{uid}}-M2", "side": "ORANGE", "points": 10}]}
+      """
+    When I send GET to "/api/v1/teams"
+    And I remember the JSON at "$[?(@.name=='{{uid}}-Declared')].id" as "tid"
+    And I send PUT to "/api/v1/teams/{{tid}}/members" with JSON
+      """
+      {"playerIds": [{{p1}}]}
+      """
+    Then the response status is 204
+    When I send GET to "/api/v1/teams/{{tid}}/members"
+    Then the JSON at "$" has 1 items
+    When I send PUT to "/api/v1/teams/{{tid}}/members" with JSON
+      """
+      {"playerIds": [{{pb}}]}
+      """
+    Then the response status is 400

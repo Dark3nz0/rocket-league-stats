@@ -778,3 +778,14 @@ INSERT INTO record_definitions (code, name, description, unit, source, sort_orde
 CREATE TRIGGER trg_audit_skill_ratings AFTER INSERT OR UPDATE OR DELETE ON player_skill_ratings FOR EACH ROW EXECUTE FUNCTION audit_row('id');
 CREATE TRIGGER trg_audit_player_logos  AFTER INSERT OR UPDATE OR DELETE ON player_logos          FOR EACH ROW EXECUTE FUNCTION audit_row('id');
 CREATE TRIGGER trg_audit_record_entries AFTER INSERT OR UPDATE OR DELETE ON record_entries       FOR EACH ROW EXECUTE FUNCTION audit_row('id');
+
+-- ---------- declared team members ----------
+-- Rosters normally derive from matches (v_team_match_roster). A team that never played, or whose members are known
+-- from outside the match data (a sheet), declares its members here. Humans only.
+CREATE TABLE team_members (
+    team_id   BIGINT NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+    player_id BIGINT NOT NULL REFERENCES players(id),
+    source    VARCHAR(30) NOT NULL DEFAULT 'MANUAL',
+    PRIMARY KEY (team_id, player_id)
+);
+CREATE TRIGGER trg_audit_team_members AFTER INSERT OR UPDATE OR DELETE ON team_members FOR EACH ROW EXECUTE FUNCTION audit_row('team_id');
