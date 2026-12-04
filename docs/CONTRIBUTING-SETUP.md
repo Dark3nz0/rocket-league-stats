@@ -114,10 +114,10 @@ psql "postgresql://rl_admin:changeme_local@localhost:5432/rocket_league"
 cd migration
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-python profile_sqlite.py rocket_ia.db
+python profile_sqlite.py                 # reads ../legacy/data/rocket_ia.db
 python migrate_sqlite_to_pg.py --dry-run
 ```
-`rocket_ia.db` is git-ignored: never commit it.
+`legacy/data/rocket_ia.db` is git-ignored: put your copy there, never commit it. Other old files (schemas, stored procedures, toy code) belong under `legacy/`, see its README.
 
 ### Common problems
 | Symptom | Fix |

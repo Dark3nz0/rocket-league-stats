@@ -32,8 +32,8 @@ conformance/       BDD scenarios any implementation must pass (black-box, needs 
 backend/           Reference implementation: Spring Boot 3.3 / Java 21 (replaceable)
 migration/         One-off import from the old SQLite file: profiler + ETL with a reconciliation report
 docs/              Plan, roadmap, architecture, decisions (see below)
+legacy/            Material from outside this system: old schema, database files, stored procedures, old or toy code (reference only)
 docker-compose.yml PostgreSQL + daily backup sidecar + backend
-rocket_ia.db.sql   Legacy SQLite schema (reference only)
 ```
 
 ## Quick start
@@ -50,10 +50,10 @@ BASE_URL=http://localhost:8080 behave conformance/features
 python spec/tools/openapi.py check http://localhost:8080
 ```
 
-Import the legacy data (the `rocket_ia.db` file is git-ignored; put it in `migration/`):
+Import the legacy data (the `rocket_ia.db` file is git-ignored; put it in `legacy/data/`):
 ```sh
 cd migration && pip install -r requirements.txt
-python profile_sqlite.py rocket_ia.db                      # look at the real data first
+python profile_sqlite.py                                   # look at the real data first
 python migrate_sqlite_to_pg.py --dry-run --me <your player name>
 python migrate_sqlite_to_pg.py --me <your player name>
 ```
@@ -70,9 +70,12 @@ The report lists anything that did not reconcile with the old summary tables, an
 | [docs/CONTRIBUTING-SETUP.md](docs/CONTRIBUTING-SETUP.md) | set up your machine |
 | [docs/REVIEW.md](docs/REVIEW.md) | see why the schema and migration are shaped the way they are |
 | [docs/adr/](docs/adr) | read the architecture decisions |
+| [legacy/README.md](legacy/README.md) | find (and add) old schemas, database files, stored procedures and old or toy code, with an index of what each is |
 | [conformance/README.md](conformance/README.md) | write or run behaviour scenarios |
 
 ## Contributing
+Have a file from the previous system, a stored procedure or a toy version? Put it under `legacy/` (never the repo root) and add a row to its index.
+
 One task = one pull request; branch names like `feat/<task-id>-short-name`. The pull request template has the
 blueprint checklist: behaviour change means a scenario, API change means `python spec/tools/openapi.py export`,
 schema change means a new migration file (applied migrations are never edited).

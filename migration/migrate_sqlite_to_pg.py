@@ -1,7 +1,7 @@
 """Legacy SQLite -> PostgreSQL (V1 normalized schema) ETL.
 
 Usage:
-    python profile_sqlite.py rocket_ia.db          # 1. inspect real data shapes first
+    python profile_sqlite.py                       # 1. inspect real data shapes first (default: ../legacy/data/rocket_ia.db)
     python migrate_sqlite_to_pg.py --dry-run       # 2. full run, rolled back at the end
     python migrate_sqlite_to_pg.py                 # 3. real run
 
@@ -32,6 +32,9 @@ DEFAULT_DSN = "dbname={db} user={user} password={pw} host={host} port={port}".fo
     host=os.getenv("POSTGRES_HOST", "localhost"),
     port=os.getenv("POSTGRES_PORT", "5432"),
 )
+
+
+DEFAULT_SQLITE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "legacy", "data", "rocket_ia.db")
 
 
 class Issues:
@@ -449,7 +452,7 @@ def reconcile(sq, cur):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--sqlite", default="rocket_ia.db")
+    ap.add_argument("--sqlite", default=DEFAULT_SQLITE, help="legacy SQLite file (default: legacy/data/rocket_ia.db)")
     ap.add_argument("--dsn", default=DEFAULT_DSN)
     ap.add_argument("--dry-run", action="store_true", help="run everything, then roll back")
     ap.add_argument("--strict", action="store_true", help="abort on first data issue")

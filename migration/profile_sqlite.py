@@ -4,7 +4,7 @@ Shows row counts, the JSON shapes found in matches.players / matches.myStats,
 distinct modes/outcomes, date formats and name variants, so the ETL parser can
 be checked against real data.
 
-    python profile_sqlite.py rocket_ia.db
+    python profile_sqlite.py [path]     # default: ../legacy/data/rocket_ia.db
 """
 import collections
 import json
@@ -75,4 +75,6 @@ def main(path):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "rocket_ia.db")
+    import os
+    default = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "legacy", "data", "rocket_ia.db")
+    main(sys.argv[1] if len(sys.argv) > 1 else default)

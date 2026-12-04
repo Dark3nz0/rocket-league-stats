@@ -70,6 +70,10 @@ Testing/
 # project
 .env
 *.db
+# legacy/data holds real data files: keep the folder, ignore its content
+legacy/data/*
+!legacy/data/.gitkeep
+!legacy/data/README.md
 migration/out/
 backups/*
 !backups/.gitkeep

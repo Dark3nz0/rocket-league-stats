@@ -33,7 +33,7 @@ Status legend: DONE = already in the repo (scaffold PR), TODO = open, ASK = bloc
 
 | ID | Task | Deps | AC | Status |
 |---|---|---|---|---|
-| P1-1 | Profile the real `rocket_ia.db` with `profile_sqlite.py`; paste output in an issue | - | list of JSON shapes, modes, outcomes, date formats, name variants | TODO |
+| P1-1 | Place the real `rocket_ia.db` in `legacy/data/`, profile it with `profile_sqlite.py`; paste output in an issue | - | list of JSON shapes, modes, outcomes, date formats, name variants | TODO |
 | P1-2 | Adjust ETL parser to the real shapes found in P1-1 | P1-1 | `--dry-run` exits 0 or every mismatch explained | TODO |
 | P1-3 | Resolve every row in `etl_issues.csv` (fix data or add rule) | P1-2 | issues file empty or each line accepted in writing | TODO |
 | P1-4 | Decide ASK items Q1-Q6 and encode them (tie/streak rule, rosca definition, timezone, outcome meaning, "me") | P1-1 | decisions in `docs/DECISIONS.md` | ASK |
@@ -123,7 +123,7 @@ Existing: `POST/GET /matches`, `GET /matches/{id}`, `GET/POST /players`, `GET /s
 | Q7 | Which "assumption" metrics exist today (send formulas / the sheet columns)? | none implemented beyond roscas/own goals |
 | Q8 | Screenshot reading: paid vision LLM API vs fully local OCR (privacy/cost)? | undecided |
 | Q9 | Who are the contributors and who owns which area (for CODEOWNERS)? | all `@Dark3nz0` |
-| Q10 | Is `rocket_ia.db` safe to commit to a private repo, or keep it out of git (current: ignored)? | ignored |
+| Q10 | Is `rocket_ia.db` safe to commit to a private repo, or keep it out of git (current: ignored, lives in `legacy/data/`)? | ignored |
 | Q16 | Business rules in application code (today) or in the database as functions (BP-5)? Decide before a second implementation | application code |
 | Q17 | ANSWERED: bots are hidden from dashboards by default; they have fixed names (no prefix). Pending: the list of names (user to provide; none found online). Registry exists (`known_bot_names`, `POST /api/v1/admin/bots`, ETL `--bot-names-file`) | excluded |
 | Q15 | Does the legacy `isChampionship` flag mean "la final final"? Do legacy finals missing from `championships` need rows created? | yes; reported as `FINAL_WITHOUT_CHAMPIONSHIP` |
