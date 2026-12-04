@@ -789,3 +789,33 @@ CREATE TABLE team_members (
     PRIMARY KEY (team_id, player_id)
 );
 CREATE TRIGGER trg_audit_team_members AFTER INSERT OR UPDATE OR DELETE ON team_members FOR EACH ROW EXECUTE FUNCTION audit_row('team_id');
+
+-- ---------- side tournaments ----------
+-- One-day fun tournaments outside the main Thursday track. They do NOT track stats (format varies: 1v1, pairs, free
+-- for all...), so nothing here links to matches. A tournament can offer several formats (e.g. Parejas / Individual).
+CREATE TABLE tournament_formats (
+    code VARCHAR(20) PRIMARY KEY,
+    name VARCHAR(40) NOT NULL
+);
+INSERT INTO tournament_formats (code, name) VALUES
+    ('INDIVIDUAL', 'Individual'), ('PAIRS', 'Parejas'), ('TEAMS', 'Equipos');
+
+CREATE TABLE tournaments (
+    id            BIGSERIAL PRIMARY KEY,
+    name          VARCHAR(120) NOT NULL,
+    challonge_url VARCHAR(300),
+    organizer     VARCHAR(80),                 -- extra name column of the sheet (e.g. who ran it)
+    rules         TEXT,                        -- free text: mode, settings, how it is played
+    logo_asset_id BIGINT REFERENCES assets(id),
+    held_on       DATE,                        -- unknown for the legacy ones
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE UNIQUE INDEX uq_tournaments_name ON tournaments (lower(name));
+
+CREATE TABLE tournament_format_links (
+    tournament_id BIGINT      NOT NULL REFERENCES tournaments(id) ON DELETE CASCADE,
+    format_code   VARCHAR(20) NOT NULL REFERENCES tournament_formats(code),
+    PRIMARY KEY (tournament_id, format_code)
+);
+CREATE TRIGGER trg_audit_tournaments       AFTER INSERT OR UPDATE OR DELETE ON tournaments             FOR EACH ROW EXECUTE FUNCTION audit_row('id');
+CREATE TRIGGER trg_audit_tournament_links  AFTER INSERT OR UPDATE OR DELETE ON tournament_format_links FOR EACH ROW EXECUTE FUNCTION audit_row('tournament_id');

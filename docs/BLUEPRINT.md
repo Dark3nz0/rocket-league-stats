@@ -146,6 +146,12 @@ Port 8080, base path `/api/v1`, OpenAPI document at `/v3/api-docs`.
 
 ### Player logos `@BR-PLAYER-LOGO`
 - BR-PLAYER-LOGO-1 A player has a representative logo that changes over time. Adding a logo of the same kind closes the open one on that day; the old one stays in the history. Periods of one kind never overlap. Image source rules are the same as team logos (asset or link).
+- BR-PLAYER-LOGO-2 Import convention for the player logo folder: `<Player>.<ext>` is kind LOGO, `<Player> Bio.<ext>` is LOGO_ALT (assumption, confirm).
+
+### Side tournaments `@BR-TOURNAMENT`
+- BR-TOURNAMENT-1 One-day fun tournaments live in the same database but do NOT track stats (formats vary: 1v1, pairs, free for all). They never link to matches.
+- BR-TOURNAMENT-2 A tournament has a unique name (case-insensitive), one or more formats (INDIVIDUAL, PAIRS, TEAMS), optional Challonge URL, optional organizer (extra name column), free-text rules, optional logo and optional date.
+- BR-TOURNAMENT-3 Unknown formats are rejected (400); duplicate names are rejected (409).
 
 ### Records `@BR-RECORDS`
 - BR-RECORDS-1 Every record has a source: `DERIVED` (computed from match data), `NEEDS_DEFINITION` (data exists, the rule is ambiguous) or `NEEDS_DATA` (not captured today: collisions, demolitions, ping, match length, goal speed).
