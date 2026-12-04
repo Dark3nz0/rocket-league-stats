@@ -132,7 +132,7 @@ Existing: `POST/GET /matches`, `GET /matches/{id}`, `GET/POST /players`, `GET /s
 | Q13 | How is "led at some point" captured: ask on the entry form (checkbox), read from screenshot, or later from replay data? | form checkbox |
 | Q14 | Week starts Monday (ISO). OK, and are quarters calendar quarters? | yes / yes |
 | Q11 | Backup target: iCloud/Drive folder, NAS, or cloud bucket? | local `./backups` |
-| Q18 | Many legacy match rows use a lineup as the team name ("Rafa Marino Hugo"). Treat them as unnamed teams (identified by roster)? Needs your yes. | would remove about 100 fake team names |
+| Q18 | ANSWERED: legacy team names that are only a lineup ("Rafa Marino Hugo") are treated as unnamed teams, identified by roster | importer `is_lineup_label`; 593 team sides are roster-identified |
 | Q19 | Define the ambiguous records: Si si ya te vimos (fewest wins in a session? minimum matches?), Caliente (streak or per session?), Cruz Azul and Tournament Champion (what counts as a runner-up / a tournament?) | records marked NEEDS_DEFINITION |
 | Q20 | Todo terreno: total goals of both teams in a 4v4, or one team's goals? | record rule BR-RECORDS-4 assumes total |
 

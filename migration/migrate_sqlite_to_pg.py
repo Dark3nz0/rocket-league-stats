@@ -62,7 +62,13 @@ def clean_name(s):
     return re.sub(r"\s+", " ", s).strip() if s else ""
 
 
+LINEUP_TOKENS = {"vic", "pp", "os", "rafa", "sofi", "fabri", "rodri"}   # short names used in lineup labels
 TEAM_FIX = {}   # lowercase variant spelling -> canonical team name (from the optional hint file)
+
+
+def is_lineup_label(name):
+    toks = name.lower().split()
+    return len(toks) >= 2 and all(t in LINEUP_TOKENS for t in toks)
 
 
 def load_hint(path):
@@ -73,6 +79,8 @@ def load_hint(path):
         h = json.load(open(path))
         for canon, al in h.get("humans", {}).items():
             alias.update({a.lower(): canon for a in al})
+            LINEUP_TOKENS.update(a.lower() for a in al)
+            LINEUP_TOKENS.add(canon.lower())
         for canon, al in h.get("bots", {}).items():
             bots.update({a.lower(): canon for a in al})
         bot_fix = {k.lower(): v for k, v in h.get("bot_name_fixes", {}).items()}
@@ -230,6 +238,8 @@ class Lookups:
         period. Renames cannot be detected here: merge/rename afterwards via the API (task A-14)."""
         name = clean_name(raw)
         if not name or name.lower().startswith("noname"):   # legacy placeholder = unnamed team
+            return None
+        if is_lineup_label(name):   # "Rafa Marino Hugo": a lineup typed as a name = unnamed team
             return None
         name = TEAM_FIX.get(name.lower(), name)
         key = name.lower()

@@ -34,5 +34,6 @@ The optional alias/bot hint file `legacy/data/names_hint.json` (git-ignored, `--
 - **Session day:** the weekly finals fell on Fridays because the sessions run past midnight. The importer now uses local time minus 6 hours as the session day (BR-SESSION-1).
 - **Spelling variants** of six team names are merged using an optional `team_name_fixes` section of the hint file.
 - **Rosters:** 71 of 74 comparable teams have the same human lineup in the sheet and the matches; the other three differ only by a bot column or one player (to confirm).
-- **Open:** lineup labels used as team names (Q18); two finals with no champion in either source (2025-10-30, 2026-11-12).
+- **Lineup labels** ("Rafa Marino Hugo") used as team names are imported as unnamed teams (Q18 answered): 183 teams in total, 94 with a name.
+- **Open:** two finals with no champion in either source (2025-10-30, 2026-11-12).
 - **Record sheet:** the computed holders differ from the old sheet for every derived record because the sheet is older (new data broke most records) and for Cruz Azul and Tournament Champion because the meaning differs (Q19).
