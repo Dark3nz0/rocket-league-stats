@@ -186,7 +186,49 @@ IntelliJ IDEA (Community is enough), VS Code with the Java Extension Pack, or Ec
 
 ---
 
-## 3. Working agreements
+## 3. Commit messages
+
+Format: `<type>: <Subject>` then an optional body.
+
+### Types
+| Type | Use for |
+|---|---|
+| `feat` | a new feature |
+| `fix` | a bug fix |
+| `refactor` | code restructured; neither fixes a bug nor adds a feature |
+| `chore` | miscellaneous changes that touch no source or tests (updating dependencies, `.gitignore`...) |
+| `perf` | a refactor aimed at performance |
+| `ci` | continuous integration |
+| `ops` | operational components: infrastructure, deployment, backup, recovery |
+| `build` | build system, build tool, pipeline, dependencies, project version |
+| `docs` | documentation (README, `docs/`...) |
+| `style` | formatting only: white space, missing semicolons... no change in meaning |
+| `revert` | reverts a previous commit |
+| `test` | adds missing tests or corrects existing ones |
+
+### Rules for a good message
+1. Limit the subject line to 50 characters.
+2. Capitalize the subject (the word after the type): `feat: Add ...`.
+3. Do not end the subject with a period.
+4. Separate the subject from the body with a blank line.
+5. Wrap the body at 72 characters.
+6. Use the body to explain **what** and **why** (the diff already shows how).
+7. Use the imperative mood, as if giving a command: `feat: Add unit tests for user authentication`, not "Added" or "Adds".
+
+Example
+```
+fix: Return DRAW for tied matches
+
+The match endpoint returned null as the winner when the score was
+tied, but the contract says "DRAW". Map the missing winner to DRAW
+in the response and add a conformance scenario.
+```
+
+Tip: `git config commit.template .gitmessage` shows this cheat sheet in your editor on every commit.
+
+The pull request title follows the same format (`type: Subject`).
+
+## 4. Working agreements
 - Branch names: `feat/<task-id>-short-name` (e.g. `feat/a-4-player-profile`).
 - Never edit an existing Flyway migration; add `V2__...sql`.
 - API change = update DTOs, check `/v3/api-docs`, mention it in the PR so frontend can regenerate types.
