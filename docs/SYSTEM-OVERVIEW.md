@@ -18,7 +18,7 @@ flowchart LR
     API --> DB[(PostgreSQL 16<br/>tables + views)]
     API --> ST[AssetStorage<br/>LOCAL / URL / S3]
     FE[Web dashboards / mobile later] --> API
-    ETL[migration/ SQLite ETL, one-off] --> DB
+    ETL[migration/ legacy load: SQLite, SQL Server backup, sheets, Drive logos] --> DB
 ```
 
 - **Backend**: Java 21, Spring Boot 3.3, Flyway migrations, OpenAPI at `/v3/api-docs`. Stateless.
@@ -50,6 +50,16 @@ erDiagram
     championships ||--o{ championship_roster : winners
     teams ||--o{ championships : won
     players ||--o{ championship_roster : member
+    players ||--o{ player_skill_ratings : graded
+    skills ||--o{ player_skill_ratings : skill
+    players ||--o{ player_logos : represents
+    assets ||--o{ player_logos : image
+    teams ||--o{ team_members : declared
+    players ||--o{ team_members : member
+    tournaments ||--o{ tournament_format_links : formats
+    tournament_formats ||--o{ tournament_format_links : format
+    assets ||--o{ tournaments : logo
+    record_definitions ||--o{ record_entries : claims
     app_users ||--o{ user_roles : has
     roles ||--o{ user_roles : role
 ```
@@ -60,7 +70,8 @@ erDiagram
 | `players` | people | name unique case-insensitively |
 | `teams` | team identity only | name and logo are history tables |
 | `team_names` | names with `valid_from/valid_to` | NULL = unbounded; gist exclusion blocks overlaps per team and per name |
-| `team_logos` | logos with validity, kind `LOGO` or `SCENE` | no overlap per (team, kind) |
+| `team_logos` | logos with validity, kind `LOGO`, `SCENE`, `LOGO_ALT` or `SCENE_ALT` | no overlap per (team, kind) |
+| `team_members` | members declared for teams known only from outside the match data | humans only |
 | `matches` | one row per match | `is_final` (la final final), `played_on` date, scores, optional `blue_led/orange_led/went_overtime` (NULL = unknown), `image_asset_id` |
 | `match_player_stats` | one row per player per match | PK (match_id, player_id); points, goals, assists, saves, shots, own_goals, mvp, side |
 | `championships`, `championship_roster` | title record (team, date, final match) and its players | created automatically when a final is ingested; one per final match |
@@ -161,6 +172,6 @@ Side tournaments: `GET|POST /tournaments`, `GET|PUT /tournaments/{id}` (BR-TOURN
 
 ## 8. Operational notes
 - Local stack: `docker compose up -d` (Postgres, daily `pg_dump` sidecar into `./backups`, backend).
-- Schema changes: new Flyway file, never edit an applied one. (V1 may still be edited until the first PR is merged.)
-- Legacy import: `migration/profile_sqlite.py` then `migrate_sqlite_to_pg.py --dry-run`; issues land in `migration/out/etl_issues.csv`; the audit log records the load as `etl-migration`.
+- Schema changes: new Flyway file, never edit an applied one. V1 is frozen since PRs #8 and #9 were merged (it was edited in place before that); changes go in `V2__...`.
+- Legacy import: `migration/profile_sqlite.py`, `migrate_sqlite_to_pg.py --dry-run`, then `migration/load_all.sh` (SQLite ETL, skills and records, SQL Server gap, declared teams, former names, logos, tournaments); issues land in `migration/out/etl_issues.csv`; the audit log records the load as `etl-migration`.
 - Known gaps are tracked in [REVIEW.md](REVIEW.md) "Not yet done / risks".

@@ -5,8 +5,8 @@ spreadsheet with a normalized PostgreSQL database and a REST API, so every match
 recorded once and every number (wins, goals, saves, roscas, mazapans, streaks, finals...) is derived from it,
 by player or by team, for any week, quarter or year.
 
-**Status:** foundation phase. The database, API, legacy migration, behaviour tests and docs exist; dashboards and
-automatic capture are next (see the [roadmap](docs/ROADMAP.md)).
+**Status:** the foundation is merged and the real history is imported (SQLite, spreadsheets and the SQL Server backup
+reconciled into one database). Dashboards and automatic capture are next (see the [roadmap](docs/ROADMAP.md)).
 
 ## What it keeps
 - Every match: date, mode, teams, score, final or not, screenshot, notes, "was ahead" flags (for mazapan)
@@ -14,6 +14,7 @@ automatic capture are next (see the [roadmap](docs/ROADMAP.md)).
 - Teams with several names and logos over time (a logo and a scene), including teams nobody has named yet
 - Finals ("la final final"): the winner is crowned, named and given a logo, with finals-only statistics
 - Player skill grades (nine skills, 0 to 5, with history), player logos over time, and a wall of records (computed where the data allows, hand-entered otherwise)
+- Side tournaments (one-day fun events: name, formats, Challonge link, rules, logo); they never track stats
 - A change log of every edit
 
 More detail and the dashboards this enables: [docs/SHOWCASE.md](docs/SHOWCASE.md).
@@ -31,7 +32,7 @@ db/migrations/     PostgreSQL schema, plain SQL (Flyway format). Fixed, shared b
 spec/              openapi.json (REST contract, fixed) + tool to export it and detect drift
 conformance/       BDD scenarios any implementation must pass (black-box, needs only BASE_URL)
 backend/           Reference implementation: Spring Boot 3.3 / Java 21 (replaceable)
-migration/         One-off import from the old SQLite file: profiler + ETL with a reconciliation report
+migration/         One-off import of the legacy sources (SQLite, SQL Server backup, sheets, Drive logos) with a reconciliation report
 docs/              Plan, roadmap, architecture, decisions (see below)
 legacy/            Material from outside this system: old schema, database files, stored procedures, old or toy code (reference only)
 docker-compose.yml PostgreSQL + daily backup sidecar + backend
@@ -51,14 +52,16 @@ BASE_URL=http://localhost:8080 behave conformance/features
 python spec/tools/openapi.py check http://localhost:8080
 ```
 
-Import the legacy data (the `rocket_ia.db` file is git-ignored; put it in `legacy/data/`):
+Import the legacy data. The inputs are git-ignored and live in `legacy/data/` (`rocket_ia.db`, `mssql/*.csv` exported from the SQL Server backup, optional hint files). Everything, in dependency order, on an empty database:
 ```sh
 cd migration && pip install -r requirements.txt
 python profile_sqlite.py                                   # look at the real data first
 python migrate_sqlite_to_pg.py --dry-run --me <your player name>
-python migrate_sqlite_to_pg.py --me <your player name>
+sh load_all.sh <your player name> <team logos Drive folder id> [<player logos folder id>]
 ```
-Optional inputs, all git-ignored in `legacy/data/`: `names_hint.json` (spelling cleanup, not a source of truth), `champions_sheet.json` (title list, the sheet wins) and `profile_seed.json` (skill grades and the old record sheet, loaded with `python seed_profile_data.py`).
+`load_all.sh` runs the SQLite ETL, skills and record claims, the SQL Server gap fill, declared teams, former team names, team logos, player logos and side tournaments. Each script is idempotent and can also be run alone. If a local Postgres already uses port 5432, set `POSTGRES_HOST_PORT` in `.env` (see [setup](docs/CONTRIBUTING-SETUP.md)) and export `POSTGRES_PORT` for the scripts.
+
+Optional inputs in `legacy/data/` (all git-ignored; the database, not these files, is the source of truth): `names_hint.json` (spelling cleanup and logo aliases), `champions_sheet.json` (title list: within 3 days of a legacy title the sheet date wins, titles missing from the sheet are kept and reported), `profile_seed.json` (skill grades and the old record sheet) and `tournaments.json` (side tournaments).
 The report lists anything that did not reconcile with the old summary tables, and `migration/out/etl_issues.csv` lists every row that needs a decision.
 
 ## Documentation
@@ -80,4 +83,4 @@ Have a file from the previous system, a stored procedure or a toy version? Put i
 
 One task = one pull request; branch names like `feat/<task-id>-short-name`. Commits and PR titles use `type: Subject` (feat, fix, refactor, chore, perf, ci, ops, build, docs, style, revert, test; subject max 50 characters, imperative, capitalized, no period): [commit rules](docs/CONTRIBUTING-SETUP.md#3-commit-messages). The pull request template has the
 blueprint checklist: behaviour change means a scenario, API change means `python spec/tools/openapi.py export`,
-schema change means a new migration file (applied migrations are never edited).
+schema change means a new migration file. `V1` was edited in place while no shared database existed; it is now frozen, so every schema change from here is `V2__...`.

@@ -2,7 +2,7 @@
 
 Rules: one task = one PR, ideally under a day. `Deps` lists task IDs that must be merged first.
 Tasks in the same phase with no shared deps can run in parallel. "AC" = acceptance criteria.
-Status legend: DONE = already in the repo (scaffold PR), TODO = open, ASK = blocked on a decision in section 4.
+Status legend: DONE = already in the repo (scaffold PR), TODO = open, ASK = blocked on a decision in section 7.
 
 ## 1. Phase 0 - Repo foundation
 
@@ -11,17 +11,17 @@ Status legend: DONE = already in the repo (scaffold PR), TODO = open, ASK = bloc
 | P0-1 | Folder structure, compose, env template, gitignore | - | `docker compose config` valid | DONE |
 | P0-2 | V1 normalized schema | - | applies clean on PG16; views queryable | DONE |
 | P0-3 | Spring skeleton: entities, repos, ingestion port, controllers, stats query | P0-2 | `mvn package` passes; app boots, Flyway + Hibernate validate OK | DONE |
-| P0-4 | Run `docker compose up` on a Mac and fix whatever breaks (healthcheck, backend startup order, ports) | P0-1,3 | stack up from clean clone using README only | DONE (Colima, conformance 52/52) |
-| P0-5 | CI: `mvn verify` on PR (GitHub Actions) + Python lint for migration | P0-3 | required check on `main` | TODO |
-| P0-6 | Branch protection + CODEOWNERS review per folder (`backend/`, `migration/`, `frontend/`) | - | rules active | TODO |
+| P0-4 | Run `docker compose up` on a Mac and fix whatever breaks (healthcheck, backend startup order, ports) | P0-1,3 | stack up from clean clone using README only | DONE (Colima, conformance 69/69) |
+| P0-5 | CI: `mvn verify` on PR (GitHub Actions) + Python lint for migration | P0-3 | required check on `main` | conformance workflow DONE; `mvn verify` and Python lint TODO |
+| P0-6 | Branch protection + CODEOWNERS review per folder (`backend/`, `migration/`, `frontend/`) | - | rules active | CODEOWNERS DONE (all `@Dark3nz0`); branch protection TODO |
 | P0-7 | CI check of commit messages and PR title (commitlint or a small script): `type: Subject`, 50-character subject, no trailing period | P0-5 | bad message fails the check | TODO |
 
 ## 1b. Blueprint and portability (see [BLUEPRINT.md](BLUEPRINT.md))
 
 | ID | Task | Deps | AC | Status |
 |---|---|---|---|---|
-| BP-1 | Shared migrations folder, OpenAPI export + drift check, conformance suite (39 scenarios), CI workflow | - | suite green locally on the reference implementation | DONE |
-| BP-2 | Verify `.github/workflows/conformance.yml` on a real PR and make it a required check | P0-6 | red when a scenario or the contract breaks | TODO |
+| BP-1 | Shared migrations folder, OpenAPI export + drift check, conformance suite (now 69 scenarios), CI workflow | - | suite green locally on the reference implementation | DONE |
+| BP-2 | Verify `.github/workflows/conformance.yml` on a real PR and make it a required check | P0-6 | red when a scenario or the contract breaks | Workflow runs on PRs and passes; making it a required check TODO |
 | BP-3 | Close the "Gap" lines in BLUEPRINT.md with scenarios (pagination, ingestion source, one final per date, asset upload/migrate with a writable provider) | - | no Gap left | TODO |
 | BP-4 | Typed response schemas for `/stats/*` (A-16), then regenerate `openapi.json` | A-16 | no generic objects in the contract | TODO |
 | BP-5 | Decide ADR 0003: keep rules in application code, or move use cases into SQL functions (`fn_ingest_match`) | - | ADR merged | ASK |
@@ -35,17 +35,17 @@ Status legend: DONE = already in the repo (scaffold PR), TODO = open, ASK = bloc
 | ID | Task | Deps | AC | Status |
 |---|---|---|---|---|
 | P1-1 | Place the real `rocket_ia.db` in `legacy/data/`, profile it with `profile_sqlite.py`; paste output in an issue | - | list of JSON shapes, modes, outcomes, date formats, name variants | DONE (findings in docs/REAL-DATA-FINDINGS.md) |
-| P1-2 | Adjust ETL parser to the real shapes found in P1-1 | P1-1 | `--dry-run` exits 0 or every mismatch explained | TODO |
-| P1-3 | Resolve every row in `etl_issues.csv` (fix data or add rule) | P1-2 | issues file empty or each line accepted in writing | TODO |
-| P1-4 | Decide ASK items Q1-Q6 and encode them (tie/streak rule, rosca definition, timezone, outcome meaning, "me") | P1-1 | decisions in `docs/DECISIONS.md` | ASK |
-| P1-5 | Real migration run + backup of the SQLite file + pg_dump snapshot | P1-3,P1-4 | reconciliation shows all players match | TODO |
+| P1-2 | Adjust ETL parser to the real shapes found in P1-1 | P1-1 | `--dry-run` exits 0 or every mismatch explained | DONE (real shapes, session-day rule, exit 2 only for reconciliation differences) |
+| P1-3 | Resolve every row in `etl_issues.csv` (fix data or add rule) | P1-2 | issues file empty or each line accepted in writing | PARTLY: 255 issues explained in docs/REAL-DATA-FINDINGS.md; some need your decision (below) |
+| P1-4 | Decide ASK items Q1-Q6 and encode them (tie/streak rule, rosca definition, timezone, outcome meaning, "me") | P1-1 | decisions recorded here (section 7) and in BLUEPRINT | PARTLY: Q2, Q3 (BR-SESSION-1), Q15, Q18 answered; Q1, Q4-Q6 keep their defaults |
+| P1-5 | Real migration run + backup of the SQLite file + pg_dump snapshot | P1-3,P1-4 | reconciliation shows all players match | DONE (`migration/load_all.sh`); pg_dump snapshot TODO |
 | P1-6 | Unit tests for ETL helpers (`parse_date`, `parse_player_entries`, `norm_side`) | - | pytest green in CI | TODO |
 | P1-7 | Seed `game_modes` from real data (V2 migration if needed) | P1-1 | modes table matches real modes | TODO |
 
 ## 3. Phase 1 - REST API (contract first)
 
 Contract = OpenAPI at `/v3/api-docs`. Every endpoint task: DTOs + controller + test + docs.
-Existing: `POST/GET /matches`, `GET /matches/{id}`, `GET/POST /players`, `GET /stats/players`.
+Existing: matches, players, teams (names, logos, members, logo gaps), stats and periods, finals, bots, assets, skills, player logos, records and side tournaments (see SYSTEM-OVERVIEW section 6).
 
 | ID | Task | Deps | AC | Status |
 |---|---|---|---|---|
@@ -117,7 +117,7 @@ Existing: `POST/GET /matches`, `GET /matches/{id}`, `GET/POST /players`, `GET /s
 |---|---|---|
 | Q1 | Does a draw break a win/loss streak? | Yes (draw breaks both) |
 | Q2 | ANSWERED: rosca = team finished with 0 goals; super rosca = all stats 0 for everyone on the team. Both tracked for the team and for each player on it, never from one player's own zeros (BR-METRICS-2, 2b) | derived in views |
-| Q3 | Timezone / meaning of dates in legacy rows (date only or datetime?) | session date only |
+| Q3 | ANSWERED: a session is one Thursday night; the session day is the local (Mexico City) start time minus 6 hours (BR-SESSION-1) | `played_on` = session day |
 | Q4 | What does legacy `matches.outcome` mean and whose perspective ("myStats" = whose)? | ignored; `--me` flag |
 | Q5 | Are teams fixed named squads with stable rosters, or ad-hoc names each week? | ad-hoc; rosters derived |
 | Q6 | Should championship matches count in normal leaderboards? | yes |
@@ -127,7 +127,7 @@ Existing: `POST/GET /matches`, `GET /matches/{id}`, `GET/POST /players`, `GET /s
 | Q10 | Is `rocket_ia.db` safe to commit to a private repo, or keep it out of git (current: ignored, lives in `legacy/data/`)? | ignored |
 | Q16 | Business rules in application code (today) or in the database as functions (BP-5)? Decide before a second implementation | application code |
 | Q17 | ANSWERED: bots are hidden from dashboards by default; they have fixed names (no prefix). Pending: the list of names (user to provide; none found online). Registry exists (`known_bot_names`, `POST /api/v1/admin/bots`, ETL `--bot-names-file`) | excluded |
-| Q15 | Does the legacy `isChampionship` flag mean "la final final"? Do legacy finals missing from `championships` need rows created? | yes; reported as `FINAL_WITHOUT_CHAMPIONSHIP` |
+| Q15 | ANSWERED: yes, the flag means the final; titles come from the old table, the champions sheet (within 3 days) and the SQL Server backup, and finals without a title are crowned from the match | `apply_champion_sheet`; the 2025-10-30 and 2026-11-12 titles were decided by hand |
 | Q12 | What exactly is a championship week: one row in `championships` per week, played as one or several flagged matches? Do absent weeks break a streak? | one row per week; absent weeks skipped |
 | Q13 | How is "led at some point" captured: ask on the entry form (checkbox), read from screenshot, or later from replay data? | form checkbox |
 | Q14 | Week starts Monday (ISO). OK, and are quarters calendar quarters? | yes / yes |
@@ -135,7 +135,7 @@ Existing: `POST/GET /matches`, `GET /matches/{id}`, `GET/POST /players`, `GET /s
 | Q18 | ANSWERED: legacy team names that are only a lineup ("Rafa Marino Hugo") are treated as unnamed teams, identified by roster | importer `is_lineup_label`; 593 team sides are roster-identified |
 | Q19 | Define the ambiguous records: Si si ya te vimos (fewest wins in a session? minimum matches?), Caliente (streak or per session?), Cruz Azul and Tournament Champion (what counts as a runner-up / a tournament?) | records marked NEEDS_DEFINITION |
 | Q21 | ANSWERED: fill the gaps from the SQL Server backup as lightweight matches (source LEGACY_SQLSERVER: sides by order, points and shots 0) and import the missing session | `migration/import_sqlserver_gap.py` |
-| Q22 | 44 logo files belong to teams unknown to the matches (Ramones, Los Guzman, Mujerzuelas...) or spelled differently (ChivaAlada, Microbuseeros, Vendpatrias del America...). Create the missing teams with their logos, and which spellings map to which team? | `--create-missing` |
+| Q22 | ANSWERED: the 44 unmatched logo files were mapped (aliases, former names, teams that exist on paper); all 173 files are attached | `import_team_logos.py`, `team_logo_aliases` hint |
 | Q23 | ANSWERED: rename dates are unknown, so a pseudo-random past date inside each team's match range is used (placeholder, reproducible seed) | `migration/apply_former_names.py`; give real dates to replace them |
 | Q20 | Todo terreno: total goals of both teams in a 4v4, or one team's goals? | record rule BR-RECORDS-4 assumes total |
 
@@ -147,13 +147,25 @@ Existing: `POST/GET /matches`, `GET /matches/{id}`, `GET/POST /players`, `GET /s
 | SK-3 | Radar chart and player card in the web UI | TODO (after F-1) |
 | SK-4 | Capture match duration to derive "Que siga la fiesta" | TODO |
 | SRC-1 | Restore and analyse the SQL Server backup; save its stored procedures under `legacy/sql` | DONE |
-| SRC-2 | Import team logos from the Drive folder (`import_team_logos.py`) | DONE (44 files pending Q22) |
+| SRC-2 | Import team logos from the Drive folder (`import_team_logos.py`) | DONE (173 files) |
 | SRC-3 | Reconcile the SQL Server rows with SQLite and import the missing matches and session | DONE (`import_sqlserver_gap.py`) |
 | SRC-4 | Port the useful stored procedures to API endpoints or views (streak by player, totals by year, duels, comparisons) | TODO |
 | SK-5 | Apply the session-day rule (BR-SESSION-1) in screenshot and replay capture | TODO |
 
-## 8. Suggested order for the first sprint
-1. You: P1-1 (profile real DB), answer Q1-Q6.
-2. Parallel: P0-4 (compose smoke test), P0-5 (CI), P1-6 (ETL unit tests), A-2 (test base).
-3. Then P1-2 -> P1-3 -> P1-5.
+### Side tournaments, player logos and open data items
+| ID | Task | Status |
+|---|---|---|
+| TN-1 | Side tournaments: schema, API, conformance, importer (`seed_tournaments.py`), BR-TOURNAMENT | DONE |
+| TN-2 | Player logos from the Drive folder (`import_player_logos.py`): file is LOGO, `Bio` file is LOGO_ALT, extra files become old logos with a placeholder date | DONE |
+| TN-3 | Fill `held_on` (date) of each side tournament by hand (`PUT /tournaments/{id}`) | TODO (you) |
+| DQ-1 | 5 teams whose name the backup also uses for another roster (Fragiles, Aguadores, Los Miserables, Los Mosqueteros, Tilin Mazapan): merge or keep apart | ASK |
+| DQ-2 | 234 legacy screenshot paths (`/uploads/...`) are not URLs: kept as LOCAL assets until the files are provided | ASK |
+| DQ-3 | 12 duplicate-player conflicts, 4 matches without player stats, 1 match with two MVPs: review `etl_issues.csv` | ASK |
+| DQ-4 | Real dates for the former team names and old player logos (placeholders today, Q23) | ASK |
+| DOC-1 | V1 is frozen after the merge of PR #8/#9: every schema change is a `V2__` file | DONE |
+
+## 8. Suggested order for the next steps (the first sprint of the plan is done)
+1. You: answer Q19 and Q20, review DQ-1 to DQ-4, fill TN-3.
+2. Parallel: P0-5 and P0-7 (CI), BP-2 (required check), P1-6 (ETL unit tests), A-2 (test base).
+3. Then A-1 (OpenAPI in CI) and SRC-4 (stored procedures as endpoints).
 4. After A-1 lands, frontend work can fork off independently.
