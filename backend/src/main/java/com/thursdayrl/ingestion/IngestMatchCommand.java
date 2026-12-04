@@ -40,5 +40,7 @@ public record IngestMatchCommand(
             @Min(0) int saves,
             @Min(0) int shots,
             @Min(0) int ownGoals,
-            boolean mvp) {}
+            boolean mvp,
+            /** true when this participant is an AI bot (tracked individually, not part of the team) */
+            boolean bot) {}
 }

@@ -51,6 +51,9 @@
       },
       "CreatePlayerRequest": {
         "properties": {
+          "bot": {
+            "type": "boolean"
+          },
           "name": {
             "type": "string"
           }
@@ -409,6 +412,9 @@
           "active": {
             "type": "boolean"
           },
+          "bot": {
+            "type": "boolean"
+          },
           "id": {
             "format": "int64",
             "type": "integer"
@@ -425,6 +431,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "avgAssists": {
+            "format": "double",
+            "type": "number"
+          },
           "avgGoals": {
             "format": "double",
             "type": "number"
@@ -433,9 +443,24 @@
             "format": "double",
             "type": "number"
           },
+          "avgPoints": {
+            "format": "double",
+            "type": "number"
+          },
           "avgRoscas": {
             "format": "double",
             "type": "number"
+          },
+          "avgSaves": {
+            "format": "double",
+            "type": "number"
+          },
+          "avgShots": {
+            "format": "double",
+            "type": "number"
+          },
+          "bot": {
+            "type": "boolean"
           },
           "championships": {
             "format": "int64",
@@ -496,11 +521,23 @@
             "format": "int64",
             "type": "integer"
           },
+          "points": {
+            "format": "int64",
+            "type": "integer"
+          },
           "roscas": {
             "format": "int64",
             "type": "integer"
           },
           "saves": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "shootingPct": {
+            "format": "double",
+            "type": "number"
+          },
+          "shots": {
             "format": "int64",
             "type": "integer"
           },
@@ -524,6 +561,9 @@
           "assists": {
             "format": "int32",
             "type": "integer"
+          },
+          "bot": {
+            "type": "boolean"
           },
           "goals": {
             "format": "int32",
@@ -571,6 +611,9 @@
             "format": "int32",
             "minimum": 0,
             "type": "integer"
+          },
+          "bot": {
+            "type": "boolean"
           },
           "goals": {
             "format": "int32",
@@ -1122,6 +1165,15 @@
               "format": "date",
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "bots",
+            "required": false,
+            "schema": {
+              "default": "EXCLUDE",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -1232,6 +1284,15 @@
               "format": "date",
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "bots",
+            "required": false,
+            "schema": {
+              "default": "EXCLUDE",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -1264,6 +1325,15 @@
             "required": false,
             "schema": {
               "default": "WEEK",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "bots",
+            "required": false,
+            "schema": {
+              "default": "EXCLUDE",
               "type": "string"
             }
           }

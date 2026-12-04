@@ -20,6 +20,7 @@ public class StatsQueryRepository {
             FROM v_player_match_results v
             WHERE (CAST(:from AS date) IS NULL OR v.played_on >= CAST(:from AS date))
               AND (CAST(:to   AS date) IS NULL OR v.played_on <= CAST(:to   AS date))
+              AND (:bots = 'INCLUDE' OR (:bots = 'EXCLUDE' AND NOT v.is_bot) OR (:bots = 'ONLY' AND v.is_bot))
         ),
         streaks AS (
             SELECT player_id, result, MAX(len) AS best FROM (
@@ -34,12 +35,13 @@ public class StatsQueryRepository {
               AND (CAST(:to   AS date) IS NULL OR c.won_on <= CAST(:to   AS date))
             GROUP BY cr.player_id
         )
-        SELECT p.id, p.name,
+        SELECT p.id, p.name, p.is_bot,
                COUNT(*) AS matches_played,
                COUNT(*) FILTER (WHERE f.result = 'WIN')  AS wins,
                COUNT(*) FILTER (WHERE f.result = 'LOSS') AS losses,
                COUNT(*) FILTER (WHERE f.result = 'DRAW') AS draws,
-               SUM(f.goals) AS goals, SUM(f.assists) AS assists, SUM(f.saves) AS saves, SUM(f.own_goals) AS own_goals,
+               SUM(f.points) AS points, SUM(f.goals) AS goals, SUM(f.assists) AS assists, SUM(f.saves) AS saves,
+               SUM(f.shots) AS shots, SUM(f.own_goals) AS own_goals,
                COUNT(*) FILTER (WHERE f.mvp)   AS mvp,
                COUNT(*) FILTER (WHERE f.rosca) AS roscas,
                COUNT(*) FILTER (WHERE f.super_rosca)  AS super_roscas,
@@ -56,7 +58,7 @@ public class StatsQueryRepository {
         LEFT JOIN v_player_championship_streaks cs ON cs.player_id = p.id
         LEFT JOIN streaks sw ON sw.player_id = p.id AND sw.result = 'WIN'
         LEFT JOIN streaks sl ON sl.player_id = p.id AND sl.result = 'LOSS'
-        GROUP BY p.id, p.name
+        GROUP BY p.id, p.name, p.is_bot
         ORDER BY COUNT(*) FILTER (WHERE f.result = 'WIN') DESC, p.name
         """;
 
@@ -64,16 +66,20 @@ public class StatsQueryRepository {
 
     public StatsQueryRepository(NamedParameterJdbcTemplate jdbc) { this.jdbc = jdbc; }
 
-    public List<PlayerLeaderboardDto> playerLeaderboard(LocalDate from, LocalDate to) {
-        var params = new MapSqlParameterSource().addValue("from", from).addValue("to", to);
+    /** bots: EXCLUDE (default), INCLUDE or ONLY. Bots are individuals; they never count for a team. */
+    public List<PlayerLeaderboardDto> playerLeaderboard(LocalDate from, LocalDate to, String bots) {
+        var params = new MapSqlParameterSource().addValue("from", from).addValue("to", to).addValue("bots", botsMode(bots));
         return jdbc.query(SQL, params, (rs, i) -> {
             long played = rs.getLong("matches_played"), wins = rs.getLong("wins"), mvp = rs.getLong("mvp"),
-                 roscas = rs.getLong("roscas"), goals = rs.getLong("goals");
+                 roscas = rs.getLong("roscas"), goals = rs.getLong("goals"), points = rs.getLong("points"),
+                 assists = rs.getLong("assists"), saves = rs.getLong("saves"), shots = rs.getLong("shots");
             double n = Math.max(played, 1);
-            return new PlayerLeaderboardDto(rs.getLong("id"), rs.getString("name"), played, wins,
-                    rs.getLong("losses"), rs.getLong("draws"), wins / n, goals, rs.getLong("assists"),
-                    rs.getLong("saves"), rs.getLong("own_goals"), mvp, roscas, rs.getLong("super_roscas"),
-                    rs.getLong("mazapans"), rs.getLong("comeback_wins"), goals / n, mvp / n, roscas / n,
+            return new PlayerLeaderboardDto(rs.getLong("id"), rs.getString("name"), rs.getBoolean("is_bot"),
+                    played, wins, rs.getLong("losses"), rs.getLong("draws"), wins / n,
+                    points, goals, assists, saves, shots, rs.getLong("own_goals"),
+                    points / n, goals / n, assists / n, saves / n, shots / n, shots == 0 ? 0 : (double) goals / shots,
+                    mvp, roscas, rs.getLong("super_roscas"), rs.getLong("mazapans"), rs.getLong("comeback_wins"),
+                    mvp / n, roscas / n,
                     rs.getLong("championships"), rs.getLong("win_streak"), rs.getLong("loss_streak"),
                     rs.getLong("champ_win_streak"), rs.getLong("champ_loss_streak"));
         });
@@ -82,10 +88,12 @@ public class StatsQueryRepository {
     private static final java.util.Set<String> PERIODS = java.util.Set.of("WEEK", "QUARTER", "YEAR");
 
     /** Every row carries the change (*_delta) versus the previous period the player was active in. */
-    public List<Map<String, Object>> playerPeriods(String type) {
+    public List<Map<String, Object>> playerPeriods(String type, String bots) {
         return jdbc.queryForList("""
             SELECT p.name, d.* FROM v_player_period_diff d JOIN players p ON p.id = d.player_id
-            WHERE d.period_type = :type ORDER BY d.period_start DESC, p.name""", Map.of("type", period(type)));
+            WHERE d.period_type = :type
+              AND (:bots = 'INCLUDE' OR (:bots = 'EXCLUDE' AND NOT d.is_bot) OR (:bots = 'ONLY' AND d.is_bot))
+            ORDER BY d.period_start DESC, p.name""", Map.of("type", period(type), "bots", botsMode(bots)));
     }
 
     public List<Map<String, Object>> teamTotals() {
@@ -94,8 +102,16 @@ public class StatsQueryRepository {
 
     public List<Map<String, Object>> teamPeriods(String type) {
         return jdbc.queryForList("""
-            SELECT team_name_on(d.team_id, d.period_start) AS name, d.* FROM v_team_period_diff d
+            SELECT team_label(d.team_id, d.period_start) AS name, d.* FROM v_team_period_diff d
             WHERE d.period_type = :type ORDER BY d.period_start DESC, name""", Map.of("type", period(type)));
+    }
+
+    private static String botsMode(String bots) {
+        String b = bots == null || bots.isBlank() ? "EXCLUDE" : bots.toUpperCase();
+        if (!java.util.Set.of("EXCLUDE", "INCLUDE", "ONLY").contains(b)) {
+            throw new IllegalArgumentException("bots must be EXCLUDE, INCLUDE or ONLY");
+        }
+        return b;
     }
 
     private static String period(String type) {
@@ -118,6 +134,7 @@ public class StatsQueryRepository {
                    COUNT(*) FILTER (WHERE v.result = 'LOSS') AS finals_lost,
                    ROUND(COUNT(*) FILTER (WHERE v.result = 'WIN') * 1.0 / COUNT(*), 3) AS final_win_rate,
                    SUM(v.goals_for) AS goals_for, SUM(v.goals_against) AS goals_against,
+                   SUM(v.points) AS points, SUM(v.assists) AS assists, SUM(v.saves) AS saves, SUM(v.shots) AS shots,
                    COUNT(*) FILTER (WHERE v.mazapan) AS mazapans,
                    COUNT(*) FILTER (WHERE v.comeback_win) AS comeback_wins,
                    MIN(v.played_on) AS first_final_on, MAX(v.played_on) AS last_final_on
@@ -125,18 +142,21 @@ public class StatsQueryRepository {
             GROUP BY v.team_id ORDER BY finals_won DESC, finals_played DESC, name""", range(from, to));
     }
 
-    public List<Map<String, Object>> finalsByPlayer(LocalDate from, LocalDate to) {
+    public List<Map<String, Object>> finalsByPlayer(LocalDate from, LocalDate to, String bots) {
         return jdbc.queryForList("""
-            SELECT p.id AS player_id, p.name,
+            SELECT p.id AS player_id, p.name, p.is_bot,
                    COUNT(*) AS finals_played,
                    COUNT(*) FILTER (WHERE v.result = 'WIN')  AS finals_won,
                    COUNT(*) FILTER (WHERE v.result = 'LOSS') AS finals_lost,
                    ROUND(COUNT(*) FILTER (WHERE v.result = 'WIN') * 1.0 / COUNT(*), 3) AS final_win_rate,
-                   SUM(v.goals) AS goals, SUM(v.assists) AS assists, SUM(v.saves) AS saves,
+                   SUM(v.points) AS points, SUM(v.goals) AS goals, SUM(v.assists) AS assists, SUM(v.saves) AS saves,
+                   SUM(v.shots) AS shots,
                    COUNT(*) FILTER (WHERE v.mvp) AS mvp,
                    COUNT(*) FILTER (WHERE v.mazapan) AS mazapans
             FROM v_player_match_results v JOIN players p ON p.id = v.player_id """ + "\n" + FINALS_FILTER + "\n" + """
-            GROUP BY p.id, p.name ORDER BY finals_won DESC, finals_played DESC, p.name""", range(from, to));
+            AND (:bots = 'INCLUDE' OR (:bots = 'EXCLUDE' AND NOT p.is_bot) OR (:bots = 'ONLY' AND p.is_bot))
+            GROUP BY p.id, p.name, p.is_bot ORDER BY finals_won DESC, finals_played DESC, p.name""",
+                range(from, to).addValue("bots", botsMode(bots)));
     }
 
     private static MapSqlParameterSource range(LocalDate from, LocalDate to) {

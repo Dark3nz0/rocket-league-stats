@@ -21,15 +21,17 @@ public class StatsController {
     @GetMapping("/players")
     public List<PlayerLeaderboardDto> players(@RequestParam(required = false) Integer year,
                                               @RequestParam(required = false) LocalDate from,
-                                              @RequestParam(required = false) LocalDate to) {
+                                              @RequestParam(required = false) LocalDate to,
+                                              @RequestParam(defaultValue = "EXCLUDE") String bots) {
         if (year != null) { from = LocalDate.of(year, 1, 1); to = LocalDate.of(year, 12, 31); }
-        return stats.playerLeaderboard(from, to);
+        return stats.playerLeaderboard(from, to, bots);
     }
 
     /** Per week / quarter / year with change vs previous period. type = WEEK | QUARTER | YEAR */
     @GetMapping("/players/periods")
-    public List<java.util.Map<String, Object>> playerPeriods(@RequestParam(defaultValue = "WEEK") String type) {
-        return stats.playerPeriods(type);
+    public List<java.util.Map<String, Object>> playerPeriods(@RequestParam(defaultValue = "WEEK") String type,
+                                                                 @RequestParam(defaultValue = "EXCLUDE") String bots) {
+        return stats.playerPeriods(type, bots);
     }
 
     @GetMapping("/teams")
@@ -52,9 +54,10 @@ public class StatsController {
     @GetMapping("/finals/players")
     public List<java.util.Map<String, Object>> finalsByPlayer(@RequestParam(required = false) Integer year,
                                                               @RequestParam(required = false) LocalDate from,
-                                                              @RequestParam(required = false) LocalDate to) {
+                                                              @RequestParam(required = false) LocalDate to,
+                                                              @RequestParam(defaultValue = "EXCLUDE") String bots) {
         if (year != null) { from = LocalDate.of(year, 1, 1); to = LocalDate.of(year, 12, 31); }
-        return stats.finalsByPlayer(from, to);
+        return stats.finalsByPlayer(from, to, bots);
     }
 
     /** Champions whose team still needs a name, logo or scene. */

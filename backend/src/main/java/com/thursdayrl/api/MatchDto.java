@@ -13,7 +13,7 @@ public record MatchDto(Long id, LocalDate playedOn, String mode, String blueTeam
                        String ingestionSource, CrownResult crowning, List<PlayerStatDto> players) {
 
     public record PlayerStatDto(Long playerId, String name, Side side, int points, int goals, int assists,
-                                int saves, int shots, int ownGoals, boolean mvp) {}
+                                int saves, int shots, int ownGoals, boolean mvp, boolean bot) {}
 
     public static MatchDto from(Match m, String imageUrl, CrownResult crowning) {
         return new MatchDto(m.getId(), m.getPlayedOn(), m.getGameMode().getCode(),
@@ -23,6 +23,6 @@ public record MatchDto(Long id, LocalDate playedOn, String mode, String blueTeam
                 m.isFinalMatch(), m.getNotes(), m.getImageAssetId(), imageUrl, m.getIngestionSource(), crowning,
                 m.getStats().stream().map(s -> new PlayerStatDto(s.getPlayer().getId(), s.getPlayer().getName(),
                         s.getSide(), s.getPoints(), s.getGoals(), s.getAssists(), s.getSaves(), s.getShots(),
-                        s.getOwnGoals(), s.isMvp())).toList());
+                        s.getOwnGoals(), s.isMvp(), s.getPlayer().isBot())).toList());
     }
 }

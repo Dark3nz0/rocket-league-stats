@@ -15,7 +15,8 @@ Items marked **(needs input)** work only if that extra information is captured w
 - Where it came from: typed by hand, screenshot, or (later) an automatic source
 
 **Every player in every match**
-- Team side, points, goals, assists, saves, shots, own goals (autogoals), MVP
+- Team side, the classic scoreboard (points/score, goals, assists, saves, shots), own goals (autogoals), MVP
+- Bots are tracked too, each one on its own. They do not count as part of a team: a team of two people plus any bot is the same team
 
 **Players**
 - Name, platform, active or retired
@@ -44,7 +45,7 @@ Nobody types these in; they are calculated from the matches.
 |---|---|
 | Victories / Losses / Draws | From the final score |
 | Win rate | Wins divided by matches played |
-| Goals, Assists, Saves, Shots | Totals and averages per match |
+| Points (score), Goals, Assists, Saves, Shots | Totals and averages per match, per player and per team; shooting % (goals per shot) |
 | Autogoals | Own goals |
 | **Rosca** (donut) | A team finished with 0 goals |
 | **Super rosca** | A team finished with 0 in every stat shown on the end screen |
@@ -99,7 +100,10 @@ Weeks, quarters and years also come with the **difference against the previous p
 **Data health (for maintainers)**
 - Teams missing a Logo or Scene, matches missing the "was ahead" information, images that could not be found, history of recent edits
 
-## 5. Ideas that the same data supports later
+## 5. Later (not planned yet)
+- Full replay-file statistics (possession, idle time, air goals, boost...) as a late version; the design leaves room for it
+
+## 6. Ideas that the same data supports later
 - Head-to-head records between two players or two teams
 - "Rivalry of the month" and "most dramatic match" (overtime, mazapan, biggest swing)
 - Fair-team suggestions for the next Thursday from past performance

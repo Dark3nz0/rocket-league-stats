@@ -13,8 +13,8 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/v1/players")
 public class PlayerController {
 
-    public record PlayerDto(Long id, String name, boolean active) {}
-    public record CreatePlayerRequest(@NotBlank String name) {}
+    public record PlayerDto(Long id, String name, boolean active, boolean bot) {}
+    public record CreatePlayerRequest(@NotBlank String name, boolean bot) {}
 
     private final PlayerRepository players;
 
@@ -22,7 +22,7 @@ public class PlayerController {
 
     @GetMapping
     public List<PlayerDto> list() {
-        return players.findAll().stream().map(p -> new PlayerDto(p.getId(), p.getName(), p.isActive())).toList();
+        return players.findAll().stream().map(p -> new PlayerDto(p.getId(), p.getName(), p.isActive(), p.isBot())).toList();
     }
 
     @PostMapping
@@ -32,7 +32,7 @@ public class PlayerController {
         if (players.findByNameIgnoreCase(name).isPresent()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "player exists: " + name);
         }
-        Player p = players.save(new Player(name));
-        return new PlayerDto(p.getId(), p.getName(), p.isActive());
+        Player p = players.save(new Player(name, req.bot()));
+        return new PlayerDto(p.getId(), p.getName(), p.isActive(), p.isBot());
     }
 }

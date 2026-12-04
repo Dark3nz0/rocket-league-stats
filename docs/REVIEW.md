@@ -32,6 +32,8 @@ local PostgreSQL 16 with a synthetic SQLite file (the real `rocket_ia.db` is not
 | R7 | Track changes | `audit_log` + triggers on all core tables (before/after JSON, `changed_by` from `app.actor`) |
 | R8 | Images not stored in DB; local / Drive now, S3 later | `assets` (provider + key) + `storage_providers`; `AssetStorage` implementations (LOCAL, URL, S3 stub), `AssetMigrationService` and `POST /admin/assets/migrate` move rows between providers |
 | R10 | Final ("la final final"), crowning, unnamed teams, finals-only stats, manual mazapan | `matches.is_final` (renamed from `is_championship`; cannot be a draw); `ChampionshipService` crowns on ingest; teams resolved by roster when unnamed; `team_label()`; `v_team_final_stats`, `v_player_final_stats`, `v_champions_incomplete`; CHECK that the winner's manual `*_led` flag is not false |
+| R11 | Classic stats complete everywhere | points and shots were missing from several rollups, assists and shots from team rollups; added to player/team totals, periods (+delta), finals; leaderboard also returns averages and shooting % |
+| R12 | Bots as individuals outside teams | `players.is_bot`; roster view, labels, championship rosters, team stat sums ignore bots; `bots=` filter on rankings; ETL `--bot-re`; scenarios in `bots.feature` |
 | R9 | Every record has a date | Business dates (`played_on`, `won_on`, `valid_from`, `match_date`) or `created_at`; stat rows inherit the match date through the views |
 
 Kept on purpose (not 3NF violations): `side` per player row (a fact of that

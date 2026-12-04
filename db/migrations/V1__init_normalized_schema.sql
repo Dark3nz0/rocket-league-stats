@@ -16,6 +16,10 @@
 --                       a championships row is created, and the team gets a name / logo if it has none yet.
 --   unnamed team        a team identity with no team_names row (a recurring player combination nobody named yet);
 --                       it still accumulates stats. team_label() shows its roster instead of a name.
+--   bot                 a player row with is_bot = true. Bots are tracked as individuals but are NOT part of a team:
+--                       team identity, rosters, labels and championship rosters ignore them, so
+--                       {A, B, bot X} and {A, B, bot Y} are the same team. Bot stats stay in match_player_stats.
+--   classic stats       points (the in-game Score column), goals, assists, saves, shots (+ own_goals, mvp) per player per match
 --   mazapan             entered by hand (matches.blue_led / orange_led); it can never be computed from the score.
 
 CREATE EXTENSION IF NOT EXISTS btree_gist;
@@ -71,6 +75,7 @@ CREATE TABLE players (
     platform             VARCHAR(30),
     external_platform_id VARCHAR(100),
     is_active            BOOLEAN     NOT NULL DEFAULT TRUE,
+    is_bot               BOOLEAN     NOT NULL DEFAULT FALSE,   -- AI bot: tracked alone, never part of a team
     created_at           TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT players_name_not_blank CHECK (btrim(name) <> '')
 );
@@ -280,6 +285,7 @@ SELECT CASE mps.side WHEN 'BLUE' THEN m.blue_team_id ELSE m.orange_team_id END A
        mps.match_id, mps.player_id
 FROM match_player_stats mps
 JOIN matches m ON m.id = mps.match_id
+JOIN players pl ON pl.id = mps.player_id AND NOT pl.is_bot      -- bots are not team members
 WHERE CASE mps.side WHEN 'BLUE' THEN m.blue_team_id ELSE m.orange_team_id END IS NOT NULL;
 
 -- Display name of a team on a date: its name, or for a team nobody named yet the roster of its latest match.
@@ -320,7 +326,7 @@ WITH side_totals AS (
     SELECT match_id, side, SUM(points + goals + assists + saves + shots) AS total
     FROM match_player_stats GROUP BY match_id, side
 )
-SELECT mps.player_id, mps.match_id, r.played_on, r.week_start, r.quarter_start, r.year_start,
+SELECT mps.player_id, pl.is_bot, mps.match_id, r.played_on, r.week_start, r.quarter_start, r.year_start,
        r.is_final, mps.side,
        mps.points, mps.goals, mps.assists, mps.saves, mps.shots, mps.own_goals, mps.mvp,
        CASE mps.side WHEN 'BLUE' THEN r.blue_score ELSE r.orange_score END AS team_goals,
@@ -333,15 +339,22 @@ SELECT mps.player_id, mps.match_id, r.played_on, r.week_start, r.quarter_start, 
        COALESCE(r.mazapan_side = mps.side, FALSE)           AS mazapan,        -- blew a lead
        COALESCE(r.mazapan_side IS NOT NULL AND r.mazapan_side <> mps.side, FALSE) AS comeback_win
 FROM match_player_stats mps
+JOIN players pl        ON pl.id = mps.player_id
 JOIN v_match_results r ON r.id = mps.match_id
 JOIN side_totals st    ON st.match_id = mps.match_id AND st.side = mps.side;
 
--- one row per team per match
+-- one row per team per match. Summed stats count the team's human players only (bots are not team members);
+-- super_rosca looks at everybody on that side of the end screen, bots included.
 CREATE VIEW v_team_match_results AS
 WITH side_stats AS (
-    SELECT match_id, side,
-           SUM(points) AS points, SUM(goals) AS goals, SUM(assists) AS assists,
-           SUM(saves) AS saves, SUM(shots) AS shots, SUM(own_goals) AS own_goals
+    SELECT mps.match_id, mps.side,
+           SUM(mps.points) AS points, SUM(mps.goals) AS goals, SUM(mps.assists) AS assists,
+           SUM(mps.saves) AS saves, SUM(mps.shots) AS shots, SUM(mps.own_goals) AS own_goals
+    FROM match_player_stats mps JOIN players pl ON pl.id = mps.player_id AND NOT pl.is_bot
+    GROUP BY mps.match_id, mps.side
+),
+screen_totals AS (
+    SELECT match_id, side, SUM(points + goals + assists + saves + shots) AS total
     FROM match_player_stats GROUP BY match_id, side
 ),
 sides AS (
@@ -357,13 +370,14 @@ SELECT s.team_id, s.match_id, s.side, s.played_on, s.week_start, s.quarter_start
        s.goals_for, s.goals_against,
        CASE WHEN s.winning_side = 'DRAW' THEN 'DRAW' WHEN s.winning_side = s.side THEN 'WIN' ELSE 'LOSS' END AS result,
        COALESCE(s.rosca_side = s.side, FALSE)                                   AS rosca,
-       COALESCE(ss.points + ss.goals + ss.assists + ss.saves + ss.shots = 0, FALSE) AS super_rosca,
+       COALESCE(sc.total = 0, FALSE)                                            AS super_rosca,
        COALESCE(s.mazapan_side = s.side, FALSE)                                 AS mazapan,
        COALESCE(s.mazapan_side IS NOT NULL AND s.mazapan_side <> s.side, FALSE) AS comeback_win,
-       COALESCE(ss.assists, 0) AS assists, COALESCE(ss.saves, 0) AS saves,
+       COALESCE(ss.points, 0) AS points, COALESCE(ss.assists, 0) AS assists, COALESCE(ss.saves, 0) AS saves,
        COALESCE(ss.shots, 0) AS shots, COALESCE(ss.own_goals, 0) AS own_goals
 FROM sides s
-LEFT JOIN side_stats ss ON ss.match_id = s.match_id AND ss.side = s.side;
+LEFT JOIN side_stats ss    ON ss.match_id = s.match_id AND ss.side = s.side
+LEFT JOIN screen_totals sc ON sc.match_id = s.match_id AND sc.side = s.side;
 
 -- ---------- championships, weekly ----------
 -- A "championship week" is a week with a row in championships. A player took part when listed in the
@@ -379,6 +393,7 @@ won AS (
 played AS (
     SELECT DISTINCT mps.player_id, date_trunc('week', m.played_on)::date AS week_start
     FROM match_player_stats mps JOIN matches m ON m.id = mps.match_id
+    JOIN players pl ON pl.id = mps.player_id AND NOT pl.is_bot
     WHERE m.is_final AND date_trunc('week', m.played_on)::date IN (SELECT week_start FROM weeks)
 ),
 everyone AS (
@@ -407,12 +422,12 @@ FROM runs GROUP BY player_id;
 
 -- ---------- totals ----------
 CREATE VIEW v_player_totals AS
-SELECT p.id AS player_id, p.name,
+SELECT p.id AS player_id, p.name, p.is_bot,
        COUNT(*)                                  AS matches_played,
        COUNT(*) FILTER (WHERE v.result = 'WIN')  AS wins,
        COUNT(*) FILTER (WHERE v.result = 'LOSS') AS losses,
        COUNT(*) FILTER (WHERE v.result = 'DRAW') AS draws,
-       SUM(v.goals) AS goals, SUM(v.assists) AS assists, SUM(v.saves) AS saves,
+       SUM(v.points) AS points, SUM(v.goals) AS goals, SUM(v.assists) AS assists, SUM(v.saves) AS saves,
        SUM(v.shots) AS shots, SUM(v.own_goals) AS own_goals,
        COUNT(*) FILTER (WHERE v.mvp)          AS mvp,
        COUNT(*) FILTER (WHERE v.rosca)        AS roscas,
@@ -422,7 +437,7 @@ SELECT p.id AS player_id, p.name,
        (SELECT COUNT(*) FROM championship_roster cr WHERE cr.player_id = p.id) AS championships
 FROM players p
 JOIN v_player_match_results v ON v.player_id = p.id
-GROUP BY p.id, p.name;
+GROUP BY p.id, p.name, p.is_bot;
 
 CREATE VIEW v_team_totals AS
 SELECT t.id AS team_id, team_label(t.id, CURRENT_DATE) AS name,
@@ -432,7 +447,8 @@ SELECT t.id AS team_id, team_label(t.id, CURRENT_DATE) AS name,
        COUNT(*) FILTER (WHERE v.result = 'LOSS') AS losses,
        COUNT(*) FILTER (WHERE v.result = 'DRAW') AS draws,
        SUM(v.goals_for) AS goals_for, SUM(v.goals_against) AS goals_against,
-       SUM(v.saves) AS saves, SUM(v.own_goals) AS own_goals,
+       SUM(v.points) AS points, SUM(v.assists) AS assists, SUM(v.saves) AS saves, SUM(v.shots) AS shots,
+       SUM(v.own_goals) AS own_goals,
        COUNT(*) FILTER (WHERE v.rosca)        AS roscas,
        COUNT(*) FILTER (WHERE v.super_rosca)  AS super_roscas,
        COUNT(*) FILTER (WHERE v.mazapan)      AS mazapans,
@@ -444,12 +460,12 @@ GROUP BY t.id;
 
 -- ---------- per period (WEEK / QUARTER / YEAR) + change vs previous active period ----------
 CREATE VIEW v_player_period_stats AS
-SELECT v.player_id, per.period_type, per.period_start,
+SELECT v.player_id, v.is_bot, per.period_type, per.period_start,
        COUNT(*)                                  AS matches_played,
        COUNT(*) FILTER (WHERE v.result = 'WIN')  AS wins,
        COUNT(*) FILTER (WHERE v.result = 'LOSS') AS losses,
        COUNT(*) FILTER (WHERE v.result = 'DRAW') AS draws,
-       SUM(v.goals) AS goals, SUM(v.assists) AS assists, SUM(v.saves) AS saves,
+       SUM(v.points) AS points, SUM(v.goals) AS goals, SUM(v.assists) AS assists, SUM(v.saves) AS saves,
        SUM(v.shots) AS shots, SUM(v.own_goals) AS own_goals,
        COUNT(*) FILTER (WHERE v.mvp)          AS mvp,
        COUNT(*) FILTER (WHERE v.rosca)        AS roscas,
@@ -459,14 +475,17 @@ SELECT v.player_id, per.period_type, per.period_start,
 FROM v_player_match_results v
 CROSS JOIN LATERAL (VALUES ('WEEK', v.week_start), ('QUARTER', v.quarter_start), ('YEAR', v.year_start))
        AS per(period_type, period_start)
-GROUP BY v.player_id, per.period_type, per.period_start;
+GROUP BY v.player_id, v.is_bot, per.period_type, per.period_start;
 
 CREATE VIEW v_player_period_diff AS
 SELECT s.*,
        s.wins      - LAG(s.wins)      OVER w AS wins_delta,
        s.losses    - LAG(s.losses)    OVER w AS losses_delta,
+       s.points    - LAG(s.points)    OVER w AS points_delta,
        s.goals     - LAG(s.goals)     OVER w AS goals_delta,
+       s.assists   - LAG(s.assists)   OVER w AS assists_delta,
        s.saves     - LAG(s.saves)     OVER w AS saves_delta,
+       s.shots     - LAG(s.shots)     OVER w AS shots_delta,
        s.own_goals - LAG(s.own_goals) OVER w AS own_goals_delta,
        s.mvp       - LAG(s.mvp)       OVER w AS mvp_delta,
        s.roscas    - LAG(s.roscas)    OVER w AS roscas_delta,
@@ -481,7 +500,8 @@ SELECT v.team_id, per.period_type, per.period_start,
        COUNT(*) FILTER (WHERE v.result = 'LOSS') AS losses,
        COUNT(*) FILTER (WHERE v.result = 'DRAW') AS draws,
        SUM(v.goals_for) AS goals_for, SUM(v.goals_against) AS goals_against,
-       SUM(v.saves) AS saves, SUM(v.own_goals) AS own_goals,
+       SUM(v.points) AS points, SUM(v.assists) AS assists, SUM(v.saves) AS saves, SUM(v.shots) AS shots,
+       SUM(v.own_goals) AS own_goals,
        COUNT(*) FILTER (WHERE v.rosca)        AS roscas,
        COUNT(*) FILTER (WHERE v.super_rosca)  AS super_roscas,
        COUNT(*) FILTER (WHERE v.mazapan)      AS mazapans,
@@ -496,7 +516,10 @@ SELECT s.*,
        s.wins      - LAG(s.wins)      OVER w AS wins_delta,
        s.losses    - LAG(s.losses)    OVER w AS losses_delta,
        s.goals_for - LAG(s.goals_for) OVER w AS goals_for_delta,
+       s.points    - LAG(s.points)    OVER w AS points_delta,
+       s.assists   - LAG(s.assists)   OVER w AS assists_delta,
        s.saves     - LAG(s.saves)     OVER w AS saves_delta,
+       s.shots     - LAG(s.shots)     OVER w AS shots_delta,
        s.own_goals - LAG(s.own_goals) OVER w AS own_goals_delta,
        s.roscas    - LAG(s.roscas)    OVER w AS roscas_delta,
        s.mazapans  - LAG(s.mazapans)  OVER w AS mazapans_delta
@@ -531,7 +554,8 @@ SELECT v.team_id, team_label(v.team_id, CURRENT_DATE) AS name,
        COUNT(*) FILTER (WHERE v.result = 'WIN')  AS finals_won,
        COUNT(*) FILTER (WHERE v.result = 'LOSS') AS finals_lost,
        SUM(v.goals_for) AS goals_for, SUM(v.goals_against) AS goals_against,
-       SUM(v.saves) AS saves, SUM(v.own_goals) AS own_goals,
+       SUM(v.points) AS points, SUM(v.assists) AS assists, SUM(v.saves) AS saves, SUM(v.shots) AS shots,
+       SUM(v.own_goals) AS own_goals,
        COUNT(*) FILTER (WHERE v.rosca)        AS roscas,
        COUNT(*) FILTER (WHERE v.super_rosca)  AS super_roscas,
        COUNT(*) FILTER (WHERE v.mazapan)      AS mazapans,       -- led the final and lost it
@@ -542,11 +566,12 @@ WHERE v.is_final
 GROUP BY v.team_id;
 
 CREATE VIEW v_player_final_stats AS
-SELECT p.id AS player_id, p.name,
+SELECT p.id AS player_id, p.name, p.is_bot,
        COUNT(*)                                  AS finals_played,
        COUNT(*) FILTER (WHERE v.result = 'WIN')  AS finals_won,
        COUNT(*) FILTER (WHERE v.result = 'LOSS') AS finals_lost,
-       SUM(v.goals) AS goals, SUM(v.assists) AS assists, SUM(v.saves) AS saves, SUM(v.own_goals) AS own_goals,
+       SUM(v.points) AS points, SUM(v.goals) AS goals, SUM(v.assists) AS assists, SUM(v.saves) AS saves,
+       SUM(v.shots) AS shots, SUM(v.own_goals) AS own_goals,
        COUNT(*) FILTER (WHERE v.mvp)          AS mvp,
        COUNT(*) FILTER (WHERE v.rosca)        AS roscas,
        COUNT(*) FILTER (WHERE v.mazapan)      AS mazapans,
@@ -554,7 +579,7 @@ SELECT p.id AS player_id, p.name,
 FROM v_player_match_results v
 JOIN players p ON p.id = v.player_id
 WHERE v.is_final
-GROUP BY p.id, p.name;
+GROUP BY p.id, p.name, p.is_bot;
 
 -- champions whose team still has no name / logo / scene: the "crowning to-do" list
 CREATE VIEW v_champions_incomplete AS

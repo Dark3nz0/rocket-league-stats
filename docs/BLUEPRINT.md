@@ -38,6 +38,19 @@ A frontend only depends on `spec/openapi.json`: generate its API client from tha
 ## 3. Business rules (traceable to scenarios)
 `Feature` = the tag in `conformance/features`. A rule with no scenario is a **gap**; close it before relying on it.
 
+### Classic stats `@BR-STATS`
+- BR-STATS-1 Per player per match the system stores **points** (the in-game Score column), **goals, assists, saves, shots**, plus own goals and MVP. All are integers >= 0 (negative is 400).
+- BR-STATS-2 Rollups per player, per team, per week/quarter/year and for finals expose all five (totals), per-match averages and shooting % (goals / shots) for players.
+- BR-STATS-3 Team stat sums count the team's human players only; the team's goals are its match score.
+- Not tracked (version 10, see section 6): the rest of the replay-file stats (possession time, idle time, air goals...).
+
+### Bots `@BR-BOTS`
+- BR-BOTS-1 A bot is a player with `bot: true`. Bots have their own individual stats like anyone else.
+- BR-BOTS-2 Bots are **not team members**: they are ignored when identifying a team, its roster label and its championship roster. {A, B, bot X} and {A, B, bot Y} are the same team.
+- BR-BOTS-3 Team stat sums exclude bots; `super_rosca` looks at everyone on that side of the end screen, bots included.
+- BR-BOTS-4 Player rankings exclude bots by default: `bots=EXCLUDE|INCLUDE|ONLY` on `/stats/players`, `/stats/players/periods`, `/stats/finals/players`.
+- BR-BOTS-5 A known human cannot be recorded as a bot (400). A final needs a human on the winning side (400). Bots never receive titles.
+
 ### Players `@BR-PLAYER`
 - BR-PLAYER-1 Names are unique ignoring case and outer spaces; creating a duplicate is 409.
 - BR-PLAYER-2 Blank name is 400.
@@ -112,7 +125,10 @@ Port 8080, base path `/api/v1`, OpenAPI document at `/v3/api-docs`.
 - Schema changes are new migrations in `db/migrations` (never edit applied ones).
 - Every bug found by a user gets a scenario first.
 
-## 6. Design options for later
+## 6. Roadmap hooks (not implemented)
+- **Replay-file stats (version 10)**: possession time, idle time, air goals, boost, etc. Planned shape: a 1:1 side table `match_player_replay_stats (match_id, player_id, ...)` filled by a replay-source adapter through the existing ingestion port (`externalMatchId` already dedupes). Classic stats stay the system of record; replay stats only add. No schema or API change is needed before then.
+
+## 7. Design options for later
 - **More logic in the database** (e.g. a `fn_ingest_match(jsonb)` that validates, resolves teams and crowns): shrinks section 3 to almost nothing and makes a new implementation mostly HTTP plumbing, at the cost of SQL-heavy code. Worth deciding before a second implementation is written. See ADR 0002.
 - **Second reference implementation** (e.g. FastAPI or .NET) in CI, to prove the claim continuously. Cheap once the suite is green on one.
 - **Contract tests for the frontend** against a mock server generated from `spec/openapi.json`.

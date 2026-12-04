@@ -19,6 +19,7 @@ def before_all(context):
 
 
 def before_scenario(context, scenario):
-    context.vars = {"run": context.run_id}
+    # run = same for the whole run; uid = new for every scenario (use it with Background so each scenario gets fresh data)
+    context.vars = {"run": context.run_id, "uid": uuid.uuid4().hex[:8]}
     context.response = None
     context.json = None

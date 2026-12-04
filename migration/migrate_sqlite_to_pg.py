@@ -140,6 +140,9 @@ class Lookups:
         self.new_players, self.name_variants = [], {}
         self.assets = {}
         self.rosters = {}
+        self.bot_ids = set()
+        cur.execute("SELECT id FROM players WHERE is_bot")
+        self.bot_ids.update(r[0] for r in cur.fetchall())
 
     def asset(self, raw, issues=None, table="", legacy_id=None):
         """Legacy image reference -> assets row. http(s) = URL provider; anything else = LOCAL (needs review)."""
@@ -166,7 +169,7 @@ class Lookups:
             cache[key] = self.cur.fetchone()[0]
         return cache[key]
 
-    def player(self, raw):
+    def player(self, raw, bot=False):
         name = clean_name(raw)
         key = name.lower()
         if key in self.players:
@@ -176,7 +179,11 @@ class Lookups:
             return self.players[key]
         self.name_variants[key] = name
         self.new_players.append(name)
-        return self._get(self.players, "players", "name", name)
+        self.cur.execute("INSERT INTO players (name, is_bot) VALUES (%s, %s) RETURNING id", (name, bot))
+        self.players[key] = self.cur.fetchone()[0]
+        if bot:
+            self.bot_ids.add(self.players[key])
+        return self.players[key]
 
     def team(self, raw):
         """Legacy data only has names, so each distinct name becomes one team with one unbounded name
@@ -308,17 +315,20 @@ def migrate(sq, cur, args, issues):
                 if to_bool(e["rosca"]) != derived:
                     issues.add("matches", mid, "ROSCA_DEFINITION_DIFF",
                                f"{name}: legacy rosca={e['rosca']} but team score {own}-{opp}")
-            seen[key] = {"name": name, "side": side, "vals": vals, "src": src,
+            is_bot = to_bool(e.get("bot", False)) or bool(args.bot_re and re.search(args.bot_re, name, re.I))
+            seen[key] = {"name": name, "side": side, "vals": vals, "src": src, "bot": is_bot,
                          "mvp": to_bool(e.get("mvp", False))}
 
         side_ids = {"BLUE": [], "ORANGE": []}
         for p in seen.values():
-            side_ids[p["side"]].append(lk.player(p["name"]))
+            pid = lk.player(p["name"], p["bot"])
+            if pid not in lk.bot_ids:          # bots are individuals, never part of a team roster
+                side_ids[p["side"]].append(pid)
             cur.execute(
                 """INSERT INTO match_player_stats (match_id, player_id, side, points, goals, assists,
                        saves, shots, own_goals, mvp)
                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
-                (new_id, lk.player(p["name"]), p["side"], p["vals"]["points"], p["vals"]["goals"],
+                (new_id, pid, p["side"], p["vals"]["points"], p["vals"]["goals"],
                  p["vals"]["assists"], p["vals"]["saves"], p["vals"]["shots"], p["vals"]["own_goals"],
                  p["mvp"]),
             )
@@ -441,6 +451,7 @@ def main():
     ap.add_argument("--dry-run", action="store_true", help="run everything, then roll back")
     ap.add_argument("--strict", action="store_true", help="abort on first data issue")
     ap.add_argument("--me", help="player name to attribute nameless myStats blobs to")
+    ap.add_argument("--bot-re", help="regex: player names matching it are imported as bots (individual stats, no team)")
     ap.add_argument("--out", default="out")
     args = ap.parse_args()
 

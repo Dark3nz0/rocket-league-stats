@@ -56,9 +56,11 @@ public class MatchIngestionService implements MatchIngestionPort {
         Map<IngestMatchCommand.PlayerStatInput, Player> resolved = new LinkedHashMap<>();
         Map<Side, List<Long>> rosters = new java.util.EnumMap<>(Side.class);
         for (var p : cmd.players()) {
-            Player player = player(p.playerName());
+            Player player = player(p.playerName(), p.bot());
             resolved.put(p, player);
-            rosters.computeIfAbsent(p.side(), k -> new ArrayList<>()).add(player.getId());
+            if (!player.isBot()) {   // bots are not team members: {A, B, botX} is the same team as {A, B, botY}
+                rosters.computeIfAbsent(p.side(), k -> new ArrayList<>()).add(player.getId());
+            }
         }
         Team blue = team(cmd.blueTeamName(), cmd.playedOn(), rosters.get(Side.BLUE));
         Team orange = team(cmd.orangeTeamName(), cmd.playedOn(), rosters.get(Side.ORANGE));
@@ -99,8 +101,8 @@ public class MatchIngestionService implements MatchIngestionPort {
         if (cmd.finalMatch()) {
             if (!blueWon && !orangeWon) throw new IllegalArgumentException("A final cannot end in a draw");
             Side winner = blueWon ? Side.BLUE : Side.ORANGE;
-            if (cmd.players().stream().noneMatch(p -> p.side() == winner)) {
-                throw new IllegalArgumentException("A final needs the players of the winning side");
+            if (cmd.players().stream().noneMatch(p -> p.side() == winner && !p.bot())) {
+                throw new IllegalArgumentException("A final needs human players on the winning side");
             }
         }
     }
@@ -111,9 +113,15 @@ public class MatchIngestionService implements MatchIngestionPort {
         return null;
     }
 
-    private Player player(String name) {
+    /** The stored flag wins for known players; claiming a human is a bot (or the reverse name clash) is rejected. */
+    private Player player(String name, boolean bot) {
         String clean = name.trim().replaceAll("\\s+", " ");
-        return players.findByNameIgnoreCase(clean).orElseGet(() -> players.save(new Player(clean)));
+        Player found = players.findByNameIgnoreCase(clean).orElse(null);
+        if (found == null) return players.save(new Player(clean, bot));
+        if (bot && !found.isBot()) {
+            throw new IllegalArgumentException("'" + clean + "' is a human player, not a bot");
+        }
+        return found;
     }
 
     /**

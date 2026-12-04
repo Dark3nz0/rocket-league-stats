@@ -70,6 +70,20 @@ erDiagram
 | `app_users`, `user_roles` | dormant auth | |
 | `audit_log` | change history | trigger on every core table, before/after JSON, `changed_by` from `app.actor` |
 
+### Classic stats: where each one shows up
+Stored per player per match in `match_player_stats`: **points** (in-game Score), **goals, assists, saves, shots**, own goals, MVP. Rolled up by views (totals; averages are computed by the API):
+
+| Stat | player match | player totals / leaderboard | team totals | week/quarter/year (+delta) | finals |
+|---|---|---|---|---|---|
+| points | yes | yes | yes | yes | yes |
+| goals | yes | yes | `goals_for` = match score | yes | yes |
+| assists | yes | yes | yes | yes | yes |
+| saves | yes | yes | yes | yes | yes |
+| shots | yes | yes (+ shooting %) | yes | yes | yes |
+
+### Bots
+A bot is a `players` row with `is_bot`. It keeps individual stats, but team identity, rosters, labels, championship rosters and team stat sums ignore it (so {A, B, bot X} = {A, B, bot Y}). Rankings exclude bots unless `bots=INCLUDE|ONLY`.
+
 ### Not stored on purpose (derived)
 winner, rosca, super rosca, mazapan, comeback win, streaks, team rosters, totals, per-period numbers.
 Storing them would add transitive dependencies (3NF) and they would drift when a score is corrected.

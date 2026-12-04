@@ -18,7 +18,7 @@ BASE_URL=http://localhost:8080 behave features --tags=@BR-FINALS
 ## Step vocabulary (port this to use another Gherkin runner)
 | Step | Meaning |
 |---|---|
-| `I send <METHOD> to "<path>"` / `... with JSON` + docstring | HTTP call; `{{name}}` is replaced by remembered values, `{{run}}` by the run id |
+| `I send <METHOD> to "<path>"` / `... with JSON` + docstring | HTTP call; `{{name}}` is replaced by remembered values, `{{run}}` by the run id, `{{uid}}` by an id unique to the scenario (use it when a Background creates data) |
 | `the response status is <n>` | status code |
 | `the response header "<h>" is present` | header exists |
 | `the JSON at "<jsonpath>" equals <json literal>` | first match equals value (`"text"`, `3`, `true`) |

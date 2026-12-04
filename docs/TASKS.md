@@ -97,6 +97,12 @@ Existing: `POST/GET /matches`, `GET /matches/{id}`, `GET/POST /players`, `GET /s
 
 | ID | Task | Deps | Status |
 |---|---|---|---|
+| L-6 | (version 10) Replay-file stats: `match_player_replay_stats` side table + replay adapter via the ingestion port. Not needed before | L-1 | LATER |
+| L-7 | Bot handling in capture: mark bots in the entry form and in screenshot extraction (bots show a name but no platform) | F-4,C-2 | TODO |
+
+
+| ID | Task | Deps | Status |
+|---|---|---|---|
 | L-1 | `ExternalReplaySource` port + `POST /ports/external-replay` stub (BakkesMod / Ballchasing) | A-2 | TODO |
 | L-2 | Auth: JWT login, user admin, enforce roles (`user_roles` exists) | A-2 | TODO |
 | L-3 | Backups: restore drill documented and tested; off-machine copy | P0-4 | TODO |
@@ -118,6 +124,7 @@ Existing: `POST/GET /matches`, `GET /matches/{id}`, `GET/POST /players`, `GET /s
 | Q9 | Who are the contributors and who owns which area (for CODEOWNERS)? | all `@Dark3nz0` |
 | Q10 | Is `rocket_ia.db` safe to commit to a private repo, or keep it out of git (current: ignored)? | ignored |
 | Q16 | Business rules in application code (today) or in the database as functions (BP-5)? Decide before a second implementation | application code |
+| Q17 | Should bots be shown in dashboards by default (currently excluded unless `bots=INCLUDE/ONLY`)? Any naming convention for bots (e.g. prefix `Bot`) that the ETL `--bot-re` can use? | excluded |
 | Q15 | Does the legacy `isChampionship` flag mean "la final final"? Do legacy finals missing from `championships` need rows created? | yes; reported as `FINAL_WITHOUT_CHAMPIONSHIP` |
 | Q12 | What exactly is a championship week: one row in `championships` per week, played as one or several flagged matches? Do absent weeks break a streak? | one row per week; absent weeks skipped |
 | Q13 | How is "led at some point" captured: ask on the entry form (checkbox), read from screenshot, or later from replay data? | form checkbox |
