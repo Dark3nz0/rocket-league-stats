@@ -1,0 +1,135 @@
+# Blueprint: the technology-neutral definition of the system
+
+The system must be rebuildable in another stack (Python, Go, .NET, Node...) without losing behaviour.
+Only two decisions are fixed; everything else is replaceable.
+
+| Fixed (immovable) | Replaceable |
+|---|---|
+| **PostgreSQL schema**: `db/migrations/*.sql` | Backend language / framework (today Java + Spring Boot) |
+| **REST contract**: `spec/openapi.json` + `/api/v1` | Frontend (today React + TypeScript; Angular, Vue, native...) |
+| | ORM / data access, build tool, hosting, image storage backend |
+
+The blueprint is these four artifacts. If they pass together, an implementation is correct:
+
+| Artifact | Location | Answers |
+|---|---|---|
+| Database schema (tables, views, constraints, triggers) | `db/migrations/` | what is stored and which numbers are derived |
+| REST contract | `spec/openapi.json` | what can be asked, request/response shapes |
+| Behaviour (BDD scenarios) | `conformance/features/*.feature` | what must happen, in business terms |
+| Rules and conventions | this document | everything the three above do not say |
+
+Rule of thumb: **if a behaviour is not in one of the four, it is not guaranteed.** Add it.
+
+## 1. How to rebuild the system in a new technology
+1. Start PostgreSQL 16 and apply `db/migrations/*.sql` in order (any Flyway-compatible tool, or `psql -f`). Do not change the schema to suit your ORM; adapt the ORM.
+2. Implement the endpoints of `spec/openapi.json`. Keep JSON field names, status codes and error shapes exactly.
+3. Implement the rules in section 3 (the parts the database cannot enforce).
+4. Run the conformance suite against it: `BASE_URL=http://localhost:PORT behave conformance/features`. Green = conformant.
+5. Run `python spec/tools/openapi.py check http://localhost:PORT`. No drift = contract honoured.
+6. Point the existing frontend at it; nothing in the frontend should change.
+
+A frontend only depends on `spec/openapi.json`: generate its API client from that file, never from backend code.
+
+## 2. What lives where
+- **Database enforces**: uniqueness (case-insensitive names), non-negative numbers, final cannot be a draw, "was ahead" flags consistent with the score, no overlapping name/logo periods, audit log triggers, every derived metric (views).
+- **Implementation must do** (section 3): validation, player/team resolution, crowning, asset storage, error mapping, auth.
+- **Both sides share** the metric definitions: they exist once, as SQL views. An implementation reads metrics from the views and does not recompute them.
+
+## 3. Business rules (traceable to scenarios)
+`Feature` = the tag in `conformance/features`. A rule with no scenario is a **gap**; close it before relying on it.
+
+### Classic stats `@BR-STATS`
+- BR-STATS-1 Per player per match the system stores **points** (the in-game Score column), **goals, assists, saves, shots**, plus own goals and MVP. All are integers >= 0 (negative is 400).
+- BR-STATS-2 Rollups per player, per team, per week/quarter/year and for finals expose all five (totals), per-match averages and shooting % (goals / shots) for players.
+- BR-STATS-3 Team stat sums count the team's human players only; the team's goals are its match score.
+- Not tracked (version 10, see section 6): the rest of the replay-file stats (possession time, idle time, air goals...).
+
+### Bots `@BR-BOTS`
+- BR-BOTS-1 A bot is a player with `bot: true`. Bots have their own individual stats like anyone else.
+- BR-BOTS-2 Bots are **not team members**: they are ignored when identifying a team, its roster label and its championship roster. {A, B, bot X} and {A, B, bot Y} are the same team.
+- BR-BOTS-3 Team stat sums exclude bots; `super_rosca` looks at everyone on that side of the end screen, bots included.
+- BR-BOTS-4 Player rankings exclude bots by default: `bots=EXCLUDE|INCLUDE|ONLY` on `/stats/players`, `/stats/players/periods`, `/stats/finals/players`.
+- BR-BOTS-6 Bot names are fixed: registered names (`POST /api/v1/admin/bots`, table `known_bot_names`) make a newly created player a bot automatically; a name already used by a human cannot be registered (409).
+- BR-BOTS-5 A known human cannot be recorded as a bot (400). A final needs a human on the winning side (400). Bots never receive titles.
+
+### Players `@BR-PLAYER`
+- BR-PLAYER-1 Names are unique ignoring case and outer spaces; creating a duplicate is 409.
+- BR-PLAYER-2 Blank name is 400.
+
+### Recording a match `@BR-INGEST`
+- BR-INGEST-1 Required: `playedOn`, scores >= 0, at least one player, side is `BLUE` or `ORANGE`. Violations are 400.
+- BR-INGEST-2 A player appears once per match (ignoring case); otherwise 400.
+- BR-INGEST-3 Players are found by name ignoring case; unknown names create the player.
+- BR-INGEST-4 `mode` is upper-cased; missing means `UNKNOWN`.
+- BR-INGEST-5 `externalMatchId` is imported once; a second time is 409 (idempotent capture from tools).
+- BR-INGEST-6 Success is 201 with `Location`, body is the full match including derived fields (`winner`, `roscaSide`, `mazapanSide`).
+- BR-INGEST-7 `imageUrl` becomes an asset (see assets).
+- Gap: pagination limits, unknown `ingestionSource` value handling.
+
+### Derived metrics `@BR-METRICS`
+- BR-METRICS-1 `winner` is `BLUE`, `ORANGE` or `DRAW`, from the scores only.
+- BR-METRICS-2 Rosca: a team finished with 0 goals and the rival scored. Super rosca: the sum of points, goals, assists, saves and shots of the team's players is 0.
+- BR-METRICS-3 Mazapan is **entered by hand** (`blueLed`, `orangeLed`: was ahead at some point; null = unknown). `mazapanSide` is the side that led and lost. It is never inferred from the score.
+- BR-METRICS-4 The winner cannot be sent with its led flag `false`; that is 400. A comeback win is a win where the rival led.
+- BR-METRICS-5 A draw counts as neither win nor loss.
+
+### Streaks `@BR-STREAKS`
+- BR-STREAKS-1 Ordered by `(playedOn, match id)`. A draw breaks a streak. (Open question Q1.)
+
+### Teams `@BR-TEAMS`
+- BR-TEAMS-1 A team is an identity; a name is optional. A side without a team name is the team that already fielded exactly that set of players, else a new unnamed team. Unnamed teams are labelled by their players, joined with ` / ` in alphabetical order.
+- BR-TEAMS-2 A given team name is resolved among names valid on the match date (else the most recent holder); unknown names create a team, or name an unnamed team with the same roster.
+- BR-TEAMS-3 Renaming closes the current name on the effective date and opens the new one. Matches show the name valid on their date.
+- BR-TEAMS-4 Logos have a kind (`LOGO`, `SCENE`) and validity dates. A new logo closes the previous one of that kind. Overlapping periods are 409. `GET /teams/logo-gaps` lists teams missing a kind.
+
+### Finals `@BR-FINALS`
+- BR-FINALS-1 A final cannot be a draw (400) and must include players of the winning side.
+- BR-FINALS-2 Recording a final crowns the winner once: a championship with the winning roster is created.
+- BR-FINALS-3 `crowning.teamName`, logo and scene apply only if the team has none yet; they never replace existing ones.
+- BR-FINALS-4 The response reports what is missing (`needsName`, `needsLogo`, `needsScene`); `GET /stats/finals/crowning-todo` lists all incomplete champions.
+- BR-FINALS-5 `/stats/finals/*` count final matches only. `GET /matches?finalsOnly=true` lists them.
+- Gap: one final per session date is not enforced (task A-18).
+
+### Periods `@BR-PERIODS`
+- BR-PERIODS-1 Weeks start Monday; quarters and years are calendar. `*_delta` compares with the previous period in which the entity played, not the previous calendar period.
+- BR-PERIODS-2 Unknown `type` is 400.
+
+### Assets `@BR-ASSETS`
+- BR-ASSETS-1 Images are never in the database: an asset is (provider, key). Providers: `LOCAL`, `URL`, `S3`.
+- BR-ASSETS-2 The same external link is the same asset. Only http(s) links are accepted (400).
+- BR-ASSETS-3 `GET /assets/{id}/content` streams local files and redirects (302) for links and object storage.
+- BR-ASSETS-4 `POST /admin/assets/migrate` moves assets between providers without touching other tables. Source files are not deleted.
+- Gap: upload and migration need a writable provider; covered by unit tests of the reference implementation only.
+
+### Cross-cutting
+- BR-ERR-1 Errors are RFC 7807 problem objects: 400 invalid input, 404 unknown id, 409 conflict (duplicates, overlapping periods).
+- BR-AUDIT-1 Every insert/update/delete on core tables is recorded in `audit_log` by the database; an implementation sets `app.actor` per transaction when it knows the user (`set_config('app.actor', user, true)`). Not exposed over REST yet (task A-15).
+- BR-AUTH-1 Auth is dormant (`APP_AUTH_ENABLED=false`). When enabled: reads need a role in VIEWER/EDITOR/ADMIN, writes EDITOR/ADMIN, `/api/v1/admin/**` ADMIN. Roles live in `user_roles`.
+- Gap: response shapes of `/stats/*/periods`, `/stats/teams` and `/stats/finals/*` are generic JSON objects in the contract (snake_case keys from the views). Typed schemas are task A-16; until then the keys in the scenarios are the contract.
+
+## 4. Configuration contract
+Any implementation reads the same environment variables so deployment files stay identical:
+
+| Variable | Meaning |
+|---|---|
+| `SPRING_DATASOURCE_*` today; target names: `DB_URL`, `DB_USER`, `DB_PASSWORD` | database connection (task to rename once a second implementation exists) |
+| `APP_AUTH_ENABLED` | `false` (default) or `true` |
+| `APP_ASSETS_PROVIDER` | provider for new uploads: `LOCAL` or `S3` |
+| `APP_UPLOAD_DIR` | folder for the `LOCAL` provider |
+| `APP_ASSETS_S3_BUCKET`, `APP_ASSETS_S3_BASE_URL` | enable and link the `S3` provider |
+
+Port 8080, base path `/api/v1`, OpenAPI document at `/v3/api-docs`.
+
+## 5. Keeping the blueprint alive
+- CI (`.github/workflows/conformance.yml`) builds the reference implementation, applies the migrations, runs the conformance suite and the OpenAPI drift check on every PR and on `main`. Red CI means code and blueprint disagree.
+- A change in behaviour is made in this order: scenario (fails) -> implementation -> contract export -> this document if a rule changed. The PR template has the checklist.
+- Schema changes are new migrations in `db/migrations` (never edit applied ones).
+- Every bug found by a user gets a scenario first.
+
+## 6. Roadmap hooks (not implemented)
+- **Replay-file stats (version 10)**: possession time, idle time, air goals, boost, etc. Planned shape: a 1:1 side table `match_player_replay_stats (match_id, player_id, ...)` filled by a replay-source adapter through the existing ingestion port (`externalMatchId` already dedupes). Classic stats stay the system of record; replay stats only add. No schema or API change is needed before then.
+
+## 7. Design options for later
+- **More logic in the database** (e.g. a `fn_ingest_match(jsonb)` that validates, resolves teams and crowns): shrinks section 3 to almost nothing and makes a new implementation mostly HTTP plumbing, at the cost of SQL-heavy code. Worth deciding before a second implementation is written. See ADR 0002.
+- **Second reference implementation** (e.g. FastAPI or .NET) in CI, to prove the claim continuously. Cheap once the suite is green on one.
+- **Contract tests for the frontend** against a mock server generated from `spec/openapi.json`.

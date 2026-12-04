@@ -1,0 +1,1691 @@
+{
+  "components": {
+    "schemas": {
+      "AddLogoRequest": {
+        "properties": {
+          "assetId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "description": {
+            "type": "string"
+          },
+          "imageUrl": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "validFrom": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "validFrom"
+        ],
+        "type": "object"
+      },
+      "AssetDto": {
+        "properties": {
+          "contentType": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "CreatePlayerRequest": {
+        "properties": {
+          "bot": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "CrownResult": {
+        "properties": {
+          "championshipId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "needsLogo": {
+            "type": "boolean"
+          },
+          "needsName": {
+            "type": "boolean"
+          },
+          "needsScene": {
+            "type": "boolean"
+          },
+          "teamId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "teamLabel": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "Crowning": {
+        "properties": {
+          "logoAssetId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "logoUrl": {
+            "type": "string"
+          },
+          "sceneAssetId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "sceneUrl": {
+            "type": "string"
+          },
+          "teamName": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "IngestMatchCommand": {
+        "properties": {
+          "blueLed": {
+            "type": "boolean"
+          },
+          "blueScore": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "blueTeamName": {
+            "type": "string"
+          },
+          "crowning": {
+            "$ref": "#/components/schemas/Crowning"
+          },
+          "externalMatchId": {
+            "type": "string"
+          },
+          "finalMatch": {
+            "type": "boolean"
+          },
+          "imageAssetId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "imageUrl": {
+            "type": "string"
+          },
+          "ingestionSource": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "orangeLed": {
+            "type": "boolean"
+          },
+          "orangeScore": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "orangeTeamName": {
+            "type": "string"
+          },
+          "playedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "playedOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "players": {
+            "items": {
+              "$ref": "#/components/schemas/PlayerStatInput"
+            },
+            "type": "array"
+          },
+          "wentOvertime": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "playedOn",
+          "players"
+        ],
+        "type": "object"
+      },
+      "LogoDto": {
+        "properties": {
+          "assetId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "description": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "validFrom": {
+            "format": "date",
+            "type": "string"
+          },
+          "validTo": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "LogoGapDto": {
+        "properties": {
+          "missingKind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "teamId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "MatchDto": {
+        "properties": {
+          "blueLed": {
+            "type": "boolean"
+          },
+          "blueScore": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "blueTeam": {
+            "type": "string"
+          },
+          "crowning": {
+            "$ref": "#/components/schemas/CrownResult"
+          },
+          "finalMatch": {
+            "type": "boolean"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "imageAssetId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "imageUrl": {
+            "type": "string"
+          },
+          "ingestionSource": {
+            "type": "string"
+          },
+          "mazapanSide": {
+            "enum": [
+              "BLUE",
+              "ORANGE"
+            ],
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "orangeLed": {
+            "type": "boolean"
+          },
+          "orangeScore": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "orangeTeam": {
+            "type": "string"
+          },
+          "playedOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "players": {
+            "items": {
+              "$ref": "#/components/schemas/PlayerStatDto"
+            },
+            "type": "array"
+          },
+          "roscaSide": {
+            "enum": [
+              "BLUE",
+              "ORANGE"
+            ],
+            "type": "string"
+          },
+          "wentOvertime": {
+            "type": "boolean"
+          },
+          "winner": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "NameDto": {
+        "properties": {
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "validFrom": {
+            "format": "date",
+            "type": "string"
+          },
+          "validTo": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "PageMatchDto": {
+        "properties": {
+          "content": {
+            "items": {
+              "$ref": "#/components/schemas/MatchDto"
+            },
+            "type": "array"
+          },
+          "empty": {
+            "type": "boolean"
+          },
+          "first": {
+            "type": "boolean"
+          },
+          "last": {
+            "type": "boolean"
+          },
+          "number": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "numberOfElements": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "pageable": {
+            "$ref": "#/components/schemas/PageableObject"
+          },
+          "size": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "sort": {
+            "items": {
+              "$ref": "#/components/schemas/SortObject"
+            },
+            "type": "array"
+          },
+          "totalElements": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "totalPages": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "PageableObject": {
+        "properties": {
+          "offset": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "pageNumber": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "pageSize": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "paged": {
+            "type": "boolean"
+          },
+          "sort": {
+            "items": {
+              "$ref": "#/components/schemas/SortObject"
+            },
+            "type": "array"
+          },
+          "unpaged": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "PlayerDto": {
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "bot": {
+            "type": "boolean"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "PlayerLeaderboardDto": {
+        "properties": {
+          "assists": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "avgAssists": {
+            "format": "double",
+            "type": "number"
+          },
+          "avgGoals": {
+            "format": "double",
+            "type": "number"
+          },
+          "avgMvp": {
+            "format": "double",
+            "type": "number"
+          },
+          "avgPoints": {
+            "format": "double",
+            "type": "number"
+          },
+          "avgRoscas": {
+            "format": "double",
+            "type": "number"
+          },
+          "avgSaves": {
+            "format": "double",
+            "type": "number"
+          },
+          "avgShots": {
+            "format": "double",
+            "type": "number"
+          },
+          "bot": {
+            "type": "boolean"
+          },
+          "championships": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "comebackWins": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "draws": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "goals": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "longestChampionshipLossStreak": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "longestChampionshipWinStreak": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "longestLossStreak": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "longestWinStreak": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "losses": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "matchesPlayed": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "mazapans": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "mvp": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "ownGoals": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "playerId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "points": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "roscas": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "saves": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "shootingPct": {
+            "format": "double",
+            "type": "number"
+          },
+          "shots": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "superRoscas": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "winRate": {
+            "format": "double",
+            "type": "number"
+          },
+          "wins": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "PlayerStatDto": {
+        "properties": {
+          "assists": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "bot": {
+            "type": "boolean"
+          },
+          "goals": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "mvp": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "ownGoals": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "playerId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "points": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "saves": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "shots": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "side": {
+            "enum": [
+              "BLUE",
+              "ORANGE"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "PlayerStatInput": {
+        "properties": {
+          "assists": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "bot": {
+            "type": "boolean"
+          },
+          "goals": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "mvp": {
+            "type": "boolean"
+          },
+          "ownGoals": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "playerName": {
+            "type": "string"
+          },
+          "points": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "saves": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "shots": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "side": {
+            "enum": [
+              "BLUE",
+              "ORANGE"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "playerName",
+          "side"
+        ],
+        "type": "object"
+      },
+      "RegisterBotsRequest": {
+        "properties": {
+          "names": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "names"
+        ],
+        "type": "object"
+      },
+      "RegisterBotsResponse": {
+        "properties": {
+          "added": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "alreadyKnown": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "RegisterUrlRequest": {
+        "properties": {
+          "url": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "RenameRequest": {
+        "properties": {
+          "effectiveFrom": {
+            "format": "date",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "effectiveFrom",
+          "name"
+        ],
+        "type": "object"
+      },
+      "Report": {
+        "properties": {
+          "failures": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "found": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "moved": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "SortObject": {
+        "properties": {
+          "ascending": {
+            "type": "boolean"
+          },
+          "direction": {
+            "type": "string"
+          },
+          "ignoreCase": {
+            "type": "boolean"
+          },
+          "nullHandling": {
+            "type": "string"
+          },
+          "property": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "TeamDto": {
+        "properties": {
+          "hasName": {
+            "type": "boolean"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "logoUrl": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "sceneUrl": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "Technology-neutral contract. Exported to spec/openapi.yaml; every implementation must conform.",
+    "title": "Rocket League Tracker API",
+    "version": "1.0.0"
+  },
+  "openapi": "3.0.1",
+  "paths": {
+    "/api/v1/admin/assets/migrate": {
+      "post": {
+        "operationId": "migrate",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "dryRun",
+            "required": false,
+            "schema": {
+              "default": true,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Report"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "asset-controller"
+        ]
+      }
+    },
+    "/api/v1/admin/bots": {
+      "get": {
+        "operationId": "list_3",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "bot-admin-controller"
+        ]
+      },
+      "post": {
+        "operationId": "register",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterBotsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterBotsResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "bot-admin-controller"
+        ]
+      }
+    },
+    "/api/v1/assets": {
+      "post": {
+        "operationId": "upload",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetDto"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "asset-controller"
+        ]
+      }
+    },
+    "/api/v1/assets/url": {
+      "post": {
+        "operationId": "registerUrl",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterUrlRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetDto"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "asset-controller"
+        ]
+      }
+    },
+    "/api/v1/assets/{id}": {
+      "get": {
+        "operationId": "get_1",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetDto"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "asset-controller"
+        ]
+      }
+    },
+    "/api/v1/assets/{id}/content": {
+      "get": {
+        "operationId": "content",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "asset-controller"
+        ]
+      }
+    },
+    "/api/v1/matches": {
+      "get": {
+        "operationId": "list_2",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "finalsOnly",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageMatchDto"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "match-controller"
+        ]
+      },
+      "post": {
+        "operationId": "create_1",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IngestMatchCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatchDto"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "match-controller"
+        ]
+      }
+    },
+    "/api/v1/matches/{id}": {
+      "get": {
+        "operationId": "get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatchDto"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "match-controller"
+        ]
+      }
+    },
+    "/api/v1/players": {
+      "get": {
+        "operationId": "list_1",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PlayerDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "player-controller"
+        ]
+      },
+      "post": {
+        "operationId": "create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePlayerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayerDto"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "tags": [
+          "player-controller"
+        ]
+      }
+    },
+    "/api/v1/stats/finals/crowning-todo": {
+      "get": {
+        "operationId": "crowningTodo",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": {
+                      "type": "object"
+                    },
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "stats-controller"
+        ]
+      }
+    },
+    "/api/v1/stats/finals/players": {
+      "get": {
+        "operationId": "finalsByPlayer",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "year",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "bots",
+            "required": false,
+            "schema": {
+              "default": "EXCLUDE",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": {
+                      "type": "object"
+                    },
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "stats-controller"
+        ]
+      }
+    },
+    "/api/v1/stats/finals/teams": {
+      "get": {
+        "operationId": "finalsByTeam",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "year",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": {
+                      "type": "object"
+                    },
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "stats-controller"
+        ]
+      }
+    },
+    "/api/v1/stats/players": {
+      "get": {
+        "operationId": "players",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "year",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "bots",
+            "required": false,
+            "schema": {
+              "default": "EXCLUDE",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PlayerLeaderboardDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "stats-controller"
+        ]
+      }
+    },
+    "/api/v1/stats/players/periods": {
+      "get": {
+        "operationId": "playerPeriods",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "default": "WEEK",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "bots",
+            "required": false,
+            "schema": {
+              "default": "EXCLUDE",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": {
+                      "type": "object"
+                    },
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "stats-controller"
+        ]
+      }
+    },
+    "/api/v1/stats/teams": {
+      "get": {
+        "operationId": "teams",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": {
+                      "type": "object"
+                    },
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "stats-controller"
+        ]
+      }
+    },
+    "/api/v1/stats/teams/periods": {
+      "get": {
+        "operationId": "teamPeriods",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "default": "WEEK",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": {
+                      "type": "object"
+                    },
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "stats-controller"
+        ]
+      }
+    },
+    "/api/v1/teams": {
+      "get": {
+        "operationId": "list",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TeamDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "team-controller"
+        ]
+      }
+    },
+    "/api/v1/teams/logo-gaps": {
+      "get": {
+        "operationId": "gaps",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LogoGapDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "team-controller"
+        ]
+      }
+    },
+    "/api/v1/teams/{id}/logos": {
+      "get": {
+        "operationId": "logos",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LogoDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "team-controller"
+        ]
+      },
+      "post": {
+        "operationId": "addLogo",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddLogoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created"
+          }
+        },
+        "tags": [
+          "team-controller"
+        ]
+      }
+    },
+    "/api/v1/teams/{id}/names": {
+      "get": {
+        "operationId": "names",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/NameDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "team-controller"
+        ]
+      }
+    },
+    "/api/v1/teams/{id}/rename": {
+      "post": {
+        "operationId": "rename",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenameRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "tags": [
+          "team-controller"
+        ]
+      }
+    }
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+name: conformance
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  conformance:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: rocket_league
+          POSTGRES_USER: rl_admin
+          POSTGRES_PASSWORD: ci_password
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U rl_admin -d rocket_league"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21", cache: maven }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+
+      - name: Build reference implementation
+        run: mvn -q -B -f backend/pom.xml -DskipTests package
+
+      - name: Start it (Flyway applies db/migrations)
+        env:
+          SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/rocket_league
+          SPRING_DATASOURCE_USERNAME: rl_admin
+          SPRING_DATASOURCE_PASSWORD: ci_password
+          APP_UPLOAD_DIR: ${{ runner.temp }}/uploads
+        run: |
+          nohup java -jar backend/target/rocket-league-tracker-*.jar > app.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf localhost:8080/v3/api-docs > /dev/null && exit 0; sleep 2; done
+          cat app.log; exit 1
+
+      - name: OpenAPI contract drift
+        run: python spec/tools/openapi.py check http://localhost:8080
+
+      - name: Conformance suite
+        run: |
+          pip install -r conformance/requirements.txt
+          BASE_URL=http://localhost:8080 behave conformance/features
+
+      - name: App log on failure
+        if: failure()
+        run: tail -n 200 app.log

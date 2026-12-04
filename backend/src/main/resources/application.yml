@@ -1,0 +1,33 @@
+spring:
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 10MB
+  application:
+    name: rocket-league-tracker
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/rocket_league}
+    username: ${SPRING_DATASOURCE_USERNAME:rl_admin}
+    password: ${SPRING_DATASOURCE_PASSWORD:changeme_local}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+app:
+  auth:
+    enabled: ${APP_AUTH_ENABLED:false}
+  assets:
+    default-provider: ${APP_ASSETS_PROVIDER:LOCAL}   # where NEW uploads go: LOCAL | S3
+    local-dir: ${APP_UPLOAD_DIR:./uploads}
+    # Set these (env or here) to register the S3 provider; leave unset otherwise:
+    # s3:
+    #   bucket: my-bucket
+    #   base-url: https://my-bucket.s3.amazonaws.com
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html

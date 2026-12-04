@@ -1,0 +1,89 @@
+@BR-TEAMS
+Feature: Teams, names and logos over time
+  A team is an identity. Names and logos have validity dates; a team may have no name yet.
+
+  Scenario: Without a team name the roster identifies the team
+    Given I send POST to "/api/v1/matches" with JSON
+      """
+      {"playedOn": "2003-01-09", "blueScore": 2, "orangeScore": 1,
+       "players": [{"playerName": "{{run}}-t1a", "side": "BLUE"}, {"playerName": "{{run}}-t1b", "side": "BLUE"},
+                   {"playerName": "{{run}}-t1c", "side": "ORANGE"}, {"playerName": "{{run}}-t1d", "side": "ORANGE"}]}
+      """
+    And the JSON at "$.blueTeam" equals "{{run}}-t1a / {{run}}-t1b"
+    When I send POST to "/api/v1/matches" with JSON
+      """
+      {"playedOn": "2003-01-16", "blueScore": 0, "orangeScore": 1,
+       "players": [{"playerName": "{{run}}-t1a", "side": "BLUE"}, {"playerName": "{{run}}-t1b", "side": "BLUE"},
+                   {"playerName": "{{run}}-t1c", "side": "ORANGE"}, {"playerName": "{{run}}-t1d", "side": "ORANGE"}]}
+      """
+    Then the JSON at "$.blueTeam" equals "{{run}}-t1a / {{run}}-t1b"
+    When I send GET to "/api/v1/teams"
+    Then the JSON at "$[?(@.name=='{{run}}-t1a / {{run}}-t1b')]" has 1 items
+    And the JSON at "$[?(@.name=='{{run}}-t1a / {{run}}-t1b')].hasName" equals false
+
+  Scenario: Renaming keeps history and old matches keep the old name
+    Given I send POST to "/api/v1/matches" with JSON
+      """
+      {"playedOn": "2003-01-23", "blueTeamName": "{{run}}-Alpha", "orangeTeamName": "{{run}}-Beta", "blueScore": 1, "orangeScore": 0,
+       "players": [{"playerName": "{{run}}-t2a", "side": "BLUE"}, {"playerName": "{{run}}-t2b", "side": "ORANGE"}]}
+      """
+    And I remember the JSON at "$.id" as "firstMatch"
+    And I send GET to "/api/v1/teams"
+    And I remember the JSON at "$[?(@.name=='{{run}}-Alpha')].id" as "alphaId"
+    When I send POST to "/api/v1/teams/{{alphaId}}/rename" with JSON
+      """
+      {"name": "{{run}}-Alpha2", "effectiveFrom": "2003-02-01"}
+      """
+    Then the response status is 204
+    When I send GET to "/api/v1/teams/{{alphaId}}/names"
+    Then the JSON at "$" has 2 items
+    And the JSON at "$[1].name" equals "{{run}}-Alpha2"
+    And the JSON at "$[1].validFrom" equals "2003-02-01"
+    And the JSON at "$[0].validTo" equals "2003-02-01"
+    When I send POST to "/api/v1/matches" with JSON
+      """
+      {"playedOn": "2003-03-06", "blueTeamName": "{{run}}-Alpha2", "blueScore": 1, "orangeScore": 0,
+       "players": [{"playerName": "{{run}}-t2a", "side": "BLUE"}, {"playerName": "{{run}}-t2c", "side": "ORANGE"}]}
+      """
+    Then the JSON at "$.blueTeam" equals "{{run}}-Alpha2"
+    When I send GET to "/api/v1/matches/{{firstMatch}}"
+    Then the JSON at "$.blueTeam" equals "{{run}}-Alpha"
+    When I send GET to "/api/v1/teams"
+    Then the JSON at "$[?(@.name=='{{run}}-Alpha2')].id" equals {{alphaId}}
+
+  Scenario: A team keeps several logos over time and periods cannot overlap
+    Given I send POST to "/api/v1/matches" with JSON
+      """
+      {"playedOn": "2003-03-13", "blueTeamName": "{{run}}-Gamma", "blueScore": 1, "orangeScore": 0,
+       "players": [{"playerName": "{{run}}-t3a", "side": "BLUE"}, {"playerName": "{{run}}-t3b", "side": "ORANGE"}]}
+      """
+    And I send GET to "/api/v1/teams"
+    And I remember the JSON at "$[?(@.name=='{{run}}-Gamma')].id" as "gammaId"
+    When I send GET to "/api/v1/teams/logo-gaps"
+    Then the JSON at "$[?(@.name=='{{run}}-Gamma' & @.missingKind=='LOGO')]" exists
+    And the JSON at "$[?(@.name=='{{run}}-Gamma' & @.missingKind=='SCENE')]" exists
+    When I send POST to "/api/v1/teams/{{gammaId}}/logos" with JSON
+      """
+      {"kind": "LOGO", "imageUrl": "https://example.com/{{run}}/g1.png", "validFrom": "2003-01-01"}
+      """
+    Then the response status is 201
+    When I send POST to "/api/v1/teams/{{gammaId}}/logos" with JSON
+      """
+      {"kind": "SCENE", "imageUrl": "https://example.com/{{run}}/s1.png", "validFrom": "2003-01-01"}
+      """
+    Then the response status is 201
+    When I send POST to "/api/v1/teams/{{gammaId}}/logos" with JSON
+      """
+      {"kind": "LOGO", "imageUrl": "https://example.com/{{run}}/g2.png", "validFrom": "2003-03-01"}
+      """
+    Then the response status is 201
+    When I send GET to "/api/v1/teams/{{gammaId}}/logos"
+    Then the JSON at "$" has 3 items
+    And the JSON at "$[?(@.kind=='LOGO' & @.validFrom=='2003-01-01')].validTo" equals "2003-03-01"
+    When I send POST to "/api/v1/teams/{{gammaId}}/logos" with JSON
+      """
+      {"kind": "LOGO", "imageUrl": "https://example.com/{{run}}/g3.png", "validFrom": "2003-02-01"}
+      """
+    Then the response status is 409
+    When I send GET to "/api/v1/teams/logo-gaps"
+    Then the JSON at "$[?(@.name=='{{run}}-Gamma')]" does not exist

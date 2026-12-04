@@ -1,0 +1,66 @@
+package com.thursdayrl.api;
+
+import com.thursdayrl.stats.PlayerLeaderboardDto;
+import com.thursdayrl.stats.StatsQueryRepository;
+import java.time.LocalDate;
+import java.util.List;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/v1/stats")
+public class StatsController {
+
+    private final StatsQueryRepository stats;
+    private final com.thursdayrl.champions.ChampionshipService champions;
+
+    public StatsController(StatsQueryRepository stats, com.thursdayrl.champions.ChampionshipService champions) {
+        this.stats = stats; this.champions = champions;
+    }
+
+    /** all-time: no params; season: ?year=2026; custom: ?from=&to= (year wins when given). */
+    @GetMapping("/players")
+    public List<PlayerLeaderboardDto> players(@RequestParam(required = false) Integer year,
+                                              @RequestParam(required = false) LocalDate from,
+                                              @RequestParam(required = false) LocalDate to,
+                                              @RequestParam(defaultValue = "EXCLUDE") String bots) {
+        if (year != null) { from = LocalDate.of(year, 1, 1); to = LocalDate.of(year, 12, 31); }
+        return stats.playerLeaderboard(from, to, bots);
+    }
+
+    /** Per week / quarter / year with change vs previous period. type = WEEK | QUARTER | YEAR */
+    @GetMapping("/players/periods")
+    public List<java.util.Map<String, Object>> playerPeriods(@RequestParam(defaultValue = "WEEK") String type,
+                                                                 @RequestParam(defaultValue = "EXCLUDE") String bots) {
+        return stats.playerPeriods(type, bots);
+    }
+
+    @GetMapping("/teams")
+    public List<java.util.Map<String, Object>> teams() { return stats.teamTotals(); }
+
+    @GetMapping("/teams/periods")
+    public List<java.util.Map<String, Object>> teamPeriods(@RequestParam(defaultValue = "WEEK") String type) {
+        return stats.teamPeriods(type);
+    }
+
+    /** Finals only ("la final final"): finals reached / won per team. year or from/to optional. */
+    @GetMapping("/finals/teams")
+    public List<java.util.Map<String, Object>> finalsByTeam(@RequestParam(required = false) Integer year,
+                                                            @RequestParam(required = false) LocalDate from,
+                                                            @RequestParam(required = false) LocalDate to) {
+        if (year != null) { from = LocalDate.of(year, 1, 1); to = LocalDate.of(year, 12, 31); }
+        return stats.finalsByTeam(from, to);
+    }
+
+    @GetMapping("/finals/players")
+    public List<java.util.Map<String, Object>> finalsByPlayer(@RequestParam(required = false) Integer year,
+                                                              @RequestParam(required = false) LocalDate from,
+                                                              @RequestParam(required = false) LocalDate to,
+                                                              @RequestParam(defaultValue = "EXCLUDE") String bots) {
+        if (year != null) { from = LocalDate.of(year, 1, 1); to = LocalDate.of(year, 12, 31); }
+        return stats.finalsByPlayer(from, to, bots);
+    }
+
+    /** Champions whose team still needs a name, logo or scene. */
+    @GetMapping("/finals/crowning-todo")
+    public List<java.util.Map<String, Object>> crowningTodo() { return champions.incomplete(); }
+}
