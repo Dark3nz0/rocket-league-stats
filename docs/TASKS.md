@@ -11,7 +11,7 @@ Status legend: DONE = already in the repo (scaffold PR), TODO = open, ASK = bloc
 | P0-1 | Folder structure, compose, env template, gitignore | - | `docker compose config` valid | DONE |
 | P0-2 | V1 normalized schema | - | applies clean on PG16; views queryable | DONE |
 | P0-3 | Spring skeleton: entities, repos, ingestion port, controllers, stats query | P0-2 | `mvn package` passes; app boots, Flyway + Hibernate validate OK | DONE |
-| P0-4 | Run `docker compose up` on a Mac and fix whatever breaks (healthcheck, backend startup order, ports) | P0-1,3 | stack up from clean clone using README only | TODO |
+| P0-4 | Run `docker compose up` on a Mac and fix whatever breaks (healthcheck, backend startup order, ports) | P0-1,3 | stack up from clean clone using README only | DONE (Colima, conformance 52/52) |
 | P0-5 | CI: `mvn verify` on PR (GitHub Actions) + Python lint for migration | P0-3 | required check on `main` | TODO |
 | P0-6 | Branch protection + CODEOWNERS review per folder (`backend/`, `migration/`, `frontend/`) | - | rules active | TODO |
 | P0-7 | CI check of commit messages and PR title (commitlint or a small script): `type: Subject`, 50-character subject, no trailing period | P0-5 | bad message fails the check | TODO |
@@ -34,7 +34,7 @@ Status legend: DONE = already in the repo (scaffold PR), TODO = open, ASK = bloc
 
 | ID | Task | Deps | AC | Status |
 |---|---|---|---|---|
-| P1-1 | Place the real `rocket_ia.db` in `legacy/data/`, profile it with `profile_sqlite.py`; paste output in an issue | - | list of JSON shapes, modes, outcomes, date formats, name variants | TODO |
+| P1-1 | Place the real `rocket_ia.db` in `legacy/data/`, profile it with `profile_sqlite.py`; paste output in an issue | - | list of JSON shapes, modes, outcomes, date formats, name variants | DONE (findings in docs/REAL-DATA-FINDINGS.md) |
 | P1-2 | Adjust ETL parser to the real shapes found in P1-1 | P1-1 | `--dry-run` exits 0 or every mismatch explained | TODO |
 | P1-3 | Resolve every row in `etl_issues.csv` (fix data or add rule) | P1-2 | issues file empty or each line accepted in writing | TODO |
 | P1-4 | Decide ASK items Q1-Q6 and encode them (tie/streak rule, rosca definition, timezone, outcome meaning, "me") | P1-1 | decisions in `docs/DECISIONS.md` | ASK |

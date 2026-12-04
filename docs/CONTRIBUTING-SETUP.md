@@ -111,7 +111,15 @@ Check it works:
 curl -s localhost:8080/api/v1/stats/players          # [] on an empty DB
 open http://localhost:8080/swagger-ui.html           # xdg-open on Linux
 ```
-Full stack in containers instead: `docker compose up --build -d`.
+Full stack in containers instead: `docker compose up -d --build` (verified on macOS with Colima: db, backup and backend all come up; the API answers on :8080).
+
+Smoke test of the containerized stack:
+```sh
+docker compose ps                                      # db healthy, backend running
+curl -s localhost:8080/actuator/health || curl -s localhost:8080/api/v1/stats/players
+BASE_URL=http://localhost:8080 behave conformance/features   # 52 scenarios pass
+```
+Conformance scenarios leave test data behind: before importing real data run `docker compose down -v && docker compose up -d --build`.
 
 ### Run the conformance suite (BDD)
 Black-box tests of the REST behaviour; they only need a running API. See [../conformance/README.md](../conformance/README.md).
