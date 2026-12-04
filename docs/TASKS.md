@@ -46,6 +46,7 @@ Existing: `POST/GET /matches`, `GET /matches/{id}`, `GET/POST /players`, `GET /s
 | A-10 | Custom "assumption" metrics: extension point `MetricDefinition` (SQL view + name + description) exposed via `GET /stats/metrics` | A-2,Q7 | add a metric without touching controllers | ASK |
 | A-11 | Error model: RFC 7807 everywhere, validation errors list fields | A-2 | | TODO |
 | A-12 | Image upload `POST /matches/{id}/image` (local dir, size/type limits) | A-2 | file stored under `APP_UPLOAD_DIR`, URL saved | TODO |
+| A-18 | Ingest rules for finals: at most one final per session date (warn), edit a final re-evaluates the champion; crowning edge cases | A-2 | | TODO |
 | A-14 | Team merge + rename helper: merge two teams (legacy name variants) re-pointing matches/championships, and keep names as history | A-2 | no match loses its team; audit rows written | TODO |
 | A-15 | `GET /audit?table=&rowPk=` change history endpoint (ADMIN) | A-2 | | TODO |
 | A-16 | Capture `blue_led / orange_led / went_overtime` in match create and edit; typed DTOs for `/stats/*/periods` (currently generic maps) | A-2 | OpenAPI shows real schema | TODO |
@@ -65,6 +66,7 @@ Existing: `POST/GET /matches`, `GET /matches/{id}`, `GET/POST /players`, `GET /s
 | F-4 | Quick-entry form (roster preload, auto winner, auto rosca w/ override) | F-1 | TODO |
 | F-5 | Match feed with notes and image (review mode) | F-1,A-12 | TODO |
 | F-6 | Team and championship pages | F-1,A-6,A-7 | TODO |
+| F-8 | Crowning dialog after saving a final: ask name / logo / scene only for what `needs*` says | F-4,A-12 | TODO |
 | F-7 | Nginx container + compose service | F-2 | TODO |
 
 ## 5. Phase 3 - Screenshot capture
@@ -101,6 +103,7 @@ Existing: `POST/GET /matches`, `GET /matches/{id}`, `GET/POST /players`, `GET /s
 | Q8 | Screenshot reading: paid vision LLM API vs fully local OCR (privacy/cost)? | undecided |
 | Q9 | Who are the contributors and who owns which area (for CODEOWNERS)? | all `@Dark3nz0` |
 | Q10 | Is `rocket_ia.db` safe to commit to a private repo, or keep it out of git (current: ignored)? | ignored |
+| Q15 | Does the legacy `isChampionship` flag mean "la final final"? Do legacy finals missing from `championships` need rows created? | yes; reported as `FINAL_WITHOUT_CHAMPIONSHIP` |
 | Q12 | What exactly is a championship week: one row in `championships` per week, played as one or several flagged matches? Do absent weeks break a streak? | one row per week; absent weeks skipped |
 | Q13 | How is "led at some point" captured: ask on the entry form (checkbox), read from screenshot, or later from replay data? | form checkbox |
 | Q14 | Week starts Monday (ISO). OK, and are quarters calendar quarters? | yes / yes |

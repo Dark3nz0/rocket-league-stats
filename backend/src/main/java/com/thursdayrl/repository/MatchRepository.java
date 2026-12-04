@@ -11,6 +11,8 @@ import org.springframework.data.repository.query.Param;
 public interface MatchRepository extends JpaRepository<Match, Long> {
     boolean existsByExternalMatchId(String externalMatchId);
 
-    @Query("select m from Match m where (:from is null or m.playedOn >= :from) and (:to is null or m.playedOn <= :to)")
-    Page<Match> search(@Param("from") LocalDate from, @Param("to") LocalDate to, Pageable pageable);
+    @Query("select m from Match m where (:from is null or m.playedOn >= :from) and (:to is null or m.playedOn <= :to)"
+            + " and (:finalsOnly = false or m.finalMatch = true)")
+    Page<Match> search(@Param("from") LocalDate from, @Param("to") LocalDate to,
+                       @Param("finalsOnly") boolean finalsOnly, Pageable pageable);
 }

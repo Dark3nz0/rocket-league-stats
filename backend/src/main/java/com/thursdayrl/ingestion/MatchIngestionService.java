@@ -1,14 +1,22 @@
 package com.thursdayrl.ingestion;
 
 import com.thursdayrl.assets.AssetService;
+import com.thursdayrl.champions.ChampionshipService;
+import com.thursdayrl.champions.ChampionshipService.CrownResult;
 import com.thursdayrl.domain.*;
 import com.thursdayrl.repository.*;
 import jakarta.persistence.EntityManager;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,49 +29,79 @@ public class MatchIngestionService implements MatchIngestionPort {
     private final GameModeRepository modes;
     private final TeamNameRepository teamNames;
     private final AssetService assets;
+    private final ChampionshipService championships;
+    private final NamedParameterJdbcTemplate jdbc;
     private final EntityManager em;
 
-    public MatchIngestionService(MatchRepository matches, PlayerRepository players,
-                                 TeamRepository teams, GameModeRepository modes,
-                                 TeamNameRepository teamNames, AssetService assets, EntityManager em) {
-        this.em = em;
+    public MatchIngestionService(MatchRepository matches, PlayerRepository players, TeamRepository teams,
+                                 GameModeRepository modes, TeamNameRepository teamNames, AssetService assets,
+                                 ChampionshipService championships, NamedParameterJdbcTemplate jdbc, EntityManager em) {
         this.matches = matches; this.players = players; this.teams = teams; this.modes = modes;
-        this.teamNames = teamNames; this.assets = assets;
+        this.teamNames = teamNames; this.assets = assets; this.championships = championships;
+        this.jdbc = jdbc; this.em = em;
     }
 
     @Override
     @Transactional
-    public Match ingest(IngestMatchCommand cmd) {
+    public IngestResult ingest(IngestMatchCommand cmd) {
         if (cmd.externalMatchId() != null && matches.existsByExternalMatchId(cmd.externalMatchId())) {
             throw new DuplicateMatchException(cmd.externalMatchId());
         }
+        validate(cmd);
+
+        String modeCode = cmd.mode() == null || cmd.mode().isBlank() ? "UNKNOWN" : cmd.mode().trim().toUpperCase(Locale.ROOT);
+        GameMode mode = modes.findByCode(modeCode).orElseGet(() -> modes.save(new GameMode(modeCode)));
+
+        // resolve players first: teams without a name are identified by who played
+        Map<IngestMatchCommand.PlayerStatInput, Player> resolved = new LinkedHashMap<>();
+        Map<Side, List<Long>> rosters = new java.util.EnumMap<>(Side.class);
+        for (var p : cmd.players()) {
+            Player player = player(p.playerName());
+            resolved.put(p, player);
+            rosters.computeIfAbsent(p.side(), k -> new ArrayList<>()).add(player.getId());
+        }
+        Team blue = team(cmd.blueTeamName(), cmd.playedOn(), rosters.get(Side.BLUE));
+        Team orange = team(cmd.orangeTeamName(), cmd.playedOn(), rosters.get(Side.ORANGE));
+
+        Match match = new Match(cmd.playedOn(), cmd.playedAt(), mode, blue, orange,
+                cmd.blueScore(), cmd.orangeScore(), cmd.blueLed(), cmd.orangeLed(), cmd.wentOvertime(),
+                cmd.finalMatch(), cmd.notes(), imageAssetId(cmd),
+                cmd.ingestionSource() == null ? "MANUAL" : cmd.ingestionSource(), cmd.externalMatchId());
+        resolved.forEach((p, player) -> match.addStat(new MatchPlayerStat(player, p.side(), p.points(), p.goals(),
+                p.assists(), p.saves(), p.shots(), p.ownGoals(), p.mvp())));
+
+        Match saved = matches.saveAndFlush(match);
+        em.refresh(saved);   // loads read-only derived fields (team label as of the match date)
+
+        CrownResult crowning = null;
+        if (saved.isFinalMatch()) {
+            Side winner = saved.winner();
+            Team champion = winner == Side.BLUE ? blue : orange;
+            crowning = championships.crown(saved.getId(), champion.getId(), saved.getPlayedOn(),
+                    rosters.get(winner), cmd.crowning());
+        }
+        return new IngestResult(saved, crowning);
+    }
+
+    private void validate(IngestMatchCommand cmd) {
         Set<String> seen = new HashSet<>();
         for (var p : cmd.players()) {
             if (!seen.add(p.playerName().trim().toLowerCase(Locale.ROOT))) {
                 throw new IllegalArgumentException("Player listed twice: " + p.playerName());
             }
         }
-        String modeCode = cmd.mode() == null || cmd.mode().isBlank() ? "UNKNOWN" : cmd.mode().trim().toUpperCase(Locale.ROOT);
-        GameMode mode = modes.findByCode(modeCode).orElseGet(() -> modes.save(new GameMode(modeCode)));
-
-        Match match = new Match(cmd.playedOn(), cmd.playedAt(), mode,
-                team(cmd.blueTeamName(), cmd.playedOn()), team(cmd.orangeTeamName(), cmd.playedOn()),
-                cmd.blueScore(), cmd.orangeScore(), cmd.blueLed(), cmd.orangeLed(), cmd.wentOvertime(),
-                cmd.championship(), cmd.notes(), imageAssetId(cmd),
-                cmd.ingestionSource() == null ? "MANUAL" : cmd.ingestionSource(), cmd.externalMatchId());
-
-        for (var p : cmd.players()) {
-            match.addStat(new MatchPlayerStat(player(p.playerName()), p.side(), p.points(), p.goals(),
-                    p.assists(), p.saves(), p.shots(), p.ownGoals(), p.mvp()));
+        boolean blueWon = cmd.blueScore() > cmd.orangeScore(), orangeWon = cmd.orangeScore() > cmd.blueScore();
+        // "was ahead at some point" is entered by hand; the winner was ahead at the end, so it cannot be false
+        if ((blueWon && Boolean.FALSE.equals(cmd.blueLed())) || (orangeWon && Boolean.FALSE.equals(cmd.orangeLed()))) {
+            throw new IllegalArgumentException("The winning team must have led at some point (blueLed/orangeLed)");
         }
-        Match saved = matches.saveAndFlush(match);
-        em.refresh(saved);   // loads read-only derived fields (team names as of the match date)
-        return saved;
-    }
-
-    private Player player(String name) {
-        String clean = name.trim().replaceAll("\\s+", " ");
-        return players.findByNameIgnoreCase(clean).orElseGet(() -> players.save(new Player(clean)));
+        if (cmd.finalMatch()) {
+            if (!blueWon && !orangeWon) throw new IllegalArgumentException("A final cannot end in a draw");
+            Side winner = blueWon ? Side.BLUE : Side.ORANGE;
+            if (cmd.players().stream().noneMatch(p -> p.side() == winner)) {
+                throw new IllegalArgumentException("A final needs the players of the winning side");
+            }
+        }
     }
 
     private Long imageAssetId(IngestMatchCommand cmd) {
@@ -72,18 +110,55 @@ public class MatchIngestionService implements MatchIngestionPort {
         return null;
     }
 
-    /** Finds the team that carried this name on the match date (or most recently); creates a new team otherwise. */
-    private Team team(String name, LocalDate on) {
-        if (name == null || name.isBlank()) return null;
+    private Player player(String name) {
         String clean = name.trim().replaceAll("\\s+", " ");
-        return teamNames.findByNameIgnoreCase(clean).stream()
-                .max(Comparator.<TeamName, Boolean>comparing(n -> n.covers(on))
-                        .thenComparing(n -> n.getValidFrom() == null ? LocalDate.MIN : n.getValidFrom()))
-                .map(TeamName::getTeam)
-                .orElseGet(() -> {
-                    Team t = teams.save(new Team());
-                    teamNames.save(new TeamName(t, clean));
-                    return t;
-                });
+        return players.findByNameIgnoreCase(clean).orElseGet(() -> players.save(new Player(clean)));
+    }
+
+    /**
+     * Team for one side of the match.
+     * - name given and known on that date  -> that team
+     * - name given, unknown, but this exact roster already played as an unnamed team -> that team gets the name
+     * - name given, unknown -> new named team
+     * - no name -> the team that already fielded exactly this roster, else a new unnamed team
+     * - no players and no name -> null
+     */
+    private Team team(String name, LocalDate on, List<Long> roster) {
+        boolean named = name != null && !name.isBlank();
+        if (named) {
+            String clean = name.trim().replaceAll("\\s+", " ");
+            var known = teamNames.findByNameIgnoreCase(clean).stream()
+                    .max(Comparator.<TeamName, Boolean>comparing(n -> n.covers(on))
+                            .thenComparing(n -> n.getValidFrom() == null ? LocalDate.MIN : n.getValidFrom()))
+                    .map(TeamName::getTeam);
+            if (known.isPresent()) return known.get();
+            Team team = rosterTeamWithoutName(roster).orElseGet(() -> teams.save(new Team()));
+            teamNames.save(new TeamName(team, clean));
+            return team;
+        }
+        if (roster == null || roster.isEmpty()) return null;
+        return rosterTeam(roster).orElseGet(() -> teams.save(new Team()));
+    }
+
+    private java.util.Optional<Team> rosterTeam(List<Long> roster) {
+        return findTeamIdByRoster(roster, false).flatMap(teams::findById);
+    }
+
+    private java.util.Optional<Team> rosterTeamWithoutName(List<Long> roster) {
+        return findTeamIdByRoster(roster, true).flatMap(teams::findById);
+    }
+
+    /** Team that already fielded exactly this set of players in one match. */
+    private java.util.Optional<Long> findTeamIdByRoster(List<Long> roster, boolean unnamedOnly) {
+        if (roster == null || roster.isEmpty()) return java.util.Optional.empty();
+        String arr = "{" + roster.stream().sorted().map(String::valueOf).collect(Collectors.joining(",")) + "}";
+        List<Long> ids = jdbc.queryForList("""
+            SELECT DISTINCT x.team_id FROM (
+                SELECT team_id, match_id, array_agg(player_id ORDER BY player_id) AS a
+                FROM v_team_match_roster GROUP BY team_id, match_id) x
+            WHERE x.a = CAST(:arr AS bigint[])
+              AND (:unnamed = false OR NOT EXISTS (SELECT 1 FROM team_names n WHERE n.team_id = x.team_id))
+            ORDER BY x.team_id LIMIT 1""", Map.of("arr", arr, "unnamed", unnamedOnly), Long.class);
+        return ids.stream().findFirst();
     }
 }

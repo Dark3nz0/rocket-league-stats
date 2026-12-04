@@ -139,6 +139,7 @@ class Lookups:
                 cache[n.lower()] = i
         self.new_players, self.name_variants = [], {}
         self.assets = {}
+        self.rosters = {}
 
     def asset(self, raw, issues=None, table="", legacy_id=None):
         """Legacy image reference -> assets row. http(s) = URL provider; anything else = LOCAL (needs review)."""
@@ -191,6 +192,25 @@ class Lookups:
             self.teams[key] = tid
         return self.teams[key]
 
+    def roster_team(self, player_ids):
+        """Team identified only by who played: reuse a team that already fielded exactly this roster, else create
+        an unnamed team (no team_names row). Naming it later is a normal rename."""
+        ids = sorted(set(player_ids))
+        key = tuple(ids)
+        if key not in self.rosters:
+            self.cur.execute(
+                """SELECT team_id FROM (
+                       SELECT team_id, match_id, array_agg(player_id ORDER BY player_id) AS a
+                       FROM v_team_match_roster GROUP BY team_id, match_id) x
+                   WHERE a = %s::bigint[] ORDER BY team_id LIMIT 1""", (ids,))
+            row = self.cur.fetchone()
+            if row:
+                self.rosters[key] = row[0]
+            else:
+                self.cur.execute("INSERT INTO teams DEFAULT VALUES RETURNING id")
+                self.rosters[key] = self.cur.fetchone()[0]
+        return self.rosters[key]
+
     def mode(self, raw):
         code = clean_name(raw).upper() or "UNKNOWN"
         return self._get(self.modes, "game_modes", "code", code)
@@ -217,14 +237,18 @@ def migrate(sq, cur, args, issues):
             stats["matches_skipped"] += 1
             continue
 
+        is_final = bool(row["isChampionship"])  # legacy flag is read as "la final final" (open question Q15)
+        if is_final and b_score == o_score:
+            issues.add("matches", mid, "FINAL_IS_DRAW", "legacy final with equal scores; imported as a normal match")
+            is_final = False
         cur.execute(
             """INSERT INTO matches (legacy_sqlite_id, played_on, played_at, game_mode_id,
-                   blue_team_id, orange_team_id, blue_score, orange_score, is_championship,
+                   blue_team_id, orange_team_id, blue_score, orange_score, is_final,
                    notes, image_asset_id, ingestion_source)
                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,'LEGACY_SQLITE')
                ON CONFLICT (legacy_sqlite_id) DO NOTHING RETURNING id""",
             (mid, played_on, played_at, lk.mode(row["mode"]), lk.team(row["teamBlueName"]),
-             lk.team(row["teamOrangeName"]), b_score, o_score, bool(row["isChampionship"]),
+             lk.team(row["teamOrangeName"]), b_score, o_score, is_final,
              row["notes"], lk.asset(row["imageUrl"], issues, "matches", mid)),
         )
         res = cur.fetchone()
@@ -287,7 +311,9 @@ def migrate(sq, cur, args, issues):
             seen[key] = {"name": name, "side": side, "vals": vals, "src": src,
                          "mvp": to_bool(e.get("mvp", False))}
 
+        side_ids = {"BLUE": [], "ORANGE": []}
         for p in seen.values():
+            side_ids[p["side"]].append(lk.player(p["name"]))
             cur.execute(
                 """INSERT INTO match_player_stats (match_id, player_id, side, points, goals, assists,
                        saves, shots, own_goals, mvp)
@@ -297,6 +323,14 @@ def migrate(sq, cur, args, issues):
                  p["mvp"]),
             )
             stats["player_stats_inserted"] += 1
+        # unnamed teams: identify the side by its roster so it still accumulates stats
+        for side, col in (("BLUE", "blue_team_id"), ("ORANGE", "orange_team_id")):
+            if side_ids[side]:
+                cur.execute(f"SELECT {col} FROM matches WHERE id = %s", (new_id,))
+                if cur.fetchone()[0] is None:
+                    cur.execute(f"UPDATE matches SET {col} = %s WHERE id = %s",
+                                (lk.roster_team(side_ids[side]), new_id))
+                    stats["unnamed_team_sides_resolved_by_roster"] += 1
         if not seen:
             issues.add("matches", mid, "NO_PLAYER_STATS", "match migrated without player rows")
         if sum(1 for p in seen.values() if p["mvp"]) > 1:
@@ -310,7 +344,7 @@ def migrate(sq, cur, args, issues):
             continue
         team_id = lk.team(row["team_name"])
         cur.execute(
-            """SELECT id FROM matches WHERE is_championship AND played_on = %s
+            """SELECT id FROM matches WHERE is_final AND played_on = %s
                   AND (blue_team_id = %s OR orange_team_id = %s) ORDER BY id""", (d, team_id, team_id))
         cands = [r[0] for r in cur.fetchall()]
         match_id = cands[-1] if len(cands) == 1 else None
@@ -329,6 +363,15 @@ def migrate(sq, cur, args, issues):
             if clean_name(row[col]):
                 cur.execute("INSERT INTO championship_roster VALUES (%s,%s) ON CONFLICT DO NOTHING",
                             (res[0], lk.player(row[col])))
+
+    cur.execute("SELECT played_on, COUNT(*) FROM matches WHERE is_final GROUP BY played_on HAVING COUNT(*) > 1")
+    for d, n in cur.fetchall():
+        issues.add("matches", None, "MULTIPLE_FINALS_SAME_DAY", f"{d}: {n} matches flagged as final")
+
+    cur.execute("""SELECT m.id, m.played_on FROM matches m WHERE m.is_final AND m.legacy_sqlite_id IS NOT NULL
+                   AND NOT EXISTS (SELECT 1 FROM championships c WHERE c.match_id = m.id OR c.won_on = m.played_on)""")
+    for mid_, d in cur.fetchall():
+        issues.add("matches", mid_, "FINAL_WITHOUT_CHAMPIONSHIP", f"{d}: final has no legacy championships row; add one or run the crowning step")
 
     # --- pending screenshots
     for row in sq.execute("SELECT * FROM pending_matches ORDER BY id"):

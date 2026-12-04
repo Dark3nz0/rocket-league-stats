@@ -8,10 +8,10 @@ Items marked **(needs input)** work only if that extra information is captured w
 **Every match**
 - Date of the session and, when known, the exact time
 - Game mode (3v3, 2v2, ...), blue team vs orange team, final score
-- Whether it was a championship match
+- Whether it was **la final final** of the session
 - Notes, and the end-of-match screenshot
 - Whether the match went to overtime **(needs input)**
-- Whether each team was ever ahead **(needs input)**, which is what makes "mazapan" possible
+- Whether each team was ever ahead **(entered by hand)**: this is what makes "mazapan" possible. It is never guessed from the score
 - Where it came from: typed by hand, screenshot, or (later) an automatic source
 
 **Every player in every match**
@@ -25,8 +25,10 @@ Items marked **(needs input)** work only if that extra information is captured w
 - Any number of **logos over time**, of two kinds: the team **Logo** and the **Scene** (scenario). The system warns when a team is missing one of the two
 - Roster of every match (who played for whom)
 
-**Championships**
-- Weekly champion team, the players on that team, and the final match
+**Finals and championships**
+- The winner of the final is crowned automatically: title, date, the players on that team and the final match
+- If the winning team has no name yet, the system asks for one (and a logo and a scene) at that moment. It is only asked once
+- Teams without a name still exist: any player combination that has played together is tracked and shown by its players ("Ana / Cy") until it is named
 
 **Images**
 - Logos and screenshots are not inside the database. Each one is a link or a file kept in a folder today (or a Google Drive link), and can be moved to cloud storage later without touching the match data
@@ -46,11 +48,13 @@ Nobody types these in; they are calculated from the matches.
 | Autogoals | Own goals |
 | **Rosca** (donut) | A team finished with 0 goals |
 | **Super rosca** | A team finished with 0 in every stat shown on the end screen |
-| **Mazapan** | A team was winning at some point and ended up losing **(needs input)** |
+| **Mazapan** | The team that was winning at some point and ended up losing. Entered by hand, shown as "mazapan" in the UI |
 | Comeback win | The opposite of mazapan: won after the rival had led **(needs input)** |
 | MVP count | Times chosen MVP |
 | Win and loss streaks | Longest run in a row, overall and in championships |
 | Championships | Number won, per player and per team |
+| **Finals reached / won / lost** | Counted only on final matches, per team and per player, optionally by year |
+| Final win rate | Finals won divided by finals reached |
 | Championship streaks | Consecutive championship weeks won, or lost |
 
 ## 3. Time views
@@ -81,6 +85,10 @@ Weeks, quarters and years also come with the **difference against the previous p
 **Season and quarter reports**
 - Best team, best player, biggest improvement, biggest collapse
 - Quarter-by-quarter and year-by-year comparison
+
+**Finals board**
+- Finals reached vs won per team (named or not), final win rate, who has the most finals without a title
+- "Pending crowning": champions still waiting for a name, logo or scene
 
 **Championship board**
 - Weekly champion timeline, longest reigns, players on a losing streak in championships

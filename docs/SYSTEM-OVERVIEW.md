@@ -27,7 +27,13 @@ flowchart LR
 - **Assets**: images are never in the DB. `assets` stores provider + key; `AssetStorage` implementations resolve them.
 - **Auth**: dormant (`APP_AUTH_ENABLED=false`). Tables `app_users`, `roles`, `user_roles` and URL rules in `SecurityConfig` are ready; JWT login is a later task.
 
-## 2. Data model
+## 2. Key concepts
+- **Final ("la final final")**: last match of a session, flagged `matches.is_final`. It cannot be a draw. Ingesting a final **crowns** the winner in the same transaction: a `championships` row + roster is created, and the optional `crowning` payload (`teamName`, logo/scene asset or URL) names and decorates the team **only if it has none yet**. The response says what is still missing (`needsName`, `needsLogo`, `needsScene`); `GET /stats/finals/crowning-todo` lists every champion still incomplete.
+- **Unnamed teams**: a team is an identity, not a name. When a side has no team name, the team is the one that already fielded exactly that roster, else a new unnamed team is created. It accumulates stats like any other; `team_label()` shows its roster (`Ana / Cy`) until someone names it. If a name arrives later (e.g. at the crowning), the existing team is named, history stays attached.
+- **Mazapan is manual**: never computed from score. Humans enter `blue_led / orange_led` ("was ahead at some point"; NULL = unknown). The API/DB reject impossible input (the winner cannot be `led = false`). The UI calls "mazapan" the team that led and lost.
+- **Finals-only stats**: every result view carries `is_final`; `v_team_final_stats`, `v_player_final_stats` and `/stats/finals/*` answer "how many finals reached / won".
+
+## 3. Data model
 
 ```mermaid
 erDiagram
@@ -55,9 +61,9 @@ erDiagram
 | `teams` | team identity only | name and logo are history tables |
 | `team_names` | names with `valid_from/valid_to` | NULL = unbounded; gist exclusion blocks overlaps per team and per name |
 | `team_logos` | logos with validity, kind `LOGO` or `SCENE` | no overlap per (team, kind) |
-| `matches` | one row per match | `played_on` date, scores, optional `blue_led/orange_led/went_overtime` (NULL = unknown), `image_asset_id` |
+| `matches` | one row per match | `is_final` (la final final), `played_on` date, scores, optional `blue_led/orange_led/went_overtime` (NULL = unknown), `image_asset_id` |
 | `match_player_stats` | one row per player per match | PK (match_id, player_id); points, goals, assists, saves, shots, own_goals, mvp, side |
-| `championships`, `championship_roster` | weekly champion and its players | |
+| `championships`, `championship_roster` | title record (team, date, final match) and its players | created automatically when a final is ingested; one per final match |
 | `assets`, `storage_providers` | image location | unique (provider, key) |
 | `pending_match_uploads` | screenshot queue (phase 3) | |
 | `game_modes`, `ingestion_sources`, `roles`, `logo_kinds` | lookups | |
@@ -79,15 +85,17 @@ Storing them would add transitive dependencies (3NF) and they would drift when a
 | `v_player_period_stats`, `v_team_period_stats` | entity x WEEK/QUARTER/YEAR | counts per period |
 | `v_player_period_diff`, `v_team_period_diff` | same | adds `*_delta` vs previous active period |
 | `v_player_championship_weekly`, `v_player_championship_streaks` | player x championship week | weekly WIN/LOSS and longest streaks |
-| `v_team_current`, `v_team_logo_gaps` | team | current name and logo/scene asset ids; teams missing one |
+| `v_team_current`, `v_team_logo_gaps` | team | current label (name or roster), `has_name`, logo/scene asset ids; teams missing one |
+| `v_team_final_stats`, `v_player_final_stats` | team / player | finals played, won, lost, goals, mazapans in finals, first/last final |
+| `v_champions_incomplete` | championship | champions still without name / logo / scene |
 
-## 3. Metric definitions (single source of truth)
+## 4. Metric definitions (single source of truth)
 | Metric | Definition | Where |
 |---|---|---|
 | Win / loss / draw | compare final scores | `v_match_results.winning_side` |
 | Rosca (donut) | team finished with 0 goals and the rival scored | `rosca_side` |
 | Super rosca | sum of points+goals+assists+saves+shots of all players on the team is 0 | `v_player_match_results.super_rosca` |
-| Mazapan | team led at some point (`*_led`) and lost. Needs the flag, unknown = no mazapan | `mazapan_side` |
+| Mazapan | team led at some point (`*_led`, entered by hand) and lost. Unknown = no mazapan | `mazapan_side` |
 | Comeback win | won while the loser had `*_led` | `comeback_win` |
 | Streak | consecutive results ordered by `(played_on, match_id)`; a draw breaks it (open question Q1) | `StatsQueryRepository` (gaps-and-islands) |
 | Championship week streak | consecutive championship weeks in which the player took part, win = in winning roster | `v_player_championship_streaks` |
@@ -95,23 +103,24 @@ Storing them would add transitive dependencies (3NF) and they would drift when a
 
 To change a definition, change the view in a new migration (`V2__...`) and the number changes everywhere; no data rewrite.
 
-## 4. Time dimension rules
+## 5. Time dimension rules
 - Every fact has a business date (`played_on`, `won_on`, `valid_from`, `match_date`) or `created_at`.
 - Names and logos are looked up **as of a date**: `team_name_on(team_id, date)`. Old matches keep showing the name the team had then.
 - Renaming = close the current row on the effective date and open a new one (`POST /teams/{id}/rename`). Same for logos.
 
-## 5. API surface (v1, contract-first)
+## 6. API surface (v1, contract-first)
 | Area | Endpoints |
 |---|---|
-| Matches | `POST/GET /matches`, `GET /matches/{id}` |
+| Matches | `POST/GET /matches` (`finalsOnly=true` for finals), `GET /matches/{id}`; posting a final also crowns the winner |
 | Players | `GET/POST /players` |
 | Teams | `GET /teams`, `GET /teams/{id}/names`, `POST /teams/{id}/rename`, `GET/POST /teams/{id}/logos`, `GET /teams/logo-gaps` |
+| Finals | `GET /stats/finals/teams`, `/stats/finals/players`, `/stats/finals/crowning-todo` (year or from/to optional) |
 | Stats | `GET /stats/players`, `/stats/players/periods`, `/stats/teams`, `/stats/teams/periods` (filters: year, from/to, type) |
 | Assets | `POST /assets` (upload), `POST /assets/url`, `GET /assets/{id}`, `GET /assets/{id}/content`, `POST /admin/assets/migrate` |
 
 Errors are RFC 7807 problem responses; overlapping dates or duplicates return 409.
 
-## 6. Extension points
+## 7. Extension points
 | To add | Do |
 |---|---|
 | A capture channel (OCR, BakkesMod, Ballchasing) | build an `IngestMatchCommand`, call `MatchIngestionPort`; set `ingestionSource` and `externalMatchId` for dedupe |
@@ -120,7 +129,7 @@ Errors are RFC 7807 problem responses; overlapping dates or duplicates return 40
 | Roles / login | fill `app_users` + `user_roles`, enable `APP_AUTH_ENABLED`, add JWT (task L-2) |
 | Hosting move (Pi / cloud) | images are multi-arch; only env vars change (datasource, assets provider) |
 
-## 7. Operational notes
+## 8. Operational notes
 - Local stack: `docker compose up -d` (Postgres, daily `pg_dump` sidecar into `./backups`, backend).
 - Schema changes: new Flyway file, never edit an applied one. (V1 may still be edited until the first PR is merged.)
 - Legacy import: `migration/profile_sqlite.py` then `migrate_sqlite_to_pg.py --dry-run`; issues land in `migration/out/etl_issues.csv`; the audit log records the load as `etl-migration`.

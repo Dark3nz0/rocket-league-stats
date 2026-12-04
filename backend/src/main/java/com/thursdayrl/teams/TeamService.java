@@ -13,7 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class TeamService {
 
-    public record TeamDto(Long id, String name, String logoUrl, String sceneUrl) {}
+    public record TeamDto(Long id, String name, boolean hasName, String logoUrl, String sceneUrl) {}
     public record NameDto(Long id, String name, LocalDate validFrom, LocalDate validTo) {}
     public record LogoDto(Long id, String kind, Long assetId, String url, String description,
                           LocalDate validFrom, LocalDate validTo) {}
@@ -27,8 +27,8 @@ public class TeamService {
     }
 
     public List<TeamDto> list() {
-        return jdbc.query("SELECT team_id, name, logo_asset_id, scene_asset_id FROM v_team_current ORDER BY name",
-                (rs, i) -> new TeamDto(rs.getLong("team_id"), rs.getString("name"),
+        return jdbc.query("SELECT team_id, name, has_name, logo_asset_id, scene_asset_id FROM v_team_current ORDER BY has_name DESC, name",
+                (rs, i) -> new TeamDto(rs.getLong("team_id"), rs.getString("name"), rs.getBoolean("has_name"),
                         assets.urlFor(nullableLong(rs.getObject("logo_asset_id"))),
                         assets.urlFor(nullableLong(rs.getObject("scene_asset_id")))));
     }
@@ -71,6 +71,25 @@ public class TeamService {
             UPDATE team_logos SET valid_to = :d
             WHERE team_id = :t AND kind_code = :k AND valid_to IS NULL AND (valid_from IS NULL OR valid_from < :d)""", p);
         jdbc.update("INSERT INTO team_logos (team_id, kind_code, asset_id, description, valid_from) VALUES (:t, :k, :a, :desc, :d)", p);
+    }
+
+    /** First name of an unnamed team (valid from the beginning, so older matches show it too). No-op if named. */
+    @Transactional
+    public boolean nameIfMissing(long teamId, String name) {
+        Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM team_names WHERE team_id = :t", Map.of("t", teamId), Integer.class);
+        if (n != null && n > 0) return false;
+        jdbc.update("INSERT INTO team_names (team_id, name) VALUES (:t, :n)", Map.of("t", teamId, "n", name.trim()));
+        return true;
+    }
+
+    /** Adds the first logo of a kind; no-op when the team already has one of that kind. */
+    @Transactional
+    public boolean addLogoIfMissing(long teamId, String kind, Long assetId, String imageUrl, LocalDate validFrom) {
+        Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM team_logos WHERE team_id = :t AND kind_code = :k",
+                Map.of("t", teamId, "k", kind), Integer.class);
+        if (n != null && n > 0) return false;
+        addLogo(teamId, kind, assetId, imageUrl, null, validFrom);
+        return true;
     }
 
     public List<LogoGapDto> logoGaps() {

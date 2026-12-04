@@ -12,6 +12,11 @@
 --   mazapan             team led at some point and still lost (needs matches.*_led flags)
 --   comeback win        won after the opponent had led (mirror of mazapan)
 --   week / quarter / year   date_trunc on played_on (weeks start Monday)
+--   final               "la final final": the last match of a session (matches.is_final). Its winner is crowned:
+--                       a championships row is created, and the team gets a name / logo if it has none yet.
+--   unnamed team        a team identity with no team_names row (a recurring player combination nobody named yet);
+--                       it still accumulates stats. team_label() shows its roster instead of a name.
+--   mazapan             entered by hand (matches.blue_led / orange_led); it can never be computed from the score.
 
 CREATE EXTENSION IF NOT EXISTS btree_gist;
 
@@ -137,14 +142,21 @@ CREATE TABLE matches (
     blue_led          BOOLEAN,                     -- blue was ahead at some point
     orange_led        BOOLEAN,                     -- orange was ahead at some point
     went_overtime     BOOLEAN,
-    is_championship   BOOLEAN     NOT NULL DEFAULT FALSE,
+    is_final          BOOLEAN     NOT NULL DEFAULT FALSE,   -- la final final of the session
     notes             TEXT,
     image_asset_id    BIGINT REFERENCES assets(id),   -- end-of-match screenshot
     ingestion_source  VARCHAR(30) NOT NULL DEFAULT 'MANUAL' REFERENCES ingestion_sources(code),
     external_match_id VARCHAR(150) UNIQUE,
-    created_at        TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    created_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    -- a final has a winner
+    CONSTRAINT matches_final_not_draw CHECK (NOT is_final OR blue_score <> orange_score),
+    -- the winner was ahead at the end, so a manual "was ahead" flag cannot say otherwise
+    CONSTRAINT matches_led_consistent CHECK (
+        NOT (blue_score > orange_score AND blue_led   IS FALSE) AND
+        NOT (orange_score > blue_score AND orange_led IS FALSE))
 );
 CREATE INDEX idx_matches_played_on ON matches (played_on, id);
+CREATE INDEX idx_matches_final ON matches (played_on) WHERE is_final;
 CREATE INDEX idx_matches_blue_team ON matches (blue_team_id);
 CREATE INDEX idx_matches_orange_team ON matches (orange_team_id);
 
@@ -176,6 +188,9 @@ CREATE TABLE championships (
     notes            TEXT,
     created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- one title per final match
+CREATE UNIQUE INDEX uq_championships_match ON championships (match_id) WHERE match_id IS NOT NULL;
 
 CREATE TABLE championship_roster (
     championship_id BIGINT NOT NULL REFERENCES championships(id) ON DELETE CASCADE,
@@ -259,14 +274,32 @@ CREATE TRIGGER trg_audit_champ_roster       AFTER INSERT OR UPDATE OR DELETE ON 
 -- Derived views (replace historical_* summary tables). Nothing below stores data.
 -- =====================================================================
 
+-- team lineup per match, derived
+CREATE VIEW v_team_match_roster AS
+SELECT CASE mps.side WHEN 'BLUE' THEN m.blue_team_id ELSE m.orange_team_id END AS team_id,
+       mps.match_id, mps.player_id
+FROM match_player_stats mps
+JOIN matches m ON m.id = mps.match_id
+WHERE CASE mps.side WHEN 'BLUE' THEN m.blue_team_id ELSE m.orange_team_id END IS NOT NULL;
+
+-- Display name of a team on a date: its name, or for a team nobody named yet the roster of its latest match.
+CREATE FUNCTION team_label(p_team_id BIGINT, p_on DATE) RETURNS VARCHAR AS $$
+    SELECT COALESCE(
+        team_name_on(p_team_id, p_on),
+        (SELECT string_agg(p.name, ' / ' ORDER BY p.name)
+           FROM v_team_match_roster r JOIN players p ON p.id = r.player_id
+          WHERE r.team_id = p_team_id
+            AND r.match_id = (SELECT MAX(match_id) FROM v_team_match_roster WHERE team_id = p_team_id)))
+$$ LANGUAGE sql STABLE;
+
 -- one row per match with derived winner / rosca / mazapan and calendar buckets
 CREATE VIEW v_match_results AS
 SELECT m.id, m.legacy_sqlite_id, m.played_on, m.played_at, m.game_mode_id,
        m.blue_team_id, m.orange_team_id,
-       team_name_on(m.blue_team_id,   m.played_on) AS blue_team_name,
-       team_name_on(m.orange_team_id, m.played_on) AS orange_team_name,
+       team_label(m.blue_team_id,   m.played_on) AS blue_team_name,
+       team_label(m.orange_team_id, m.played_on) AS orange_team_name,
        m.blue_score, m.orange_score, m.blue_led, m.orange_led, m.went_overtime,
-       m.is_championship, m.notes, m.image_asset_id, m.ingestion_source, m.external_match_id, m.created_at,
+       m.is_final, m.notes, m.image_asset_id, m.ingestion_source, m.external_match_id, m.created_at,
        date_trunc('week',    m.played_on)::date AS week_start,
        date_trunc('quarter', m.played_on)::date AS quarter_start,
        date_trunc('year',    m.played_on)::date AS year_start,
@@ -288,7 +321,7 @@ WITH side_totals AS (
     FROM match_player_stats GROUP BY match_id, side
 )
 SELECT mps.player_id, mps.match_id, r.played_on, r.week_start, r.quarter_start, r.year_start,
-       r.is_championship, mps.side,
+       r.is_final, mps.side,
        mps.points, mps.goals, mps.assists, mps.saves, mps.shots, mps.own_goals, mps.mvp,
        CASE mps.side WHEN 'BLUE' THEN r.blue_score ELSE r.orange_score END AS team_goals,
        CASE mps.side WHEN 'BLUE' THEN r.orange_score ELSE r.blue_score END AS opponent_goals,
@@ -303,14 +336,6 @@ FROM match_player_stats mps
 JOIN v_match_results r ON r.id = mps.match_id
 JOIN side_totals st    ON st.match_id = mps.match_id AND st.side = mps.side;
 
--- team lineup per match, derived
-CREATE VIEW v_team_match_roster AS
-SELECT CASE mps.side WHEN 'BLUE' THEN m.blue_team_id ELSE m.orange_team_id END AS team_id,
-       mps.match_id, mps.player_id
-FROM match_player_stats mps
-JOIN matches m ON m.id = mps.match_id
-WHERE CASE mps.side WHEN 'BLUE' THEN m.blue_team_id ELSE m.orange_team_id END IS NOT NULL;
-
 -- one row per team per match
 CREATE VIEW v_team_match_results AS
 WITH side_stats AS (
@@ -321,14 +346,14 @@ WITH side_stats AS (
 ),
 sides AS (
     SELECT id AS match_id, 'BLUE' AS side, blue_team_id AS team_id, blue_score AS goals_for, orange_score AS goals_against,
-           played_on, week_start, quarter_start, year_start, is_championship, winning_side, rosca_side, mazapan_side
+           played_on, week_start, quarter_start, year_start, is_final, winning_side, rosca_side, mazapan_side
     FROM v_match_results WHERE blue_team_id IS NOT NULL
     UNION ALL
     SELECT id, 'ORANGE', orange_team_id, orange_score, blue_score,
-           played_on, week_start, quarter_start, year_start, is_championship, winning_side, rosca_side, mazapan_side
+           played_on, week_start, quarter_start, year_start, is_final, winning_side, rosca_side, mazapan_side
     FROM v_match_results WHERE orange_team_id IS NOT NULL
 )
-SELECT s.team_id, s.match_id, s.side, s.played_on, s.week_start, s.quarter_start, s.year_start, s.is_championship,
+SELECT s.team_id, s.match_id, s.side, s.played_on, s.week_start, s.quarter_start, s.year_start, s.is_final,
        s.goals_for, s.goals_against,
        CASE WHEN s.winning_side = 'DRAW' THEN 'DRAW' WHEN s.winning_side = s.side THEN 'WIN' ELSE 'LOSS' END AS result,
        COALESCE(s.rosca_side = s.side, FALSE)                                   AS rosca,
@@ -342,7 +367,7 @@ LEFT JOIN side_stats ss ON ss.match_id = s.match_id AND ss.side = s.side;
 
 -- ---------- championships, weekly ----------
 -- A "championship week" is a week with a row in championships. A player took part when listed in the
--- winning roster or when appearing in a match flagged is_championship that week; winners WIN, others LOSS.
+-- winning roster or when appearing in a match flagged is_final that week; winners WIN, others LOSS.
 CREATE VIEW v_player_championship_weekly AS
 WITH weeks AS (
     SELECT DISTINCT date_trunc('week', won_on)::date AS week_start FROM championships
@@ -354,7 +379,7 @@ won AS (
 played AS (
     SELECT DISTINCT mps.player_id, date_trunc('week', m.played_on)::date AS week_start
     FROM match_player_stats mps JOIN matches m ON m.id = mps.match_id
-    WHERE m.is_championship AND date_trunc('week', m.played_on)::date IN (SELECT week_start FROM weeks)
+    WHERE m.is_final AND date_trunc('week', m.played_on)::date IN (SELECT week_start FROM weeks)
 ),
 everyone AS (
     SELECT player_id, week_start FROM won UNION SELECT player_id, week_start FROM played
@@ -400,7 +425,8 @@ JOIN v_player_match_results v ON v.player_id = p.id
 GROUP BY p.id, p.name;
 
 CREATE VIEW v_team_totals AS
-SELECT t.id AS team_id, team_name_on(t.id, CURRENT_DATE) AS name,
+SELECT t.id AS team_id, team_label(t.id, CURRENT_DATE) AS name,
+       (SELECT COUNT(*) > 0 FROM team_names n WHERE n.team_id = t.id) AS has_name,
        COUNT(*)                                  AS matches_played,
        COUNT(*) FILTER (WHERE v.result = 'WIN')  AS wins,
        COUNT(*) FILTER (WHERE v.result = 'LOSS') AS losses,
@@ -480,7 +506,8 @@ WINDOW w AS (PARTITION BY s.team_id, s.period_type ORDER BY s.period_start);
 -- ---------- team presentation ----------
 CREATE VIEW v_team_current AS
 SELECT t.id AS team_id,
-       team_name_on(t.id, CURRENT_DATE) AS name,
+       team_label(t.id, CURRENT_DATE) AS name,
+       EXISTS (SELECT 1 FROM team_names n WHERE n.team_id = t.id) AS has_name,
        (SELECT l.asset_id FROM team_logos l WHERE l.team_id = t.id AND l.kind_code = 'LOGO'
          AND COALESCE(l.valid_to, DATE 'infinity') > CURRENT_DATE
          ORDER BY l.valid_from DESC NULLS LAST LIMIT 1) AS logo_asset_id,
@@ -491,7 +518,51 @@ FROM teams t;
 
 -- data-quality: teams that do not have both an active LOGO and an active SCENE
 CREATE VIEW v_team_logo_gaps AS
-SELECT t.id AS team_id, team_name_on(t.id, CURRENT_DATE) AS name, k.code AS missing_kind
+SELECT t.id AS team_id, team_label(t.id, CURRENT_DATE) AS name, k.code AS missing_kind
 FROM teams t CROSS JOIN logo_kinds k
 WHERE NOT EXISTS (SELECT 1 FROM team_logos l WHERE l.team_id = t.id AND l.kind_code = k.code
                   AND COALESCE(l.valid_to, DATE 'infinity') > CURRENT_DATE);
+
+-- ---------- finals ("la final final") ----------
+-- Everything below looks at is_final matches only.
+CREATE VIEW v_team_final_stats AS
+SELECT v.team_id, team_label(v.team_id, CURRENT_DATE) AS name,
+       COUNT(*)                                  AS finals_played,
+       COUNT(*) FILTER (WHERE v.result = 'WIN')  AS finals_won,
+       COUNT(*) FILTER (WHERE v.result = 'LOSS') AS finals_lost,
+       SUM(v.goals_for) AS goals_for, SUM(v.goals_against) AS goals_against,
+       SUM(v.saves) AS saves, SUM(v.own_goals) AS own_goals,
+       COUNT(*) FILTER (WHERE v.rosca)        AS roscas,
+       COUNT(*) FILTER (WHERE v.super_rosca)  AS super_roscas,
+       COUNT(*) FILTER (WHERE v.mazapan)      AS mazapans,       -- led the final and lost it
+       COUNT(*) FILTER (WHERE v.comeback_win) AS comeback_wins,
+       MIN(v.played_on) AS first_final_on, MAX(v.played_on) AS last_final_on
+FROM v_team_match_results v
+WHERE v.is_final
+GROUP BY v.team_id;
+
+CREATE VIEW v_player_final_stats AS
+SELECT p.id AS player_id, p.name,
+       COUNT(*)                                  AS finals_played,
+       COUNT(*) FILTER (WHERE v.result = 'WIN')  AS finals_won,
+       COUNT(*) FILTER (WHERE v.result = 'LOSS') AS finals_lost,
+       SUM(v.goals) AS goals, SUM(v.assists) AS assists, SUM(v.saves) AS saves, SUM(v.own_goals) AS own_goals,
+       COUNT(*) FILTER (WHERE v.mvp)          AS mvp,
+       COUNT(*) FILTER (WHERE v.rosca)        AS roscas,
+       COUNT(*) FILTER (WHERE v.mazapan)      AS mazapans,
+       MIN(v.played_on) AS first_final_on, MAX(v.played_on) AS last_final_on
+FROM v_player_match_results v
+JOIN players p ON p.id = v.player_id
+WHERE v.is_final
+GROUP BY p.id, p.name;
+
+-- champions whose team still has no name / logo / scene: the "crowning to-do" list
+CREATE VIEW v_champions_incomplete AS
+SELECT c.id AS championship_id, c.won_on, c.team_id, team_label(c.team_id, c.won_on) AS label,
+       NOT EXISTS (SELECT 1 FROM team_names n WHERE n.team_id = c.team_id) AS needs_name,
+       NOT EXISTS (SELECT 1 FROM team_logos l WHERE l.team_id = c.team_id AND l.kind_code = 'LOGO') AS needs_logo,
+       NOT EXISTS (SELECT 1 FROM team_logos l WHERE l.team_id = c.team_id AND l.kind_code = 'SCENE') AS needs_scene
+FROM championships c
+WHERE NOT EXISTS (SELECT 1 FROM team_names n WHERE n.team_id = c.team_id)
+   OR NOT EXISTS (SELECT 1 FROM team_logos l WHERE l.team_id = c.team_id AND l.kind_code = 'LOGO')
+   OR NOT EXISTS (SELECT 1 FROM team_logos l WHERE l.team_id = c.team_id AND l.kind_code = 'SCENE');

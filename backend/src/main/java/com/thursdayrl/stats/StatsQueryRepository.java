@@ -103,4 +103,43 @@ public class StatsQueryRepository {
         if (!PERIODS.contains(t)) throw new IllegalArgumentException("type must be WEEK, QUARTER or YEAR");
         return t;
     }
+
+    private static final String FINALS_FILTER = """
+        WHERE v.is_final
+          AND (CAST(:from AS date) IS NULL OR v.played_on >= CAST(:from AS date))
+          AND (CAST(:to   AS date) IS NULL OR v.played_on <= CAST(:to   AS date))""";
+
+    /** Finals only: how many each team reached, won, lost... Date filters optional. */
+    public List<Map<String, Object>> finalsByTeam(LocalDate from, LocalDate to) {
+        return jdbc.queryForList("""
+            SELECT v.team_id, team_label(v.team_id, CURRENT_DATE) AS name,
+                   COUNT(*) AS finals_played,
+                   COUNT(*) FILTER (WHERE v.result = 'WIN')  AS finals_won,
+                   COUNT(*) FILTER (WHERE v.result = 'LOSS') AS finals_lost,
+                   ROUND(COUNT(*) FILTER (WHERE v.result = 'WIN') * 1.0 / COUNT(*), 3) AS final_win_rate,
+                   SUM(v.goals_for) AS goals_for, SUM(v.goals_against) AS goals_against,
+                   COUNT(*) FILTER (WHERE v.mazapan) AS mazapans,
+                   COUNT(*) FILTER (WHERE v.comeback_win) AS comeback_wins,
+                   MIN(v.played_on) AS first_final_on, MAX(v.played_on) AS last_final_on
+            FROM v_team_match_results v """ + "\n" + FINALS_FILTER + "\n" + """
+            GROUP BY v.team_id ORDER BY finals_won DESC, finals_played DESC, name""", range(from, to));
+    }
+
+    public List<Map<String, Object>> finalsByPlayer(LocalDate from, LocalDate to) {
+        return jdbc.queryForList("""
+            SELECT p.id AS player_id, p.name,
+                   COUNT(*) AS finals_played,
+                   COUNT(*) FILTER (WHERE v.result = 'WIN')  AS finals_won,
+                   COUNT(*) FILTER (WHERE v.result = 'LOSS') AS finals_lost,
+                   ROUND(COUNT(*) FILTER (WHERE v.result = 'WIN') * 1.0 / COUNT(*), 3) AS final_win_rate,
+                   SUM(v.goals) AS goals, SUM(v.assists) AS assists, SUM(v.saves) AS saves,
+                   COUNT(*) FILTER (WHERE v.mvp) AS mvp,
+                   COUNT(*) FILTER (WHERE v.mazapan) AS mazapans
+            FROM v_player_match_results v JOIN players p ON p.id = v.player_id """ + "\n" + FINALS_FILTER + "\n" + """
+            GROUP BY p.id, p.name ORDER BY finals_won DESC, finals_played DESC, p.name""", range(from, to));
+    }
+
+    private static MapSqlParameterSource range(LocalDate from, LocalDate to) {
+        return new MapSqlParameterSource().addValue("from", from).addValue("to", to);
+    }
 }

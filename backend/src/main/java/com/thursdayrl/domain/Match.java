@@ -27,8 +27,9 @@ public class Match {
     private int blueScore;
     @Column(name = "orange_score", nullable = false)
     private int orangeScore;
-    @Column(name = "is_championship", nullable = false)
-    private boolean championship;
+    /** "la final final": last match of the session; its winner is crowned */
+    @Column(name = "is_final", nullable = false)
+    private boolean finalMatch;
     @Column(name = "blue_led") private Boolean blueLed;
     @Column(name = "orange_led") private Boolean orangeLed;
     @Column(name = "went_overtime") private Boolean wentOvertime;
@@ -37,9 +38,9 @@ public class Match {
     private Long imageAssetId;
 
     /** read-only: team name as it was on the match date */
-    @Formula("team_name_on(blue_team_id, played_on)")
+    @Formula("team_label(blue_team_id, played_on)")
     private String blueTeamName;
-    @Formula("team_name_on(orange_team_id, played_on)")
+    @Formula("team_label(orange_team_id, played_on)")
     private String orangeTeamName;
     @Column(name = "ingestion_source", nullable = false)
     private String ingestionSource = "MANUAL";
@@ -53,11 +54,11 @@ public class Match {
 
     public Match(LocalDate playedOn, OffsetDateTime playedAt, GameMode gameMode, Team blueTeam, Team orangeTeam,
                  int blueScore, int orangeScore, Boolean blueLed, Boolean orangeLed, Boolean wentOvertime,
-                 boolean championship, String notes, Long imageAssetId,
+                 boolean finalMatch, String notes, Long imageAssetId,
                  String ingestionSource, String externalMatchId) {
         this.playedOn = playedOn; this.playedAt = playedAt; this.gameMode = gameMode;
         this.blueTeam = blueTeam; this.orangeTeam = orangeTeam;
-        this.blueScore = blueScore; this.orangeScore = orangeScore; this.championship = championship;
+        this.blueScore = blueScore; this.orangeScore = orangeScore; this.finalMatch = finalMatch;
         this.blueLed = blueLed; this.orangeLed = orangeLed; this.wentOvertime = wentOvertime;
         this.notes = notes; this.imageAssetId = imageAssetId;
         this.ingestionSource = ingestionSource; this.externalMatchId = externalMatchId;
@@ -92,7 +93,7 @@ public class Match {
     public Team getOrangeTeam() { return orangeTeam; }
     public int getBlueScore() { return blueScore; }
     public int getOrangeScore() { return orangeScore; }
-    public boolean isChampionship() { return championship; }
+    public boolean isFinalMatch() { return finalMatch; }
     public String getNotes() { return notes; }
     public Long getImageAssetId() { return imageAssetId; }
     public Boolean getBlueLed() { return blueLed; }

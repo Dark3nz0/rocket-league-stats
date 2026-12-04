@@ -11,8 +11,11 @@ import org.springframework.web.bind.annotation.*;
 public class StatsController {
 
     private final StatsQueryRepository stats;
+    private final com.thursdayrl.champions.ChampionshipService champions;
 
-    public StatsController(StatsQueryRepository stats) { this.stats = stats; }
+    public StatsController(StatsQueryRepository stats, com.thursdayrl.champions.ChampionshipService champions) {
+        this.stats = stats; this.champions = champions;
+    }
 
     /** all-time: no params; season: ?year=2026; custom: ?from=&to= (year wins when given). */
     @GetMapping("/players")
@@ -36,4 +39,25 @@ public class StatsController {
     public List<java.util.Map<String, Object>> teamPeriods(@RequestParam(defaultValue = "WEEK") String type) {
         return stats.teamPeriods(type);
     }
+
+    /** Finals only ("la final final"): finals reached / won per team. year or from/to optional. */
+    @GetMapping("/finals/teams")
+    public List<java.util.Map<String, Object>> finalsByTeam(@RequestParam(required = false) Integer year,
+                                                            @RequestParam(required = false) LocalDate from,
+                                                            @RequestParam(required = false) LocalDate to) {
+        if (year != null) { from = LocalDate.of(year, 1, 1); to = LocalDate.of(year, 12, 31); }
+        return stats.finalsByTeam(from, to);
+    }
+
+    @GetMapping("/finals/players")
+    public List<java.util.Map<String, Object>> finalsByPlayer(@RequestParam(required = false) Integer year,
+                                                              @RequestParam(required = false) LocalDate from,
+                                                              @RequestParam(required = false) LocalDate to) {
+        if (year != null) { from = LocalDate.of(year, 1, 1); to = LocalDate.of(year, 12, 31); }
+        return stats.finalsByPlayer(from, to);
+    }
+
+    /** Champions whose team still needs a name, logo or scene. */
+    @GetMapping("/finals/crowning-todo")
+    public List<java.util.Map<String, Object>> crowningTodo() { return champions.incomplete(); }
 }

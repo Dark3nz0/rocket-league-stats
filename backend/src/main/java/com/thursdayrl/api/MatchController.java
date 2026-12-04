@@ -2,7 +2,9 @@ package com.thursdayrl.api;
 
 import com.thursdayrl.assets.AssetService;
 import com.thursdayrl.domain.Match;
+import com.thursdayrl.champions.ChampionshipService.CrownResult;
 import com.thursdayrl.ingestion.IngestMatchCommand;
+import com.thursdayrl.ingestion.IngestResult;
 import com.thursdayrl.ingestion.MatchIngestionPort;
 import com.thursdayrl.repository.MatchRepository;
 import jakarta.validation.Valid;
@@ -31,18 +33,21 @@ public class MatchController {
 
     @PostMapping
     public ResponseEntity<MatchDto> create(@Valid @RequestBody IngestMatchCommand cmd) {
-        Match saved = ingestion.ingest(cmd);
-        return ResponseEntity.created(URI.create("/api/v1/matches/" + saved.getId())).body(dto(saved));
+        IngestResult result = ingestion.ingest(cmd);
+        Match saved = result.match();
+        return ResponseEntity.created(URI.create("/api/v1/matches/" + saved.getId()))
+                .body(MatchDto.from(saved, assets.urlFor(saved.getImageAssetId()), result.crowning()));
     }
 
     @GetMapping
     @Transactional(readOnly = true)
     public Page<MatchDto> list(@RequestParam(required = false) LocalDate from,
                                @RequestParam(required = false) LocalDate to,
+                               @RequestParam(defaultValue = "false") boolean finalsOnly,
                                @RequestParam(defaultValue = "0") int page,
                                @RequestParam(defaultValue = "20") int size) {
         var pageable = PageRequest.of(page, Math.min(size, 100), Sort.by(Sort.Direction.DESC, "playedOn", "id"));
-        return matches.search(from, to, pageable).map(this::dto);
+        return matches.search(from, to, finalsOnly, pageable).map(this::dto);
     }
 
     @GetMapping("/{id}")
@@ -52,5 +57,5 @@ public class MatchController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "match " + id));
     }
 
-    private MatchDto dto(Match m) { return MatchDto.from(m, assets.urlFor(m.getImageAssetId())); }
+    private MatchDto dto(Match m) { return MatchDto.from(m, assets.urlFor(m.getImageAssetId()), null); }
 }
