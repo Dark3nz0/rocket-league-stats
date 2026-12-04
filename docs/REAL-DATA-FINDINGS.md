@@ -10,7 +10,7 @@ Aggregates only, no personal names. Produced with `migration/profile_sqlite.py` 
 ## Things the ETL must handle
 | Finding | Consequence |
 |---|---|
-| Legacy ids are epoch milliseconds (about 1.79e12) | `legacy_sqlite_id` columns are INT and overflow: new migration `V2` changing them to BIGINT (V1 is applied, never edit it) |
+| Legacy ids are epoch milliseconds (about 1.79e12) | `legacy_sqlite_id` was INT: changed to BIGINT directly in V1 (a V2 ALTER fails because views depend on the column; no shared DB existed yet) |
 | JSON keys are `isBot` and `isMVP` | ETL read `bot` / `mvp`: fix |
 | Team name `NoName (New team)` | placeholder for unnamed team: treat as no name |
 | Dates are ISO UTC and fall on Fridays between 00:00 and 07:00 UTC | sessions are Thursday evening local time: convert with a configured timezone (Q3) |
@@ -21,3 +21,10 @@ Aggregates only, no personal names. Produced with `migration/profile_sqlite.py` 
 | Team score is not always goals + opponent own goals (371 of 1272 differ) | do not derive score from player rows; keep the match score as the source |
 | A human name also appears as a bot name | bots are identified by the `isBot` flag, not by name |
 | `outcome` relative to "me" could not be confirmed from stats matching | needs Q4 answer before trusting it |
+
+## Dry run result (after ETL fixes)
+Fresh Docker DB, `--me <owner> --dry-run`: 1276 matches, 79 championships, 8240 player rows, 110 team sides identified by roster only. Issues: 234 LEGACY_IMAGE_NOT_URL, 16 FINAL_WITHOUT_CHAMPIONSHIP, 12 DUPLICATE_PLAYER_CONFLICT, 4 NO_PLAYER_STATS, 1 MULTIPLE_MVP.
+
+Reconciliation against the old summary tables: every player has more matches and wins in the migrated data than in the old summaries (the summaries are stale), and the legacy `roscas` are 2-3x higher than the derived team rosca (0 goals for the team). The old definition is probably per player (player with 0 goals): decide which one the dashboards use (Q2).
+
+The optional alias/bot hint file `legacy/data/names_hint.json` (git-ignored, `--names-file`) only cleans spellings during import. The database is the source of truth for names, logos and rosters.

@@ -145,7 +145,7 @@ $$ LANGUAGE sql STABLE;
 -- team rosters are NOT stored (derivable from match_player_stats): see v_team_match_roster.
 CREATE TABLE matches (
     id                BIGSERIAL PRIMARY KEY,
-    legacy_sqlite_id  INT UNIQUE,
+    legacy_sqlite_id  BIGINT UNIQUE,
     played_on         DATE        NOT NULL,        -- session date; week/quarter/year derive from it
     played_at         TIMESTAMPTZ,                 -- exact time when known (replay / screenshot metadata)
     game_mode_id      SMALLINT    NOT NULL REFERENCES game_modes(id),
@@ -196,7 +196,7 @@ CREATE INDEX idx_mps_player ON match_player_stats (player_id);
 -- ---------- championships ----------
 CREATE TABLE championships (
     id               BIGSERIAL PRIMARY KEY,
-    legacy_sqlite_id INT UNIQUE,
+    legacy_sqlite_id BIGINT UNIQUE,
     won_on           DATE   NOT NULL,
     team_id          BIGINT NOT NULL REFERENCES teams(id),
     match_id         BIGINT REFERENCES matches(id) ON DELETE SET NULL,
@@ -216,7 +216,7 @@ CREATE TABLE championship_roster (
 -- ---------- screenshot queue (phase 3) ----------
 CREATE TABLE pending_match_uploads (
     id                 BIGSERIAL PRIMARY KEY,
-    legacy_sqlite_id   INT UNIQUE,
+    legacy_sqlite_id   BIGINT UNIQUE,
     uploaded_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     match_date         DATE        NOT NULL,
     image_asset_id     BIGINT       NOT NULL REFERENCES assets(id),

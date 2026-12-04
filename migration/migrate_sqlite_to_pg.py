@@ -22,6 +22,7 @@ import sqlite3
 import sys
 from collections import Counter
 from datetime import date, datetime
+from zoneinfo import ZoneInfo
 
 import psycopg2
 
@@ -34,6 +35,7 @@ DEFAULT_DSN = "dbname={db} user={user} password={pw} host={host} port={port}".fo
 )
 
 
+LOCAL_TZ = ZoneInfo("America/Mexico_City")
 DEFAULT_SQLITE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "legacy", "data", "rocket_ia.db")
 
 
@@ -59,6 +61,30 @@ def clean_name(s):
     return re.sub(r"\s+", " ", s).strip() if s else ""
 
 
+def load_hint(path):
+    """Optional alias/bot hint file. Only cleans names during import; the DB stays the source of truth."""
+    alias, bots, bot_fix = {}, {}, {}
+    if path and os.path.exists(path):
+        h = json.load(open(path))
+        for canon, al in h.get("humans", {}).items():
+            alias.update({a.lower(): canon for a in al})
+        for canon, al in h.get("bots", {}).items():
+            bots.update({a.lower(): canon for a in al})
+        bot_fix = {k.lower(): v for k, v in h.get("bot_name_fixes", {}).items()}
+    return alias, bots, bot_fix
+
+
+def resolve_name(name, flagged_bot, hint):
+    """-> (canonical name, is_bot). Bot flag from the data wins; hint only fixes spelling."""
+    alias, bots, bot_fix = hint
+    key = name.lower()
+    if flagged_bot:
+        return bot_fix.get(key) or bots.get(key, name), True
+    if key in bots and key not in alias:
+        return bots[key], True
+    return alias.get(key, name), False
+
+
 def parse_date(raw):
     """Returns (date, datetime|None). Accepts ISO date / datetime only; anything else is an issue."""
     if raw is None:
@@ -72,6 +98,8 @@ def parse_date(raw):
     if m.group(2):
         try:
             dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
+            if dt.tzinfo is not None:   # session day is the local day, not the UTC day
+                d = dt.astimezone(LOCAL_TZ).date()
         except ValueError:
             dt = None
     return d, dt
@@ -195,7 +223,7 @@ class Lookups:
         """Legacy data only has names, so each distinct name becomes one team with one unbounded name
         period. Renames cannot be detected here: merge/rename afterwards via the API (task A-14)."""
         name = clean_name(raw)
-        if not name:
+        if not name or name.lower().startswith("noname"):   # legacy placeholder = unnamed team
             return None
         key = name.lower()
         if key not in self.teams:
@@ -233,6 +261,7 @@ class Lookups:
 def migrate(sq, cur, args, issues):
     cur.execute("SELECT set_config('app.actor', 'etl-migration', true)")  # audit_log attribution
     lk = Lookups(cur)
+    hint = load_hint(args.names_file)
     stats = Counter()
 
     for row in sq.execute("SELECT * FROM matches ORDER BY id"):
@@ -321,9 +350,13 @@ def migrate(sq, cur, args, issues):
                 if to_bool(e["rosca"]) != derived:
                     issues.add("matches", mid, "ROSCA_DEFINITION_DIFF",
                                f"{name}: legacy rosca={e['rosca']} but team score {own}-{opp}")
-            is_bot = to_bool(e.get("bot", False)) or bool(args.bot_re and re.search(args.bot_re, name, re.I))
+            is_bot = to_bool(e.get("isBot", e.get("bot", False))) or bool(args.bot_re and re.search(args.bot_re, name, re.I))
+            name, is_bot = resolve_name(name, is_bot, hint)
+            key = name.lower()
+            if key in seen:
+                continue
             seen[key] = {"name": name, "side": side, "vals": vals, "src": src, "bot": is_bot,
-                         "mvp": to_bool(e.get("mvp", False))}
+                         "mvp": to_bool(e.get("isMVP", e.get("mvp", False)))}
 
         side_ids = {"BLUE": [], "ORANGE": []}
         for p in seen.values():
@@ -459,6 +492,8 @@ def main():
     ap.add_argument("--me", help="player name to attribute nameless myStats blobs to")
     ap.add_argument("--bot-re", help="regex: player names matching it are imported as bots (individual stats, no team)")
     ap.add_argument("--bot-names-file", help="text file, one bot name per line; added to known_bot_names before the load")
+    ap.add_argument("--names-file", default=os.path.join(os.path.dirname(DEFAULT_SQLITE), "names_hint.json"),
+                    help="optional alias/bot hint JSON (not a source of truth)")
     ap.add_argument("--out", default="out")
     args = ap.parse_args()
 
