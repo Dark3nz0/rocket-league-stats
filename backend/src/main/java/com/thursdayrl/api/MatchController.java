@@ -1,5 +1,6 @@
 package com.thursdayrl.api;
 
+import com.thursdayrl.assets.AssetService;
 import com.thursdayrl.domain.Match;
 import com.thursdayrl.ingestion.IngestMatchCommand;
 import com.thursdayrl.ingestion.MatchIngestionPort;
@@ -22,15 +23,16 @@ public class MatchController {
 
     private final MatchIngestionPort ingestion;
     private final MatchRepository matches;
+    private final AssetService assets;
 
-    public MatchController(MatchIngestionPort ingestion, MatchRepository matches) {
-        this.ingestion = ingestion; this.matches = matches;
+    public MatchController(MatchIngestionPort ingestion, MatchRepository matches, AssetService assets) {
+        this.ingestion = ingestion; this.matches = matches; this.assets = assets;
     }
 
     @PostMapping
     public ResponseEntity<MatchDto> create(@Valid @RequestBody IngestMatchCommand cmd) {
         Match saved = ingestion.ingest(cmd);
-        return ResponseEntity.created(URI.create("/api/v1/matches/" + saved.getId())).body(MatchDto.from(saved));
+        return ResponseEntity.created(URI.create("/api/v1/matches/" + saved.getId())).body(dto(saved));
     }
 
     @GetMapping
@@ -40,13 +42,15 @@ public class MatchController {
                                @RequestParam(defaultValue = "0") int page,
                                @RequestParam(defaultValue = "20") int size) {
         var pageable = PageRequest.of(page, Math.min(size, 100), Sort.by(Sort.Direction.DESC, "playedOn", "id"));
-        return matches.search(from, to, pageable).map(MatchDto::from);
+        return matches.search(from, to, pageable).map(this::dto);
     }
 
     @GetMapping("/{id}")
     @Transactional(readOnly = true)
     public MatchDto get(@PathVariable Long id) {
-        return matches.findById(id).map(MatchDto::from)
+        return matches.findById(id).map(this::dto)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "match " + id));
     }
+
+    private MatchDto dto(Match m) { return MatchDto.from(m, assets.urlFor(m.getImageAssetId())); }
 }

@@ -130,12 +130,33 @@ class Lookups:
     def __init__(self, cur):
         self.cur = cur
         self.players, self.teams, self.modes = {}, {}, {}
-        for table, cache, col in (("players", self.players, "name"), ("teams", self.teams, "name"),
-                                  ("game_modes", self.modes, "code")):
+        cur.execute("SELECT team_id, name FROM team_names")
+        for i, n in cur.fetchall():
+            self.teams[n.lower()] = i
+        for table, cache, col in (("players", self.players, "name"), ("game_modes", self.modes, "code")):
             cur.execute(f"SELECT id, {col} FROM {table}")
             for i, n in cur.fetchall():
                 cache[n.lower()] = i
         self.new_players, self.name_variants = [], {}
+        self.assets = {}
+
+    def asset(self, raw, issues=None, table="", legacy_id=None):
+        """Legacy image reference -> assets row. http(s) = URL provider; anything else = LOCAL (needs review)."""
+        value = (raw or "").strip()
+        if not value:
+            return None
+        provider = "URL" if re.match(r"https?://", value, re.I) else "LOCAL"
+        key = (provider, value)
+        if key not in self.assets:
+            self.cur.execute(
+                """INSERT INTO assets (provider_code, storage_key) VALUES (%s, %s)
+                   ON CONFLICT (provider_code, storage_key) DO UPDATE SET storage_key = EXCLUDED.storage_key
+                   RETURNING id""", key)
+            self.assets[key] = self.cur.fetchone()[0]
+            if provider == "LOCAL" and issues is not None:
+                issues.add(table, legacy_id, "LEGACY_IMAGE_NOT_URL",
+                           f"{value!r} stored as LOCAL asset; copy the file into the local asset dir or fix the link")
+        return self.assets[key]
 
     def _get(self, cache, table, col, value, extra_ret=False):
         key = value.lower()
@@ -157,8 +178,18 @@ class Lookups:
         return self._get(self.players, "players", "name", name)
 
     def team(self, raw):
+        """Legacy data only has names, so each distinct name becomes one team with one unbounded name
+        period. Renames cannot be detected here: merge/rename afterwards via the API (task A-14)."""
         name = clean_name(raw)
-        return self._get(self.teams, "teams", "name", name) if name else None
+        if not name:
+            return None
+        key = name.lower()
+        if key not in self.teams:
+            self.cur.execute("INSERT INTO teams DEFAULT VALUES RETURNING id")
+            tid = self.cur.fetchone()[0]
+            self.cur.execute("INSERT INTO team_names (team_id, name) VALUES (%s, %s)", (tid, name))
+            self.teams[key] = tid
+        return self.teams[key]
 
     def mode(self, raw):
         code = clean_name(raw).upper() or "UNKNOWN"
@@ -167,6 +198,7 @@ class Lookups:
 
 # ---------- migration ----------
 def migrate(sq, cur, args, issues):
+    cur.execute("SELECT set_config('app.actor', 'etl-migration', true)")  # audit_log attribution
     lk = Lookups(cur)
     stats = Counter()
 
@@ -188,12 +220,12 @@ def migrate(sq, cur, args, issues):
         cur.execute(
             """INSERT INTO matches (legacy_sqlite_id, played_on, played_at, game_mode_id,
                    blue_team_id, orange_team_id, blue_score, orange_score, is_championship,
-                   notes, image_url, ingestion_source)
+                   notes, image_asset_id, ingestion_source)
                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,'LEGACY_SQLITE')
                ON CONFLICT (legacy_sqlite_id) DO NOTHING RETURNING id""",
             (mid, played_on, played_at, lk.mode(row["mode"]), lk.team(row["teamBlueName"]),
              lk.team(row["teamOrangeName"]), b_score, o_score, bool(row["isChampionship"]),
-             row["notes"], row["imageUrl"]),
+             row["notes"], lk.asset(row["imageUrl"], issues, "matches", mid)),
         )
         res = cur.fetchone()
         if not res:
@@ -246,18 +278,23 @@ def migrate(sq, cur, args, issues):
             if side is None:
                 issues.add("matches", mid, "NO_SIDE", f"{name} ({src}); player skipped")
                 continue
-            rosca = to_bool(e["rosca"]) if "rosca" in e else vals["points"] == 0
+            if "rosca" in e:  # rosca is derived now (team finished with 0 goals); report disagreements
+                own, opp = (b_score, o_score) if side == "BLUE" else (o_score, b_score)
+                derived = own == 0 and opp > 0
+                if to_bool(e["rosca"]) != derived:
+                    issues.add("matches", mid, "ROSCA_DEFINITION_DIFF",
+                               f"{name}: legacy rosca={e['rosca']} but team score {own}-{opp}")
             seen[key] = {"name": name, "side": side, "vals": vals, "src": src,
-                         "rosca": rosca, "mvp": to_bool(e.get("mvp", False))}
+                         "mvp": to_bool(e.get("mvp", False))}
 
         for p in seen.values():
             cur.execute(
                 """INSERT INTO match_player_stats (match_id, player_id, side, points, goals, assists,
-                       saves, shots, own_goals, rosca, mvp)
-                   VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+                       saves, shots, own_goals, mvp)
+                   VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
                 (new_id, lk.player(p["name"]), p["side"], p["vals"]["points"], p["vals"]["goals"],
                  p["vals"]["assists"], p["vals"]["saves"], p["vals"]["shots"], p["vals"]["own_goals"],
-                 p["rosca"], p["mvp"]),
+                 p["mvp"]),
             )
             stats["player_stats_inserted"] += 1
         if not seen:
@@ -300,9 +337,9 @@ def migrate(sq, cur, args, issues):
             issues.add("pending_matches", row["id"], "BAD_DATE", repr(row["date"]))
             continue
         cur.execute(
-            """INSERT INTO pending_match_uploads (legacy_sqlite_id, match_date, image_url, notes)
+            """INSERT INTO pending_match_uploads (legacy_sqlite_id, match_date, image_asset_id, notes)
                VALUES (%s,%s,%s,%s) ON CONFLICT (legacy_sqlite_id) DO NOTHING""",
-            (row["id"], d, row["imageUrl"], row["notes"]))
+            (row["id"], d, lk.asset(row["imageUrl"], issues, "pending_matches", row["id"]), row["notes"]))
         stats["pending_inserted"] += cur.rowcount
 
     print("--- LOAD SUMMARY ---")

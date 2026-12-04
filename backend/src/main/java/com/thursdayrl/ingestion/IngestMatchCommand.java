@@ -15,8 +15,12 @@ public record IngestMatchCommand(
         String orangeTeamName,
         @Min(0) int blueScore,
         @Min(0) int orangeScore,
+        Boolean blueLed,
+        Boolean orangeLed,
+        Boolean wentOvertime,
         boolean championship,
         String notes,
+        Long imageAssetId,
         String imageUrl,
         String ingestionSource,
         String externalMatchId,
@@ -31,6 +35,5 @@ public record IngestMatchCommand(
             @Min(0) int saves,
             @Min(0) int shots,
             @Min(0) int ownGoals,
-            Boolean roscaOverride,
             boolean mvp) {}
 }

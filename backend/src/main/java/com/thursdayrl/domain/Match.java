@@ -1,6 +1,7 @@
 package com.thursdayrl.domain;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.Formula;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -28,9 +29,18 @@ public class Match {
     private int orangeScore;
     @Column(name = "is_championship", nullable = false)
     private boolean championship;
+    @Column(name = "blue_led") private Boolean blueLed;
+    @Column(name = "orange_led") private Boolean orangeLed;
+    @Column(name = "went_overtime") private Boolean wentOvertime;
     private String notes;
-    @Column(name = "image_url")
-    private String imageUrl;
+    @Column(name = "image_asset_id")
+    private Long imageAssetId;
+
+    /** read-only: team name as it was on the match date */
+    @Formula("team_name_on(blue_team_id, played_on)")
+    private String blueTeamName;
+    @Formula("team_name_on(orange_team_id, played_on)")
+    private String orangeTeamName;
     @Column(name = "ingestion_source", nullable = false)
     private String ingestionSource = "MANUAL";
     @Column(name = "external_match_id", unique = true)
@@ -42,12 +52,14 @@ public class Match {
     protected Match() {}
 
     public Match(LocalDate playedOn, OffsetDateTime playedAt, GameMode gameMode, Team blueTeam, Team orangeTeam,
-                 int blueScore, int orangeScore, boolean championship, String notes, String imageUrl,
+                 int blueScore, int orangeScore, Boolean blueLed, Boolean orangeLed, Boolean wentOvertime,
+                 boolean championship, String notes, Long imageAssetId,
                  String ingestionSource, String externalMatchId) {
         this.playedOn = playedOn; this.playedAt = playedAt; this.gameMode = gameMode;
         this.blueTeam = blueTeam; this.orangeTeam = orangeTeam;
         this.blueScore = blueScore; this.orangeScore = orangeScore; this.championship = championship;
-        this.notes = notes; this.imageUrl = imageUrl;
+        this.blueLed = blueLed; this.orangeLed = orangeLed; this.wentOvertime = wentOvertime;
+        this.notes = notes; this.imageAssetId = imageAssetId;
         this.ingestionSource = ingestionSource; this.externalMatchId = externalMatchId;
     }
 
@@ -56,6 +68,20 @@ public class Match {
     /** Derived, never stored. */
     public Side winner() {
         return blueScore > orangeScore ? Side.BLUE : (orangeScore > blueScore ? Side.ORANGE : null);
+    }
+
+    /** Side that finished with 0 goals while the other scored (donut), else null. */
+    public Side roscaSide() {
+        if (blueScore == 0 && orangeScore > 0) return Side.BLUE;
+        if (orangeScore == 0 && blueScore > 0) return Side.ORANGE;
+        return null;
+    }
+
+    /** Side that led at some point and still lost, else null (needs the *_led flags). */
+    public Side mazapanSide() {
+        if (blueScore > orangeScore && Boolean.TRUE.equals(orangeLed)) return Side.ORANGE;
+        if (orangeScore > blueScore && Boolean.TRUE.equals(blueLed)) return Side.BLUE;
+        return null;
     }
 
     public Long getId() { return id; }
@@ -68,7 +94,12 @@ public class Match {
     public int getOrangeScore() { return orangeScore; }
     public boolean isChampionship() { return championship; }
     public String getNotes() { return notes; }
-    public String getImageUrl() { return imageUrl; }
+    public Long getImageAssetId() { return imageAssetId; }
+    public Boolean getBlueLed() { return blueLed; }
+    public Boolean getOrangeLed() { return orangeLed; }
+    public Boolean getWentOvertime() { return wentOvertime; }
+    public String getBlueTeamName() { return blueTeamName; }
+    public String getOrangeTeamName() { return orangeTeamName; }
     public String getIngestionSource() { return ingestionSource; }
     public String getExternalMatchId() { return externalMatchId; }
     public List<MatchPlayerStat> getStats() { return stats; }

@@ -38,15 +38,22 @@ public class StatsQueryRepository {
                COUNT(*) AS matches_played,
                COUNT(*) FILTER (WHERE f.result = 'WIN')  AS wins,
                COUNT(*) FILTER (WHERE f.result = 'LOSS') AS losses,
+               COUNT(*) FILTER (WHERE f.result = 'DRAW') AS draws,
                SUM(f.goals) AS goals, SUM(f.assists) AS assists, SUM(f.saves) AS saves, SUM(f.own_goals) AS own_goals,
                COUNT(*) FILTER (WHERE f.mvp)   AS mvp,
                COUNT(*) FILTER (WHERE f.rosca) AS roscas,
+               COUNT(*) FILTER (WHERE f.super_rosca)  AS super_roscas,
+               COUNT(*) FILTER (WHERE f.mazapan)      AS mazapans,
+               COUNT(*) FILTER (WHERE f.comeback_win) AS comeback_wins,
+               COALESCE(MAX(cs.longest_championship_win_streak), 0)  AS champ_win_streak,
+               COALESCE(MAX(cs.longest_championship_loss_streak), 0) AS champ_loss_streak,
                COALESCE(MAX(c.n), 0) AS championships,
                COALESCE(MAX(sw.best), 0) AS win_streak,
                COALESCE(MAX(sl.best), 0) AS loss_streak
         FROM filtered f
         JOIN players p ON p.id = f.player_id
         LEFT JOIN champs  c  ON c.player_id = p.id
+        LEFT JOIN v_player_championship_streaks cs ON cs.player_id = p.id
         LEFT JOIN streaks sw ON sw.player_id = p.id AND sw.result = 'WIN'
         LEFT JOIN streaks sl ON sl.player_id = p.id AND sl.result = 'LOSS'
         GROUP BY p.id, p.name
@@ -64,9 +71,36 @@ public class StatsQueryRepository {
                  roscas = rs.getLong("roscas"), goals = rs.getLong("goals");
             double n = Math.max(played, 1);
             return new PlayerLeaderboardDto(rs.getLong("id"), rs.getString("name"), played, wins,
-                    rs.getLong("losses"), wins / n, goals, rs.getLong("assists"), rs.getLong("saves"),
-                    rs.getLong("own_goals"), mvp, roscas, goals / n, mvp / n, roscas / n,
-                    rs.getLong("championships"), rs.getLong("win_streak"), rs.getLong("loss_streak"));
+                    rs.getLong("losses"), rs.getLong("draws"), wins / n, goals, rs.getLong("assists"),
+                    rs.getLong("saves"), rs.getLong("own_goals"), mvp, roscas, rs.getLong("super_roscas"),
+                    rs.getLong("mazapans"), rs.getLong("comeback_wins"), goals / n, mvp / n, roscas / n,
+                    rs.getLong("championships"), rs.getLong("win_streak"), rs.getLong("loss_streak"),
+                    rs.getLong("champ_win_streak"), rs.getLong("champ_loss_streak"));
         });
+    }
+
+    private static final java.util.Set<String> PERIODS = java.util.Set.of("WEEK", "QUARTER", "YEAR");
+
+    /** Every row carries the change (*_delta) versus the previous period the player was active in. */
+    public List<Map<String, Object>> playerPeriods(String type) {
+        return jdbc.queryForList("""
+            SELECT p.name, d.* FROM v_player_period_diff d JOIN players p ON p.id = d.player_id
+            WHERE d.period_type = :type ORDER BY d.period_start DESC, p.name""", Map.of("type", period(type)));
+    }
+
+    public List<Map<String, Object>> teamTotals() {
+        return jdbc.queryForList("SELECT * FROM v_team_totals ORDER BY wins DESC, name", Map.of());
+    }
+
+    public List<Map<String, Object>> teamPeriods(String type) {
+        return jdbc.queryForList("""
+            SELECT team_name_on(d.team_id, d.period_start) AS name, d.* FROM v_team_period_diff d
+            WHERE d.period_type = :type ORDER BY d.period_start DESC, name""", Map.of("type", period(type)));
+    }
+
+    private static String period(String type) {
+        String t = type == null ? "" : type.toUpperCase();
+        if (!PERIODS.contains(t)) throw new IllegalArgumentException("type must be WEEK, QUARTER or YEAR");
+        return t;
     }
 }

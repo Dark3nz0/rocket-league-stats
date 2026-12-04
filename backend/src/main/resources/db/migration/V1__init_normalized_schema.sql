@@ -1,9 +1,19 @@
 -- V1: normalized (3NF) schema. Replaces legacy SQLite tables:
 --   matches.players / matches.myStats (JSON text)  -> match_player_stats
 --   championships.j1..j4                           -> championship_roster
---   historical_players_* / historical_teams_*      -> views (v_player_totals, ...)
+--   historical_players_* / historical_teams_*      -> views (v_player_totals, v_team_totals, ...)
 --   pending_matches                                -> pending_match_uploads
 -- Never edit once shared; add V2__..., V3__... instead.
+--
+-- Metric definitions (all derived in views, never stored):
+--   win / loss / draw   final score
+--   rosca (donut)       team finished with 0 goals and the opponent scored
+--   super rosca         every stat of every player on the team is 0 on the end screen
+--   mazapan             team led at some point and still lost (needs matches.*_led flags)
+--   comeback win        won after the opponent had led (mirror of mazapan)
+--   week / quarter / year   date_trunc on played_on (weeks start Monday)
+
+CREATE EXTENSION IF NOT EXISTS btree_gist;
 
 -- ---------- reference data ----------
 CREATE TABLE game_modes (
@@ -23,7 +33,33 @@ CREATE TABLE roles (
 );
 INSERT INTO roles (code) VALUES ('ADMIN'), ('EDITOR'), ('VIEWER');
 
--- ---------- core entities ----------
+-- Where image bytes live. Rows in `assets` say which provider + key; the app resolves it to a URL.
+--   LOCAL = folder on the server (key = relative path), URL = any external link (Google Drive share, CDN, ...),
+--   S3    = object storage (key = object key). Moving to another provider = update assets rows
+--   (see AssetMigrationService); no other table changes.
+CREATE TABLE storage_providers (
+    code VARCHAR(20) PRIMARY KEY
+);
+INSERT INTO storage_providers (code) VALUES ('LOCAL'), ('URL'), ('S3');
+
+CREATE TABLE assets (
+    id            BIGSERIAL PRIMARY KEY,
+    provider_code VARCHAR(20)  NOT NULL REFERENCES storage_providers(code),
+    storage_key   VARCHAR(1000) NOT NULL,
+    content_type  VARCHAR(100),
+    size_bytes    BIGINT CHECK (size_bytes >= 0),
+    sha256        VARCHAR(64),
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (provider_code, storage_key)
+);
+CREATE INDEX idx_assets_sha256 ON assets (sha256);
+
+CREATE TABLE logo_kinds (
+    code VARCHAR(20) PRIMARY KEY               -- every team should always have an active LOGO and SCENE
+);
+INSERT INTO logo_kinds (code) VALUES ('LOGO'), ('SCENE');
+
+-- ---------- players ----------
 CREATE TABLE players (
     id                   BIGSERIAL PRIMARY KEY,
     name                 VARCHAR(100) NOT NULL,
@@ -35,30 +71,75 @@ CREATE TABLE players (
 );
 CREATE UNIQUE INDEX uq_players_name_ci ON players (lower(name));
 
+-- ---------- teams: identity, names over time, logos over time ----------
 CREATE TABLE teams (
     id         BIGSERIAL PRIMARY KEY,
-    name       VARCHAR(100) NOT NULL,
-    created_at TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
-    CONSTRAINT teams_name_not_blank CHECK (btrim(name) <> '')
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
-CREATE UNIQUE INDEX uq_teams_name_ci ON teams (lower(name));
+
+-- A team can be renamed any number of times. NULL valid_from / valid_to = unbounded.
+CREATE TABLE team_names (
+    id         BIGSERIAL PRIMARY KEY,
+    team_id    BIGINT       NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+    name       VARCHAR(100) NOT NULL,
+    valid_from DATE,
+    valid_to   DATE,                                  -- exclusive
+    created_at TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    CONSTRAINT team_names_not_blank CHECK (btrim(name) <> ''),
+    CONSTRAINT team_names_range CHECK (valid_to IS NULL OR valid_from IS NULL OR valid_to > valid_from),
+    -- one name per team at a time
+    CONSTRAINT team_names_no_overlap_per_team
+        EXCLUDE USING gist (team_id WITH =, daterange(valid_from, valid_to, '[)') WITH &&),
+    -- a name can be reused later (or by another team) only after its previous period ended
+    CONSTRAINT team_names_no_overlap_per_name
+        EXCLUDE USING gist (lower(name) WITH =, daterange(valid_from, valid_to, '[)') WITH &&)
+);
+CREATE INDEX idx_team_names_team ON team_names (team_id, valid_from);
+
+-- Several logos per team over time. Per kind, periods cannot overlap.
+CREATE TABLE team_logos (
+    id         BIGSERIAL PRIMARY KEY,
+    team_id    BIGINT       NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+    kind_code  VARCHAR(20)  NOT NULL REFERENCES logo_kinds(code),
+    asset_id   BIGINT       NOT NULL REFERENCES assets(id),
+    description TEXT,
+    valid_from DATE,
+    valid_to   DATE,                                  -- exclusive
+    created_at TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    CONSTRAINT team_logos_range CHECK (valid_to IS NULL OR valid_from IS NULL OR valid_to > valid_from),
+    CONSTRAINT team_logos_no_overlap
+        EXCLUDE USING gist (team_id WITH =, kind_code WITH =, daterange(valid_from, valid_to, '[)') WITH &&)
+);
+
+-- name of a team on a given date (falls back to its most recent name)
+CREATE FUNCTION team_name_on(p_team_id BIGINT, p_on DATE) RETURNS VARCHAR AS $$
+    SELECT name FROM team_names
+    WHERE team_id = p_team_id
+    ORDER BY (COALESCE(valid_from, DATE '-infinity') <= p_on AND COALESCE(valid_to, DATE 'infinity') > p_on) DESC,
+             valid_from DESC NULLS FIRST
+    LIMIT 1
+$$ LANGUAGE sql STABLE;
 
 -- ---------- matches ----------
--- winner is NOT stored (derivable from scores): see v_match_results.
+-- winner, rosca, mazapan are NOT stored (derivable): see v_match_results.
 -- team rosters are NOT stored (derivable from match_player_stats): see v_team_match_roster.
 CREATE TABLE matches (
     id                BIGSERIAL PRIMARY KEY,
     legacy_sqlite_id  INT UNIQUE,
-    played_on         DATE        NOT NULL,        -- session date (Thursday grouping)
+    played_on         DATE        NOT NULL,        -- session date; week/quarter/year derive from it
     played_at         TIMESTAMPTZ,                 -- exact time when known (replay / screenshot metadata)
     game_mode_id      SMALLINT    NOT NULL REFERENCES game_modes(id),
     blue_team_id      BIGINT REFERENCES teams(id),
     orange_team_id    BIGINT REFERENCES teams(id),
     blue_score        INT         NOT NULL CHECK (blue_score >= 0),
     orange_score      INT         NOT NULL CHECK (orange_score >= 0),
+    -- facts only a human / replay can tell (NULL = unknown). Needed for "mazapan".
+    blue_led          BOOLEAN,                     -- blue was ahead at some point
+    orange_led        BOOLEAN,                     -- orange was ahead at some point
+    went_overtime     BOOLEAN,
     is_championship   BOOLEAN     NOT NULL DEFAULT FALSE,
     notes             TEXT,
-    image_url         VARCHAR(500),
+    image_asset_id    BIGINT REFERENCES assets(id),   -- end-of-match screenshot
     ingestion_source  VARCHAR(30) NOT NULL DEFAULT 'MANUAL' REFERENCES ingestion_sources(code),
     external_match_id VARCHAR(150) UNIQUE,
     created_at        TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -77,7 +158,6 @@ CREATE TABLE match_player_stats (
     saves     INT         NOT NULL DEFAULT 0 CHECK (saves   >= 0),
     shots     INT         NOT NULL DEFAULT 0 CHECK (shots   >= 0),
     own_goals INT         NOT NULL DEFAULT 0 CHECK (own_goals >= 0),
-    rosca     BOOLEAN     NOT NULL DEFAULT FALSE,   -- group metric; default points = 0, manual override allowed
     mvp       BOOLEAN     NOT NULL DEFAULT FALSE,
     PRIMARY KEY (match_id, player_id)
 );
@@ -93,7 +173,8 @@ CREATE TABLE championships (
     won_on           DATE   NOT NULL,
     team_id          BIGINT NOT NULL REFERENCES teams(id),
     match_id         BIGINT REFERENCES matches(id) ON DELETE SET NULL,
-    notes            TEXT
+    notes            TEXT,
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 CREATE TABLE championship_roster (
@@ -104,15 +185,15 @@ CREATE TABLE championship_roster (
 
 -- ---------- screenshot queue (phase 3) ----------
 CREATE TABLE pending_match_uploads (
-    id                BIGSERIAL PRIMARY KEY,
-    legacy_sqlite_id  INT UNIQUE,
-    uploaded_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    match_date        DATE        NOT NULL,
-    image_url         VARCHAR(500) NOT NULL,
-    notes             TEXT,
-    status            VARCHAR(20) NOT NULL DEFAULT 'PENDING'
-                      CHECK (status IN ('PENDING', 'OCR_READY', 'COMPLETED', 'DISCARDED')),
-    extracted_payload JSONB,
+    id                 BIGSERIAL PRIMARY KEY,
+    legacy_sqlite_id   INT UNIQUE,
+    uploaded_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    match_date         DATE        NOT NULL,
+    image_asset_id     BIGINT       NOT NULL REFERENCES assets(id),
+    notes              TEXT,
+    status             VARCHAR(20) NOT NULL DEFAULT 'PENDING'
+                       CHECK (status IN ('PENDING', 'OCR_READY', 'COMPLETED', 'DISCARDED')),
+    extracted_payload  JSONB,
     resulting_match_id BIGINT REFERENCES matches(id) ON DELETE SET NULL
 );
 
@@ -131,42 +212,286 @@ CREATE TABLE user_roles (
     PRIMARY KEY (user_id, role_code)
 );
 
--- ---------- derived views (replace historical_* summary tables) ----------
+-- ---------- change tracking ----------
+-- Every insert/update/delete on the tables below is recorded with before/after JSON.
+-- The app sets `set_config('app.actor', '<who>', true)` per transaction when it knows the user.
+CREATE TABLE audit_log (
+    id         BIGSERIAL PRIMARY KEY,
+    table_name VARCHAR(63) NOT NULL,
+    row_pk     VARCHAR(100) NOT NULL,
+    action     VARCHAR(6)  NOT NULL CHECK (action IN ('INSERT', 'UPDATE', 'DELETE')),
+    changed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    changed_by VARCHAR(100),
+    old_data   JSONB,
+    new_data   JSONB
+);
+CREATE INDEX idx_audit_row ON audit_log (table_name, row_pk, changed_at);
+CREATE INDEX idx_audit_time ON audit_log (changed_at);
+
+CREATE FUNCTION audit_row() RETURNS trigger AS $$
+DECLARE
+    j  jsonb := CASE WHEN TG_OP = 'DELETE' THEN to_jsonb(OLD) ELSE to_jsonb(NEW) END;
+    pk text  := '';
+    i  int;
+BEGIN
+    FOR i IN 0 .. TG_NARGS - 1 LOOP
+        pk := pk || CASE WHEN i > 0 THEN ',' ELSE '' END || COALESCE(j ->> TG_ARGV[i], '');
+    END LOOP;
+    INSERT INTO audit_log (table_name, row_pk, action, changed_by, old_data, new_data)
+    VALUES (TG_TABLE_NAME, pk, TG_OP, NULLIF(current_setting('app.actor', true), ''),
+            CASE WHEN TG_OP IN ('UPDATE', 'DELETE') THEN to_jsonb(OLD) END,
+            CASE WHEN TG_OP IN ('INSERT', 'UPDATE') THEN to_jsonb(NEW) END);
+    RETURN NULL;
+END
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_audit_players            AFTER INSERT OR UPDATE OR DELETE ON players             FOR EACH ROW EXECUTE FUNCTION audit_row('id');
+CREATE TRIGGER trg_audit_teams              AFTER INSERT OR UPDATE OR DELETE ON teams               FOR EACH ROW EXECUTE FUNCTION audit_row('id');
+CREATE TRIGGER trg_audit_team_names         AFTER INSERT OR UPDATE OR DELETE ON team_names          FOR EACH ROW EXECUTE FUNCTION audit_row('id');
+CREATE TRIGGER trg_audit_team_logos         AFTER INSERT OR UPDATE OR DELETE ON team_logos          FOR EACH ROW EXECUTE FUNCTION audit_row('id');
+CREATE TRIGGER trg_audit_assets             AFTER INSERT OR UPDATE OR DELETE ON assets              FOR EACH ROW EXECUTE FUNCTION audit_row('id');
+CREATE TRIGGER trg_audit_matches            AFTER INSERT OR UPDATE OR DELETE ON matches             FOR EACH ROW EXECUTE FUNCTION audit_row('id');
+CREATE TRIGGER trg_audit_match_player_stats AFTER INSERT OR UPDATE OR DELETE ON match_player_stats  FOR EACH ROW EXECUTE FUNCTION audit_row('match_id', 'player_id');
+CREATE TRIGGER trg_audit_championships      AFTER INSERT OR UPDATE OR DELETE ON championships       FOR EACH ROW EXECUTE FUNCTION audit_row('id');
+CREATE TRIGGER trg_audit_champ_roster       AFTER INSERT OR UPDATE OR DELETE ON championship_roster FOR EACH ROW EXECUTE FUNCTION audit_row('championship_id', 'player_id');
+
+-- =====================================================================
+-- Derived views (replace historical_* summary tables). Nothing below stores data.
+-- =====================================================================
+
+-- one row per match with derived winner / rosca / mazapan and calendar buckets
 CREATE VIEW v_match_results AS
-SELECT m.*,
+SELECT m.id, m.legacy_sqlite_id, m.played_on, m.played_at, m.game_mode_id,
+       m.blue_team_id, m.orange_team_id,
+       team_name_on(m.blue_team_id,   m.played_on) AS blue_team_name,
+       team_name_on(m.orange_team_id, m.played_on) AS orange_team_name,
+       m.blue_score, m.orange_score, m.blue_led, m.orange_led, m.went_overtime,
+       m.is_championship, m.notes, m.image_asset_id, m.ingestion_source, m.external_match_id, m.created_at,
+       date_trunc('week',    m.played_on)::date AS week_start,
+       date_trunc('quarter', m.played_on)::date AS quarter_start,
+       date_trunc('year',    m.played_on)::date AS year_start,
        CASE WHEN m.blue_score > m.orange_score THEN 'BLUE'
             WHEN m.orange_score > m.blue_score THEN 'ORANGE'
-            ELSE 'DRAW' END AS winning_side
+            ELSE 'DRAW' END AS winning_side,
+       -- side that finished with 0 goals while the other scored (donut)
+       CASE WHEN m.blue_score = 0 AND m.orange_score > 0 THEN 'BLUE'
+            WHEN m.orange_score = 0 AND m.blue_score > 0 THEN 'ORANGE' END AS rosca_side,
+       -- side that led and still lost
+       CASE WHEN m.blue_score > m.orange_score AND m.orange_led THEN 'ORANGE'
+            WHEN m.orange_score > m.blue_score AND m.blue_led   THEN 'BLUE' END AS mazapan_side
 FROM matches m;
 
--- one row per player per match with win/loss/draw; ordered by (played_on, match_id) for streaks
+-- one row per player per match
 CREATE VIEW v_player_match_results AS
-SELECT mps.player_id, mps.match_id, r.played_on, r.is_championship, mps.side,
-       mps.points, mps.goals, mps.assists, mps.saves, mps.shots, mps.own_goals, mps.rosca, mps.mvp,
+WITH side_totals AS (
+    SELECT match_id, side, SUM(points + goals + assists + saves + shots) AS total
+    FROM match_player_stats GROUP BY match_id, side
+)
+SELECT mps.player_id, mps.match_id, r.played_on, r.week_start, r.quarter_start, r.year_start,
+       r.is_championship, mps.side,
+       mps.points, mps.goals, mps.assists, mps.saves, mps.shots, mps.own_goals, mps.mvp,
+       CASE mps.side WHEN 'BLUE' THEN r.blue_score ELSE r.orange_score END AS team_goals,
+       CASE mps.side WHEN 'BLUE' THEN r.orange_score ELSE r.blue_score END AS opponent_goals,
        CASE WHEN r.winning_side = 'DRAW' THEN 'DRAW'
             WHEN r.winning_side = mps.side THEN 'WIN'
-            ELSE 'LOSS' END AS result
+            ELSE 'LOSS' END AS result,
+       COALESCE(r.rosca_side = mps.side, FALSE)             AS rosca,
+       COALESCE(st.total = 0, FALSE)                        AS super_rosca,
+       COALESCE(r.mazapan_side = mps.side, FALSE)           AS mazapan,        -- blew a lead
+       COALESCE(r.mazapan_side IS NOT NULL AND r.mazapan_side <> mps.side, FALSE) AS comeback_win
 FROM match_player_stats mps
-JOIN v_match_results r ON r.id = mps.match_id;
+JOIN v_match_results r ON r.id = mps.match_id
+JOIN side_totals st    ON st.match_id = mps.match_id AND st.side = mps.side;
 
 -- team lineup per match, derived
 CREATE VIEW v_team_match_roster AS
-SELECT t.id AS team_id, mps.match_id, mps.player_id
+SELECT CASE mps.side WHEN 'BLUE' THEN m.blue_team_id ELSE m.orange_team_id END AS team_id,
+       mps.match_id, mps.player_id
 FROM match_player_stats mps
 JOIN matches m ON m.id = mps.match_id
-JOIN teams t ON t.id = CASE mps.side WHEN 'BLUE' THEN m.blue_team_id ELSE m.orange_team_id END;
+WHERE CASE mps.side WHEN 'BLUE' THEN m.blue_team_id ELSE m.orange_team_id END IS NOT NULL;
 
+-- one row per team per match
+CREATE VIEW v_team_match_results AS
+WITH side_stats AS (
+    SELECT match_id, side,
+           SUM(points) AS points, SUM(goals) AS goals, SUM(assists) AS assists,
+           SUM(saves) AS saves, SUM(shots) AS shots, SUM(own_goals) AS own_goals
+    FROM match_player_stats GROUP BY match_id, side
+),
+sides AS (
+    SELECT id AS match_id, 'BLUE' AS side, blue_team_id AS team_id, blue_score AS goals_for, orange_score AS goals_against,
+           played_on, week_start, quarter_start, year_start, is_championship, winning_side, rosca_side, mazapan_side
+    FROM v_match_results WHERE blue_team_id IS NOT NULL
+    UNION ALL
+    SELECT id, 'ORANGE', orange_team_id, orange_score, blue_score,
+           played_on, week_start, quarter_start, year_start, is_championship, winning_side, rosca_side, mazapan_side
+    FROM v_match_results WHERE orange_team_id IS NOT NULL
+)
+SELECT s.team_id, s.match_id, s.side, s.played_on, s.week_start, s.quarter_start, s.year_start, s.is_championship,
+       s.goals_for, s.goals_against,
+       CASE WHEN s.winning_side = 'DRAW' THEN 'DRAW' WHEN s.winning_side = s.side THEN 'WIN' ELSE 'LOSS' END AS result,
+       COALESCE(s.rosca_side = s.side, FALSE)                                   AS rosca,
+       COALESCE(ss.points + ss.goals + ss.assists + ss.saves + ss.shots = 0, FALSE) AS super_rosca,
+       COALESCE(s.mazapan_side = s.side, FALSE)                                 AS mazapan,
+       COALESCE(s.mazapan_side IS NOT NULL AND s.mazapan_side <> s.side, FALSE) AS comeback_win,
+       COALESCE(ss.assists, 0) AS assists, COALESCE(ss.saves, 0) AS saves,
+       COALESCE(ss.shots, 0) AS shots, COALESCE(ss.own_goals, 0) AS own_goals
+FROM sides s
+LEFT JOIN side_stats ss ON ss.match_id = s.match_id AND ss.side = s.side;
+
+-- ---------- championships, weekly ----------
+-- A "championship week" is a week with a row in championships. A player took part when listed in the
+-- winning roster or when appearing in a match flagged is_championship that week; winners WIN, others LOSS.
+CREATE VIEW v_player_championship_weekly AS
+WITH weeks AS (
+    SELECT DISTINCT date_trunc('week', won_on)::date AS week_start FROM championships
+),
+won AS (
+    SELECT cr.player_id, date_trunc('week', c.won_on)::date AS week_start
+    FROM championship_roster cr JOIN championships c ON c.id = cr.championship_id
+),
+played AS (
+    SELECT DISTINCT mps.player_id, date_trunc('week', m.played_on)::date AS week_start
+    FROM match_player_stats mps JOIN matches m ON m.id = mps.match_id
+    WHERE m.is_championship AND date_trunc('week', m.played_on)::date IN (SELECT week_start FROM weeks)
+),
+everyone AS (
+    SELECT player_id, week_start FROM won UNION SELECT player_id, week_start FROM played
+)
+SELECT e.player_id, e.week_start,
+       CASE WHEN EXISTS (SELECT 1 FROM won w WHERE w.player_id = e.player_id AND w.week_start = e.week_start)
+            THEN 'WIN' ELSE 'LOSS' END AS result
+FROM everyone e;
+
+-- longest consecutive championship-week streaks (weeks the player did not take part are skipped)
+CREATE VIEW v_player_championship_streaks AS
+WITH numbered AS (
+    SELECT player_id, week_start, result,
+           ROW_NUMBER() OVER (PARTITION BY player_id ORDER BY week_start)
+         - ROW_NUMBER() OVER (PARTITION BY player_id, result ORDER BY week_start) AS grp
+    FROM v_player_championship_weekly
+),
+runs AS (
+    SELECT player_id, result, COUNT(*) AS len FROM numbered GROUP BY player_id, result, grp
+)
+SELECT player_id,
+       COALESCE(MAX(len) FILTER (WHERE result = 'WIN'), 0)  AS longest_championship_win_streak,
+       COALESCE(MAX(len) FILTER (WHERE result = 'LOSS'), 0) AS longest_championship_loss_streak
+FROM runs GROUP BY player_id;
+
+-- ---------- totals ----------
 CREATE VIEW v_player_totals AS
 SELECT p.id AS player_id, p.name,
-       COUNT(*)                                        AS matches_played,
-       COUNT(*) FILTER (WHERE v.result = 'WIN')        AS wins,
-       COUNT(*) FILTER (WHERE v.result = 'LOSS')       AS losses,
-       SUM(v.goals)                                    AS goals,
-       SUM(v.assists)                                  AS assists,
-       SUM(v.saves)                                    AS saves,
-       SUM(v.own_goals)                                AS own_goals,
-       COUNT(*) FILTER (WHERE v.mvp)                   AS mvp,
-       COUNT(*) FILTER (WHERE v.rosca)                 AS roscas
+       COUNT(*)                                  AS matches_played,
+       COUNT(*) FILTER (WHERE v.result = 'WIN')  AS wins,
+       COUNT(*) FILTER (WHERE v.result = 'LOSS') AS losses,
+       COUNT(*) FILTER (WHERE v.result = 'DRAW') AS draws,
+       SUM(v.goals) AS goals, SUM(v.assists) AS assists, SUM(v.saves) AS saves,
+       SUM(v.shots) AS shots, SUM(v.own_goals) AS own_goals,
+       COUNT(*) FILTER (WHERE v.mvp)          AS mvp,
+       COUNT(*) FILTER (WHERE v.rosca)        AS roscas,
+       COUNT(*) FILTER (WHERE v.super_rosca)  AS super_roscas,
+       COUNT(*) FILTER (WHERE v.mazapan)      AS mazapans,
+       COUNT(*) FILTER (WHERE v.comeback_win) AS comeback_wins,
+       (SELECT COUNT(*) FROM championship_roster cr WHERE cr.player_id = p.id) AS championships
 FROM players p
 JOIN v_player_match_results v ON v.player_id = p.id
 GROUP BY p.id, p.name;
+
+CREATE VIEW v_team_totals AS
+SELECT t.id AS team_id, team_name_on(t.id, CURRENT_DATE) AS name,
+       COUNT(*)                                  AS matches_played,
+       COUNT(*) FILTER (WHERE v.result = 'WIN')  AS wins,
+       COUNT(*) FILTER (WHERE v.result = 'LOSS') AS losses,
+       COUNT(*) FILTER (WHERE v.result = 'DRAW') AS draws,
+       SUM(v.goals_for) AS goals_for, SUM(v.goals_against) AS goals_against,
+       SUM(v.saves) AS saves, SUM(v.own_goals) AS own_goals,
+       COUNT(*) FILTER (WHERE v.rosca)        AS roscas,
+       COUNT(*) FILTER (WHERE v.super_rosca)  AS super_roscas,
+       COUNT(*) FILTER (WHERE v.mazapan)      AS mazapans,
+       COUNT(*) FILTER (WHERE v.comeback_win) AS comeback_wins,
+       (SELECT COUNT(*) FROM championships c WHERE c.team_id = t.id) AS championships
+FROM teams t
+JOIN v_team_match_results v ON v.team_id = t.id
+GROUP BY t.id;
+
+-- ---------- per period (WEEK / QUARTER / YEAR) + change vs previous active period ----------
+CREATE VIEW v_player_period_stats AS
+SELECT v.player_id, per.period_type, per.period_start,
+       COUNT(*)                                  AS matches_played,
+       COUNT(*) FILTER (WHERE v.result = 'WIN')  AS wins,
+       COUNT(*) FILTER (WHERE v.result = 'LOSS') AS losses,
+       COUNT(*) FILTER (WHERE v.result = 'DRAW') AS draws,
+       SUM(v.goals) AS goals, SUM(v.assists) AS assists, SUM(v.saves) AS saves,
+       SUM(v.shots) AS shots, SUM(v.own_goals) AS own_goals,
+       COUNT(*) FILTER (WHERE v.mvp)          AS mvp,
+       COUNT(*) FILTER (WHERE v.rosca)        AS roscas,
+       COUNT(*) FILTER (WHERE v.super_rosca)  AS super_roscas,
+       COUNT(*) FILTER (WHERE v.mazapan)      AS mazapans,
+       COUNT(*) FILTER (WHERE v.comeback_win) AS comeback_wins
+FROM v_player_match_results v
+CROSS JOIN LATERAL (VALUES ('WEEK', v.week_start), ('QUARTER', v.quarter_start), ('YEAR', v.year_start))
+       AS per(period_type, period_start)
+GROUP BY v.player_id, per.period_type, per.period_start;
+
+CREATE VIEW v_player_period_diff AS
+SELECT s.*,
+       s.wins      - LAG(s.wins)      OVER w AS wins_delta,
+       s.losses    - LAG(s.losses)    OVER w AS losses_delta,
+       s.goals     - LAG(s.goals)     OVER w AS goals_delta,
+       s.saves     - LAG(s.saves)     OVER w AS saves_delta,
+       s.own_goals - LAG(s.own_goals) OVER w AS own_goals_delta,
+       s.mvp       - LAG(s.mvp)       OVER w AS mvp_delta,
+       s.roscas    - LAG(s.roscas)    OVER w AS roscas_delta,
+       s.mazapans  - LAG(s.mazapans)  OVER w AS mazapans_delta
+FROM v_player_period_stats s
+WINDOW w AS (PARTITION BY s.player_id, s.period_type ORDER BY s.period_start);
+
+CREATE VIEW v_team_period_stats AS
+SELECT v.team_id, per.period_type, per.period_start,
+       COUNT(*)                                  AS matches_played,
+       COUNT(*) FILTER (WHERE v.result = 'WIN')  AS wins,
+       COUNT(*) FILTER (WHERE v.result = 'LOSS') AS losses,
+       COUNT(*) FILTER (WHERE v.result = 'DRAW') AS draws,
+       SUM(v.goals_for) AS goals_for, SUM(v.goals_against) AS goals_against,
+       SUM(v.saves) AS saves, SUM(v.own_goals) AS own_goals,
+       COUNT(*) FILTER (WHERE v.rosca)        AS roscas,
+       COUNT(*) FILTER (WHERE v.super_rosca)  AS super_roscas,
+       COUNT(*) FILTER (WHERE v.mazapan)      AS mazapans,
+       COUNT(*) FILTER (WHERE v.comeback_win) AS comeback_wins
+FROM v_team_match_results v
+CROSS JOIN LATERAL (VALUES ('WEEK', v.week_start), ('QUARTER', v.quarter_start), ('YEAR', v.year_start))
+       AS per(period_type, period_start)
+GROUP BY v.team_id, per.period_type, per.period_start;
+
+CREATE VIEW v_team_period_diff AS
+SELECT s.*,
+       s.wins      - LAG(s.wins)      OVER w AS wins_delta,
+       s.losses    - LAG(s.losses)    OVER w AS losses_delta,
+       s.goals_for - LAG(s.goals_for) OVER w AS goals_for_delta,
+       s.saves     - LAG(s.saves)     OVER w AS saves_delta,
+       s.own_goals - LAG(s.own_goals) OVER w AS own_goals_delta,
+       s.roscas    - LAG(s.roscas)    OVER w AS roscas_delta,
+       s.mazapans  - LAG(s.mazapans)  OVER w AS mazapans_delta
+FROM v_team_period_stats s
+WINDOW w AS (PARTITION BY s.team_id, s.period_type ORDER BY s.period_start);
+
+-- ---------- team presentation ----------
+CREATE VIEW v_team_current AS
+SELECT t.id AS team_id,
+       team_name_on(t.id, CURRENT_DATE) AS name,
+       (SELECT l.asset_id FROM team_logos l WHERE l.team_id = t.id AND l.kind_code = 'LOGO'
+         AND COALESCE(l.valid_to, DATE 'infinity') > CURRENT_DATE
+         ORDER BY l.valid_from DESC NULLS LAST LIMIT 1) AS logo_asset_id,
+       (SELECT l.asset_id FROM team_logos l WHERE l.team_id = t.id AND l.kind_code = 'SCENE'
+         AND COALESCE(l.valid_to, DATE 'infinity') > CURRENT_DATE
+         ORDER BY l.valid_from DESC NULLS LAST LIMIT 1) AS scene_asset_id
+FROM teams t;
+
+-- data-quality: teams that do not have both an active LOGO and an active SCENE
+CREATE VIEW v_team_logo_gaps AS
+SELECT t.id AS team_id, team_name_on(t.id, CURRENT_DATE) AS name, k.code AS missing_kind
+FROM teams t CROSS JOIN logo_kinds k
+WHERE NOT EXISTS (SELECT 1 FROM team_logos l WHERE l.team_id = t.id AND l.kind_code = k.code
+                  AND COALESCE(l.valid_to, DATE 'infinity') > CURRENT_DATE);

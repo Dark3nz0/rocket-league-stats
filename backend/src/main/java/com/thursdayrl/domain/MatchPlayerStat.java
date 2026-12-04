@@ -32,15 +32,15 @@ public class MatchPlayerStat {
     private Side side;
     private int points, goals, assists, saves, shots;
     @Column(name = "own_goals") private int ownGoals;
-    private boolean rosca, mvp;
+    private boolean mvp;
 
     protected MatchPlayerStat() {}
 
     public MatchPlayerStat(Player player, Side side, int points, int goals, int assists, int saves, int shots,
-                           int ownGoals, boolean rosca, boolean mvp) {
+                           int ownGoals, boolean mvp) {
         this.player = player; this.side = side; this.points = points; this.goals = goals;
         this.assists = assists; this.saves = saves; this.shots = shots; this.ownGoals = ownGoals;
-        this.rosca = rosca; this.mvp = mvp;
+        this.mvp = mvp;
     }
 
     void attachTo(Match m) { this.match = m; }
@@ -53,6 +53,5 @@ public class MatchPlayerStat {
     public int getSaves() { return saves; }
     public int getShots() { return shots; }
     public int getOwnGoals() { return ownGoals; }
-    public boolean isRosca() { return rosca; }
     public boolean isMvp() { return mvp; }
 }

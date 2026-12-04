@@ -49,6 +49,7 @@ services:
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-changeme_local}
       APP_AUTH_ENABLED: ${APP_AUTH_ENABLED:-false}
       APP_UPLOAD_DIR: /app/uploads
+      APP_ASSETS_PROVIDER: ${APP_ASSETS_PROVIDER:-LOCAL}
     volumes:
       - match_uploads:/app/uploads
 

@@ -22,4 +22,18 @@ public class StatsController {
         if (year != null) { from = LocalDate.of(year, 1, 1); to = LocalDate.of(year, 12, 31); }
         return stats.playerLeaderboard(from, to);
     }
+
+    /** Per week / quarter / year with change vs previous period. type = WEEK | QUARTER | YEAR */
+    @GetMapping("/players/periods")
+    public List<java.util.Map<String, Object>> playerPeriods(@RequestParam(defaultValue = "WEEK") String type) {
+        return stats.playerPeriods(type);
+    }
+
+    @GetMapping("/teams")
+    public List<java.util.Map<String, Object>> teams() { return stats.teamTotals(); }
+
+    @GetMapping("/teams/periods")
+    public List<java.util.Map<String, Object>> teamPeriods(@RequestParam(defaultValue = "WEEK") String type) {
+        return stats.teamPeriods(type);
+    }
 }

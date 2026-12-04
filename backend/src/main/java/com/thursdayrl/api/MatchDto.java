@@ -6,20 +6,22 @@ import java.time.LocalDate;
 import java.util.List;
 
 public record MatchDto(Long id, LocalDate playedOn, String mode, String blueTeam, String orangeTeam,
-                       int blueScore, int orangeScore, Side winner, boolean championship, String notes,
-                       String imageUrl, String ingestionSource, List<PlayerStatDto> players) {
+                       int blueScore, int orangeScore, Side winner, Side roscaSide, Side mazapanSide,
+                       Boolean blueLed, Boolean orangeLed, Boolean wentOvertime,
+                       boolean championship, String notes, Long imageAssetId, String imageUrl,
+                       String ingestionSource, List<PlayerStatDto> players) {
 
     public record PlayerStatDto(Long playerId, String name, Side side, int points, int goals, int assists,
-                                int saves, int shots, int ownGoals, boolean rosca, boolean mvp) {}
+                                int saves, int shots, int ownGoals, boolean mvp) {}
 
-    public static MatchDto from(Match m) {
+    public static MatchDto from(Match m, String imageUrl) {
         return new MatchDto(m.getId(), m.getPlayedOn(), m.getGameMode().getCode(),
-                m.getBlueTeam() == null ? null : m.getBlueTeam().getName(),
-                m.getOrangeTeam() == null ? null : m.getOrangeTeam().getName(),
-                m.getBlueScore(), m.getOrangeScore(), m.winner(), m.isChampionship(), m.getNotes(),
-                m.getImageUrl(), m.getIngestionSource(),
+                m.getBlueTeamName(), m.getOrangeTeamName(),
+                m.getBlueScore(), m.getOrangeScore(), m.winner(), m.roscaSide(), m.mazapanSide(),
+                m.getBlueLed(), m.getOrangeLed(), m.getWentOvertime(),
+                m.isChampionship(), m.getNotes(), m.getImageAssetId(), imageUrl, m.getIngestionSource(),
                 m.getStats().stream().map(s -> new PlayerStatDto(s.getPlayer().getId(), s.getPlayer().getName(),
                         s.getSide(), s.getPoints(), s.getGoals(), s.getAssists(), s.getSaves(), s.getShots(),
-                        s.getOwnGoals(), s.isRosca(), s.isMvp())).toList());
+                        s.getOwnGoals(), s.isMvp())).toList());
     }
 }

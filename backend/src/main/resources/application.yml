@@ -1,4 +1,8 @@
 spring:
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 10MB
   application:
     name: rocket-league-tracker
   datasource:
@@ -16,7 +20,13 @@ spring:
 app:
   auth:
     enabled: ${APP_AUTH_ENABLED:false}
-  upload-dir: ${APP_UPLOAD_DIR:./uploads}
+  assets:
+    default-provider: ${APP_ASSETS_PROVIDER:LOCAL}   # where NEW uploads go: LOCAL | S3
+    local-dir: ${APP_UPLOAD_DIR:./uploads}
+    # Set these (env or here) to register the S3 provider; leave unset otherwise:
+    # s3:
+    #   bucket: my-bucket
+    #   base-url: https://my-bucket.s3.amazonaws.com
 
 springdoc:
   swagger-ui:

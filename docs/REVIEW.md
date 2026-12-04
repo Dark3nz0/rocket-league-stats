@@ -11,7 +11,7 @@ local PostgreSQL 16 with a synthetic SQLite file (the real `rocket_ia.db` is not
 | S1 | `matches.winning_side` is derivable from the scores (transitive dependency, can drift) | Dropped. View `v_match_results` derives it. |
 | S2 | `mode` free text repeated on every row | `game_modes` lookup table |
 | S3 | `ingestion_source`, `role` free strings with CHECK | `ingestion_sources`, `roles` lookup tables |
-| S4 | `team_members` is not populated by anything and duplicates `match_player_stats` + team ids; ad-hoc teams have no stable roster | Dropped. View `v_team_match_roster` derives it. |
+| S4 | `team_members` is not populated by anything and duplicates `match_player_stats` + team ids | Dropped. View `v_team_match_roster` derives it. |
 | S5 | `players.name` / `teams.name` unique is case sensitive ("Bob" and "bob" both allowed) | Unique index on `lower(name)` |
 | S6 | `played_at TIMESTAMPTZ` from a date-only legacy string forces an arbitrary timezone and can shift the Thursday session date | `played_on DATE` (session date) + optional `played_at` |
 | S7 | `match_player_stats.id` surrogate key plus `UNIQUE(match_id, player_id)` | Composite PK `(match_id, player_id)` |
@@ -20,8 +20,20 @@ local PostgreSQL 16 with a synthetic SQLite file (the real `rocket_ia.db` is not
 | S10 | `pending_match_uploads` had no link to the match it produced and no legacy id | `resulting_match_id`, `legacy_sqlite_id` |
 | S11 | Streak/leaderboard source tables retired but no replacement shipped | Views `v_player_match_results`, `v_player_totals` |
 
-Kept on purpose (not 3NF violations): `rosca` stored per row (default `points = 0`, manual
-override allowed, so it is an input not a derivation); `side` per player row (a fact of that
+### Additions from the tracking requirements
+| # | Requirement | How it is modelled |
+|---|---|---|
+| R1 | Rosca / donut = team ends with 0 goals; super rosca = every stat 0 on the end screen | Both derived in views (`rosca_side`, `super_rosca`). The per-player `rosca` column was removed (it was a derivation). Legacy `points = 0` meaning is reported by the ETL as `ROSCA_DEFINITION_DIFF` |
+| R2 | Mazapan (led and lost) | Not derivable from the final score: `matches.blue_led / orange_led` (NULL = unknown) capture it; view `mazapan_side`, plus mirror `comeback_win` |
+| R3 | Weekly / quarterly / yearly tracking with differences | `week_start / quarter_start / year_start` in every result view; `v_player_period_stats`, `v_team_period_stats`, and `*_period_diff` with `*_delta` columns vs the previous active period |
+| R4 | Championship weekly streaks and counts | `v_player_championship_weekly`, `v_player_championship_streaks`; counts in `v_player_totals`, `v_team_totals` |
+| R5 | Teams with several names over time | `teams` (identity) + `team_names` with `valid_from / valid_to`; exclusion constraints stop overlaps; `team_name_on(team, date)` gives the name at match date |
+| R6 | Several logos per team over time, at least LOGO + SCENE | `team_logos` + `logo_kinds`; period overlap blocked per kind; `v_team_logo_gaps` lists teams missing one |
+| R7 | Track changes | `audit_log` + triggers on all core tables (before/after JSON, `changed_by` from `app.actor`) |
+| R8 | Images not stored in DB; local / Drive now, S3 later | `assets` (provider + key) + `storage_providers`; `AssetStorage` implementations (LOCAL, URL, S3 stub), `AssetMigrationService` and `POST /admin/assets/migrate` move rows between providers |
+| R9 | Every record has a date | Business dates (`played_on`, `won_on`, `valid_from`, `match_date`) or `created_at`; stat rows inherit the match date through the views |
+
+Kept on purpose (not 3NF violations): `side` per player row (a fact of that
 match). "One MVP per match" is NOT enforced yet because legacy data may contain ties; the
 ETL reports `MULTIPLE_MVP` and the constraint is a commented line to enable in V2.
 
@@ -56,6 +68,9 @@ tables may themselves be stale, so a mismatch is a question to answer, not alway
 | B6 | Streaks | Gaps-and-islands in `StatsQueryRepository`; a draw breaks a streak (confirm: see open question Q5) |
 
 ## Not yet done / risks
+- Legacy team names are treated as separate teams: a renamed squad shows up as two teams until merged (task A-14).
+- `blue_led / orange_led` are unknown (NULL) for all legacy matches, so historic mazapans cannot be computed.
+- S3 provider is a stub; Drive "view" links cannot be copied to LOCAL (direct-download links can).
 - No automated tests (Testcontainers needs Docker; not available where this was built).
 - Docker compose files were not run (no Docker on the build machine); Postgres 16 was used directly.
 - `JWT` login is a stub (httpBasic placeholder when auth is enabled).

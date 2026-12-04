@@ -46,6 +46,13 @@ Existing: `POST/GET /matches`, `GET /matches/{id}`, `GET/POST /players`, `GET /s
 | A-10 | Custom "assumption" metrics: extension point `MetricDefinition` (SQL view + name + description) exposed via `GET /stats/metrics` | A-2,Q7 | add a metric without touching controllers | ASK |
 | A-11 | Error model: RFC 7807 everywhere, validation errors list fields | A-2 | | TODO |
 | A-12 | Image upload `POST /matches/{id}/image` (local dir, size/type limits) | A-2 | file stored under `APP_UPLOAD_DIR`, URL saved | TODO |
+| A-14 | Team merge + rename helper: merge two teams (legacy name variants) re-pointing matches/championships, and keep names as history | A-2 | no match loses its team; audit rows written | TODO |
+| A-15 | `GET /audit?table=&rowPk=` change history endpoint (ADMIN) | A-2 | | TODO |
+| A-16 | Capture `blue_led / orange_led / went_overtime` in match create and edit; typed DTOs for `/stats/*/periods` (currently generic maps) | A-2 | OpenAPI shows real schema | TODO |
+| A-17 | Weekly championship definition check with real data (see Q12) | P1-5 | streaks match what the group remembers | ASK |
+| AS-1 | Asset upload size/type hardening, orphan asset cleanup job | A-2 | | TODO |
+| AS-2 | Drive helper: convert a Drive share link to a direct-download link before `URL -> LOCAL` migration | A-2 | | TODO |
+| AS-3 | Implement `S3AssetStorage` (AWS SDK v2, works with MinIO/R2), then flip `writable()` | A-2 | upload + migrate LOCAL -> S3 tested with MinIO in compose | TODO |
 | A-13 | Actuator health + readiness for compose and future Pi/cloud | P0-4 | `/actuator/health` used by compose | TODO |
 
 ## 4. Phase 2 - Web dashboards (starts after A-1 so types can be generated)
@@ -85,7 +92,7 @@ Existing: `POST/GET /matches`, `GET /matches/{id}`, `GET/POST /players`, `GET /s
 | # | Question | Default used now |
 |---|---|---|
 | Q1 | Does a draw break a win/loss streak? | Yes (draw breaks both) |
-| Q2 | Exact definition of "rosca" (`points == 0` only?) | `points == 0`, overridable |
+| Q2 | ANSWERED: rosca = team finished with 0 goals; super rosca = all team stats 0 | derived in views |
 | Q3 | Timezone / meaning of dates in legacy rows (date only or datetime?) | session date only |
 | Q4 | What does legacy `matches.outcome` mean and whose perspective ("myStats" = whose)? | ignored; `--me` flag |
 | Q5 | Are teams fixed named squads with stable rosters, or ad-hoc names each week? | ad-hoc; rosters derived |
@@ -94,6 +101,9 @@ Existing: `POST/GET /matches`, `GET /matches/{id}`, `GET/POST /players`, `GET /s
 | Q8 | Screenshot reading: paid vision LLM API vs fully local OCR (privacy/cost)? | undecided |
 | Q9 | Who are the contributors and who owns which area (for CODEOWNERS)? | all `@Dark3nz0` |
 | Q10 | Is `rocket_ia.db` safe to commit to a private repo, or keep it out of git (current: ignored)? | ignored |
+| Q12 | What exactly is a championship week: one row in `championships` per week, played as one or several flagged matches? Do absent weeks break a streak? | one row per week; absent weeks skipped |
+| Q13 | How is "led at some point" captured: ask on the entry form (checkbox), read from screenshot, or later from replay data? | form checkbox |
+| Q14 | Week starts Monday (ISO). OK, and are quarters calendar quarters? | yes / yes |
 | Q11 | Backup target: iCloud/Drive folder, NAS, or cloud bucket? | local `./backups` |
 
 ## 8. Suggested order for the first sprint

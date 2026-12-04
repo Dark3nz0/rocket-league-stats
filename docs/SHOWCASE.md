@@ -1,0 +1,99 @@
+# What the system tracks, and what you can show with it
+
+A short tour of what the system tracks and which dashboards the data supports, written for the team (engineers, but kept light). How it works inside: [SYSTEM-OVERVIEW.md](SYSTEM-OVERVIEW.md). Design decisions: [REVIEW.md](REVIEW.md). Plan: [TASKS.md](TASKS.md).
+Items marked **(needs input)** work only if that extra information is captured when the match is entered.
+
+## 1. What gets recorded
+
+**Every match**
+- Date of the session and, when known, the exact time
+- Game mode (3v3, 2v2, ...), blue team vs orange team, final score
+- Whether it was a championship match
+- Notes, and the end-of-match screenshot
+- Whether the match went to overtime **(needs input)**
+- Whether each team was ever ahead **(needs input)**, which is what makes "mazapan" possible
+- Where it came from: typed by hand, screenshot, or (later) an automatic source
+
+**Every player in every match**
+- Team side, points, goals, assists, saves, shots, own goals (autogoals), MVP
+
+**Players**
+- Name, platform, active or retired
+
+**Teams**
+- Any number of **names over time**: each name has the dates it was used, so old matches still show the name the team had that night
+- Any number of **logos over time**, of two kinds: the team **Logo** and the **Scene** (scenario). The system warns when a team is missing one of the two
+- Roster of every match (who played for whom)
+
+**Championships**
+- Weekly champion team, the players on that team, and the final match
+
+**Images**
+- Logos and screenshots are not inside the database. Each one is a link or a file kept in a folder today (or a Google Drive link), and can be moved to cloud storage later without touching the match data
+
+**History of changes**
+- Every edit to matches, stats, players, teams, names, logos and championships is logged: what it was before, what it is now, when, and who did it
+
+## 2. The numbers the system works out by itself
+
+Nobody types these in; they are calculated from the matches.
+
+| Name | Meaning |
+|---|---|
+| Victories / Losses / Draws | From the final score |
+| Win rate | Wins divided by matches played |
+| Goals, Assists, Saves, Shots | Totals and averages per match |
+| Autogoals | Own goals |
+| **Rosca** (donut) | A team finished with 0 goals |
+| **Super rosca** | A team finished with 0 in every stat shown on the end screen |
+| **Mazapan** | A team was winning at some point and ended up losing **(needs input)** |
+| Comeback win | The opposite of mazapan: won after the rival had led **(needs input)** |
+| MVP count | Times chosen MVP |
+| Win and loss streaks | Longest run in a row, overall and in championships |
+| Championships | Number won, per player and per team |
+| Championship streaks | Consecutive championship weeks won, or lost |
+
+## 3. Time views
+
+Everything above can be sliced by **week**, **quarter**, **year**, **all-time** or any custom date range, for **each player** and for **each team**.
+Weeks, quarters and years also come with the **difference against the previous period**: "this week +2 wins, -1 rosca versus last week".
+
+## 4. Dashboards that come almost for free
+
+**Thursday night recap**
+- Results of the night, MVP, rosca and super rosca of the night, mazapans, who improved or dropped versus last week
+
+**Leaderboard**
+- Ranking by wins, win rate, goals, saves, MVPs with a filter for all-time, year, quarter or dates
+- Hall of shame: most roscas, most super roscas, most autogoals, most mazapans suffered
+- Hall of fame: longest win streak, most comeback wins, most championships
+
+**Player profile**
+- Trend line of wins, goals and saves by week or quarter
+- Streak tracker (current and best), championships won
+- Who they win most with, and who they struggle against
+
+**Team page**
+- Name history and logo gallery (Logo and Scene side by side, by date)
+- Results, goals for and against, rosca record, mazapan record
+- Championship trophy shelf
+
+**Season and quarter reports**
+- Best team, best player, biggest improvement, biggest collapse
+- Quarter-by-quarter and year-by-year comparison
+
+**Championship board**
+- Weekly champion timeline, longest reigns, players on a losing streak in championships
+
+**Match review**
+- Feed of matches with screenshot, notes and the key moments (overtime, mazapan, rosca)
+
+**Data health (for maintainers)**
+- Teams missing a Logo or Scene, matches missing the "was ahead" information, images that could not be found, history of recent edits
+
+## 5. Ideas that the same data supports later
+- Head-to-head records between two players or two teams
+- "Rivalry of the month" and "most dramatic match" (overtime, mazapan, biggest swing)
+- Fair-team suggestions for the next Thursday from past performance
+- Share cards for the group chat: weekly winners, new records, "donut alert"
+- Automatic capture from screenshots, then from replay tools, filling the same fields

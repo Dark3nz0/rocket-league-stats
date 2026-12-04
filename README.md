@@ -42,4 +42,4 @@ python migrate_sqlite_to_pg.py --dry-run --me <your player name>
 python migrate_sqlite_to_pg.py --me <your player name>
 ```
 
-Contributor setup: [docs/CONTRIBUTING-SETUP.md](docs/CONTRIBUTING-SETUP.md). Plan and open decisions: [docs/TASKS.md](docs/TASKS.md). Review of the original blueprint: [docs/REVIEW.md](docs/REVIEW.md).
+How it works (architecture, data model, metric definitions): [docs/SYSTEM-OVERVIEW.md](docs/SYSTEM-OVERVIEW.md). What the system tracks and the dashboards it enables: [docs/SHOWCASE.md](docs/SHOWCASE.md). Contributor setup: [docs/CONTRIBUTING-SETUP.md](docs/CONTRIBUTING-SETUP.md). Plan and open decisions: [docs/TASKS.md](docs/TASKS.md). Review of the original blueprint: [docs/REVIEW.md](docs/REVIEW.md).
