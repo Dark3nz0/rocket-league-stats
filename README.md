@@ -1,47 +1,78 @@
-# Rocket League Analytics Platform
+# Rocket League Stats
 
-## 1\. System Vision & Core Principles
+Tracking, statistics and dashboards for our Thursday-night Rocket League sessions. It replaces a hand-kept
+spreadsheet with a normalized PostgreSQL database and a REST API, so every match, player, team and final is
+recorded once and every number (wins, goals, saves, roscas, mazapans, streaks, finals...) is derived from it,
+by player or by team, for any week, quarter or year.
 
-This platform replaces a manual Thursday-night Rocket League tracking workflow with a decoupled, API-first analytics system built with Java 21, Spring Boot 3.3, and PostgreSQL 16\.
+**Status:** foundation phase. The database, API, legacy migration, behaviour tests and docs exist; dashboards and
+automatic capture are next (see the [roadmap](docs/ROADMAP.md)).
 
-## Detailed Architectural Principles
+## What it keeps
+- Every match: date, mode, teams, score, final or not, screenshot, notes, "was ahead" flags (for mazapan)
+- Every player in every match: points, goals, assists, saves, shots, own goals, MVP (bots tracked individually, outside teams)
+- Teams with several names and logos over time (a logo and a scene), including teams nobody has named yet
+- Finals ("la final final"): the winner is crowned, named and given a logo, with finals-only statistics
+- A change log of every edit
 
-1. **Strict Backend / Frontend Separation:** The backend is a stateless REST API documented via OpenAPI/Swagger. This allows a web dashboard (Phase 2), a screenshot OCR worker (Phase 3), a future mobile app, and automated replay uploaders like BakkesMod (Phase 4\) to share the exact same backend contracts.  
-2. **Single Source of Truth (3NF Normalization):** Static summary tables (`historical_players_2026`, `historical_players_alltime`, `historical_teams_*`) and packed JSON text columns (`players`, `myStats`) are retired. All leaderboards, averages, and win/loss streaks are dynamically calculated from normalized `matches` and `match_player_stats` tables.  
-3. **Hexagonal Ingestion Port:** All match data—whether typed manually, parsed from a post-game screenshot, or received from an external API—routes through a single `MatchIngestionPort` interface so validation, team/player resolution, and custom metric calculations (`roscas`, `own_goals`) happen in one place.  
-4. **Multi-Architecture Portability:** All Docker images (`postgres:16-alpine`, `eclipse-temurin:21-jre-alpine`) support both `linux/amd64` and `linux/arm64`, enabling seamless migration from an Apple Silicon/Intel Mac to a Raspberry Pi or Cloud host.  
-5. **Dormant Security Ready-State:** Role-based access control (`ADMIN`, `EDITOR`, `VIEWER`) is wired into Spring Security and toggled via `APP_AUTH_ENABLED=false` during local development, allowing instant activation when exposed publicly.  
-* **API-First & Decoupled:** Stateless REST API with OpenAPI/Swagger contracts shared by Web UI, OCR ingestion, and external replay hooks.  
-* **3NF Normalization:** Replaces static summary tables and raw JSON blobs with normalized SQL schema and dynamic window-function analytics.  
-* **Multi-Arch Support:** Docker stack configured for both linux/amd64 and linux/arm64 (Apple Silicon / Raspberry Pi / Cloud).
+More detail and the dashboards this enables: [docs/SHOWCASE.md](docs/SHOWCASE.md).
 
-## 2. Repository Structure
+## Principles
+1. **Two things never change: the PostgreSQL schema and the REST contract.** Everything else (backend language, frontend, storage for images, hosting) is replaceable. Today: Java 21 + Spring Boot for the API, React + TypeScript planned for the web UI.
+2. **The blueprint is executable.** The schema (`db/migrations`), the contract (`spec/openapi.json`) and the BDD scenarios (`conformance/`) define the system; any implementation that passes them is correct. See [docs/BLUEPRINT.md](docs/BLUEPRINT.md).
+3. **Facts are stored, metrics are derived.** Winner, rosca, super rosca, mazapan, streaks, totals and period comparisons are SQL views, never copied columns.
+4. **One door for data.** Manual entry, screenshots and replay tools will all go through the same ingestion rules.
+5. **Ready for later:** roles and login are wired but dormant, images can move between local folder, links and S3, and the stack runs on a Mac, a Raspberry Pi or a cloud host (multi-arch Docker images).
 
+## Repository layout
 ```
-rocket-league-stats/
-├── docker-compose.yml       # Postgres + backup sidecar + backend
-├── .env.example
-├── db/migrations/           # PostgreSQL schema (plain SQL, Flyway format). Immovable, shared by every implementation
-├── spec/                    # openapi.json (REST contract, immovable) + tools to export/check it
-├── conformance/             # BDD scenarios any implementation must pass (black-box, BASE_URL)
-├── backend/                 # reference implementation: Spring Boot 3.3 / Java 21 (replaceable)
-├── migration/               # profile_sqlite.py + migrate_sqlite_to_pg.py (legacy SQLite -> Postgres)
-├── docs/                    # TASKS.md (plan), REVIEW.md (blueprint review findings)
-├── backups/                 # pg_dump output (git-ignored)
-└── rocket_ia.db.sql         # legacy SQLite schema (reference)
+db/migrations/     PostgreSQL schema, plain SQL (Flyway format). Fixed, shared by every implementation
+spec/              openapi.json (REST contract, fixed) + tool to export it and detect drift
+conformance/       BDD scenarios any implementation must pass (black-box, needs only BASE_URL)
+backend/           Reference implementation: Spring Boot 3.3 / Java 21 (replaceable)
+migration/         One-off import from the old SQLite file: profiler + ETL with a reconciliation report
+docs/              Plan, roadmap, architecture, decisions (see below)
+docker-compose.yml PostgreSQL + daily backup sidecar + backend
+rocket_ia.db.sql   Legacy SQLite schema (reference only)
 ```
 
-## 3. Quick start
+## Quick start
+Full tool installation for Linux/macOS: [docs/CONTRIBUTING-SETUP.md](docs/CONTRIBUTING-SETUP.md).
 
 ```sh
 cp .env.example .env
-docker compose up -d db db-backup backend       # API: http://localhost:8080/swagger-ui.html
+docker compose up -d --build            # Postgres + backups + API
+open http://localhost:8080/swagger-ui.html
 
-# one-time legacy migration (rocket_ia.db is git-ignored; place it in migration/)
+# verify the running API against the blueprint
+pip install -r conformance/requirements.txt
+BASE_URL=http://localhost:8080 behave conformance/features
+python spec/tools/openapi.py check http://localhost:8080
+```
+
+Import the legacy data (the `rocket_ia.db` file is git-ignored; put it in `migration/`):
+```sh
 cd migration && pip install -r requirements.txt
-python profile_sqlite.py rocket_ia.db            # inspect real data first
+python profile_sqlite.py rocket_ia.db                      # look at the real data first
 python migrate_sqlite_to_pg.py --dry-run --me <your player name>
 python migrate_sqlite_to_pg.py --me <your player name>
 ```
+The report lists anything that did not reconcile with the old summary tables, and `migration/out/etl_issues.csv` lists every row that needs a decision.
 
-Roadmap: [docs/ROADMAP.md](docs/ROADMAP.md). Blueprint (what is fixed, how to rebuild in another stack): [docs/BLUEPRINT.md](docs/BLUEPRINT.md). How it works (architecture, data model, metric definitions): [docs/SYSTEM-OVERVIEW.md](docs/SYSTEM-OVERVIEW.md). What the system tracks and the dashboards it enables: [docs/SHOWCASE.md](docs/SHOWCASE.md). Contributor setup: [docs/CONTRIBUTING-SETUP.md](docs/CONTRIBUTING-SETUP.md). Plan and open decisions: [docs/TASKS.md](docs/TASKS.md). Review of the original blueprint: [docs/REVIEW.md](docs/REVIEW.md).
+## Documentation
+| Document | Read it to... |
+|---|---|
+| [docs/SHOWCASE.md](docs/SHOWCASE.md) | see what is tracked and which dashboards come almost for free |
+| [docs/SYSTEM-OVERVIEW.md](docs/SYSTEM-OVERVIEW.md) | understand how it works: data model, metric definitions, API, extension points |
+| [docs/BLUEPRINT.md](docs/BLUEPRINT.md) | know what is fixed, the business rules, and how to rebuild it in another stack |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | see what comes next and what is deliberately not being done yet |
+| [docs/TASKS.md](docs/TASKS.md) | pick a task (granular, with dependencies) and find the open product questions |
+| [docs/CONTRIBUTING-SETUP.md](docs/CONTRIBUTING-SETUP.md) | set up your machine |
+| [docs/REVIEW.md](docs/REVIEW.md) | see why the schema and migration are shaped the way they are |
+| [docs/adr/](docs/adr) | read the architecture decisions |
+| [conformance/README.md](conformance/README.md) | write or run behaviour scenarios |
+
+## Contributing
+One task = one pull request; branch names like `feat/<task-id>-short-name`. The pull request template has the
+blueprint checklist: behaviour change means a scenario, API change means `python spec/tools/openapi.py export`,
+schema change means a new migration file (applied migrations are never edited).
