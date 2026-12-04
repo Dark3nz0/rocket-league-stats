@@ -63,6 +63,16 @@ CREATE TABLE assets (
 );
 CREATE INDEX idx_assets_sha256 ON assets (sha256);
 
+-- Rocket League bots have fixed names. Any player created with one of these names is a bot automatically.
+-- Starts empty; fill via POST /api/v1/admin/bots or a later migration (V2__seed_bot_names.sql).
+CREATE TABLE known_bot_names (
+    id         BIGSERIAL PRIMARY KEY,
+    name       VARCHAR(100) NOT NULL,
+    created_at TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    CONSTRAINT known_bot_names_not_blank CHECK (btrim(name) <> '')
+);
+CREATE UNIQUE INDEX uq_known_bot_names_ci ON known_bot_names (lower(name));
+
 CREATE TABLE logo_kinds (
     code VARCHAR(20) PRIMARY KEY               -- every team should always have an active LOGO and SCENE
 );

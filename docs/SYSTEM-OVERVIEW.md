@@ -82,7 +82,7 @@ Stored per player per match in `match_player_stats`: **points** (in-game Score),
 | shots | yes | yes (+ shooting %) | yes | yes | yes |
 
 ### Bots
-A bot is a `players` row with `is_bot`. It keeps individual stats, but team identity, rosters, labels, championship rosters and team stat sums ignore it (so {A, B, bot X} = {A, B, bot Y}). Rankings exclude bots unless `bots=INCLUDE|ONLY`.
+A bot is a `players` row with `is_bot`. It keeps individual stats, but team identity, rosters, labels, championship rosters and team stat sums ignore it (so {A, B, bot X} = {A, B, bot Y}). Rankings exclude bots unless `bots=INCLUDE|ONLY`. Bots have fixed names kept in `known_bot_names`; a player created with a registered name is a bot automatically.
 
 ### Not stored on purpose (derived)
 winner, rosca, super rosca, mazapan, comeback win, streaks, team rosters, totals, per-period numbers.
@@ -130,6 +130,7 @@ To change a definition, change the view in a new migration (`V2__...`) and the n
 | Teams | `GET /teams`, `GET /teams/{id}/names`, `POST /teams/{id}/rename`, `GET/POST /teams/{id}/logos`, `GET /teams/logo-gaps` |
 | Finals | `GET /stats/finals/teams`, `/stats/finals/players`, `/stats/finals/crowning-todo` (year or from/to optional) |
 | Stats | `GET /stats/players`, `/stats/players/periods`, `/stats/teams`, `/stats/teams/periods` (filters: year, from/to, type) |
+| Bots | `GET/POST /admin/bots` (registry of known bot names) |
 | Assets | `POST /assets` (upload), `POST /assets/url`, `GET /assets/{id}`, `GET /assets/{id}/content`, `POST /admin/assets/migrate` |
 
 Errors are RFC 7807 problem responses; overlapping dates or duplicates return 409.

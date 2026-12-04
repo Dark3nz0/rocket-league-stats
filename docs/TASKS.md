@@ -98,6 +98,7 @@ Existing: `POST/GET /matches`, `GET /matches/{id}`, `GET/POST /players`, `GET /s
 | ID | Task | Deps | Status |
 |---|---|---|---|
 | L-6 | (version 10) Replay-file stats: `match_player_replay_stats` side table + replay adapter via the ingestion port. Not needed before | L-1 | LATER |
+| L-8 | Load the fixed Rocket League bot names into `known_bot_names` once the list is available (seed migration) | Q17 | ASK |
 | L-7 | Bot handling in capture: mark bots in the entry form and in screenshot extraction (bots show a name but no platform) | F-4,C-2 | TODO |
 
 
@@ -124,7 +125,7 @@ Existing: `POST/GET /matches`, `GET /matches/{id}`, `GET/POST /players`, `GET /s
 | Q9 | Who are the contributors and who owns which area (for CODEOWNERS)? | all `@Dark3nz0` |
 | Q10 | Is `rocket_ia.db` safe to commit to a private repo, or keep it out of git (current: ignored)? | ignored |
 | Q16 | Business rules in application code (today) or in the database as functions (BP-5)? Decide before a second implementation | application code |
-| Q17 | Should bots be shown in dashboards by default (currently excluded unless `bots=INCLUDE/ONLY`)? Any naming convention for bots (e.g. prefix `Bot`) that the ETL `--bot-re` can use? | excluded |
+| Q17 | ANSWERED: bots are hidden from dashboards by default; they have fixed names (no prefix). Pending: the list of names (user to provide; none found online). Registry exists (`known_bot_names`, `POST /api/v1/admin/bots`, ETL `--bot-names-file`) | excluded |
 | Q15 | Does the legacy `isChampionship` flag mean "la final final"? Do legacy finals missing from `championships` need rows created? | yes; reported as `FINAL_WITHOUT_CHAMPIONSHIP` |
 | Q12 | What exactly is a championship week: one row in `championships` per week, played as one or several flagged matches? Do absent weeks break a streak? | one row per week; absent weeks skipped |
 | Q13 | How is "led at some point" captured: ask on the entry form (checkbox), read from screenshot, or later from replay data? | form checkbox |

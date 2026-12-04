@@ -16,7 +16,7 @@ Items marked **(needs input)** work only if that extra information is captured w
 
 **Every player in every match**
 - Team side, the classic scoreboard (points/score, goals, assists, saves, shots), own goals (autogoals), MVP
-- Bots are tracked too, each one on its own. They do not count as part of a team: a team of two people plus any bot is the same team
+- Bots are tracked too, each one on its own, and hidden from dashboards unless asked for. They are recognised by their fixed names. They do not count as part of a team: a team of two people plus any bot is the same team
 
 **Players**
 - Name, platform, active or retired

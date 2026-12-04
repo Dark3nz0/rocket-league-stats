@@ -32,10 +32,13 @@ public class MatchIngestionService implements MatchIngestionPort {
     private final ChampionshipService championships;
     private final NamedParameterJdbcTemplate jdbc;
     private final EntityManager em;
+    private final KnownBotNameRepository knownBots;
 
     public MatchIngestionService(MatchRepository matches, PlayerRepository players, TeamRepository teams,
                                  GameModeRepository modes, TeamNameRepository teamNames, AssetService assets,
-                                 ChampionshipService championships, NamedParameterJdbcTemplate jdbc, EntityManager em) {
+                                 ChampionshipService championships, NamedParameterJdbcTemplate jdbc, EntityManager em,
+                                 KnownBotNameRepository knownBots) {
+        this.knownBots = knownBots;
         this.matches = matches; this.players = players; this.teams = teams; this.modes = modes;
         this.teamNames = teamNames; this.assets = assets; this.championships = championships;
         this.jdbc = jdbc; this.em = em;
@@ -117,7 +120,7 @@ public class MatchIngestionService implements MatchIngestionPort {
     private Player player(String name, boolean bot) {
         String clean = name.trim().replaceAll("\\s+", " ");
         Player found = players.findByNameIgnoreCase(clean).orElse(null);
-        if (found == null) return players.save(new Player(clean, bot));
+        if (found == null) return players.save(new Player(clean, bot || knownBots.existsByNameIgnoreCase(clean)));
         if (bot && !found.isBot()) {
             throw new IllegalArgumentException("'" + clean + "' is a human player, not a bot");
         }

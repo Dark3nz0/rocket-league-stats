@@ -49,6 +49,7 @@ A frontend only depends on `spec/openapi.json`: generate its API client from tha
 - BR-BOTS-2 Bots are **not team members**: they are ignored when identifying a team, its roster label and its championship roster. {A, B, bot X} and {A, B, bot Y} are the same team.
 - BR-BOTS-3 Team stat sums exclude bots; `super_rosca` looks at everyone on that side of the end screen, bots included.
 - BR-BOTS-4 Player rankings exclude bots by default: `bots=EXCLUDE|INCLUDE|ONLY` on `/stats/players`, `/stats/players/periods`, `/stats/finals/players`.
+- BR-BOTS-6 Bot names are fixed: registered names (`POST /api/v1/admin/bots`, table `known_bot_names`) make a newly created player a bot automatically; a name already used by a human cannot be registered (409).
 - BR-BOTS-5 A known human cannot be recorded as a bot (400). A final needs a human on the winning side (400). Bots never receive titles.
 
 ### Players `@BR-PLAYER`

@@ -17,8 +17,11 @@ public class PlayerController {
     public record CreatePlayerRequest(@NotBlank String name, boolean bot) {}
 
     private final PlayerRepository players;
+    private final com.thursdayrl.repository.KnownBotNameRepository knownBots;
 
-    public PlayerController(PlayerRepository players) { this.players = players; }
+    public PlayerController(PlayerRepository players, com.thursdayrl.repository.KnownBotNameRepository knownBots) {
+        this.players = players; this.knownBots = knownBots;
+    }
 
     @GetMapping
     public List<PlayerDto> list() {
@@ -32,7 +35,7 @@ public class PlayerController {
         if (players.findByNameIgnoreCase(name).isPresent()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "player exists: " + name);
         }
-        Player p = players.save(new Player(name, req.bot()));
+        Player p = players.save(new Player(name, req.bot() || knownBots.existsByNameIgnoreCase(name)));
         return new PlayerDto(p.getId(), p.getName(), p.isActive(), p.isBot());
     }
 }

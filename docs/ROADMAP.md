@@ -1,0 +1,70 @@
+# Roadmap
+
+What is planned, in what order, and what is **deliberately not being done now**. Task-level detail lives in
+[TASKS.md](TASKS.md) (ids in brackets); how things work today is in [SYSTEM-OVERVIEW.md](SYSTEM-OVERVIEW.md);
+what must never change is in [BLUEPRINT.md](BLUEPRINT.md).
+
+Guiding rules
+- The PostgreSQL schema and the REST contract are fixed; everything else may be replaced (ADR 0001).
+- Every future feature must fit behind an existing seam (ingestion port, asset storage, auth tables, SQL views) so none of the items below forces a redesign.
+- Dates are intentionally absent: order and dependencies matter, not calendar promises.
+
+## Horizon 0 - Now: foundation (in review, PR #5)
+Done in the scaffold: normalized schema, views for every metric, REST API, SQLite migration script, finals and crowning, unnamed teams, bots, team name/logo history, asset storage abstraction, audit log, OpenAPI contract, 52 BDD conformance scenarios, CI workflow.
+
+Still to close before calling the foundation finished
+- Run the real `rocket_ia.db` through the profiler and migration, resolve every reported issue [P1-1 to P1-5]
+- Answer the open product questions (draw vs streaks, what a championship week is, how "was ahead" is captured...) [section 7 of TASKS]
+- Smoke test `docker compose` on the Mac and make the CI conformance check required [P0-4, BP-2]
+- Fill the known bot names (list to be provided; see "Bots" below) [Q17]
+
+## Horizon 1 - Next: make it usable every Thursday
+Goal: stop using the spreadsheet.
+- Web dashboards: leaderboard, player profile, team page, finals board, Thursday recap, match review [F-1 to F-7]
+- Fast manual entry form with roster preload, crowning dialog, "was ahead" checkbox, bot toggle [F-4, F-8, L-7]
+- Complete the API for editing: update/delete matches, merge teams, player management, typed stats responses [A-3 to A-9, A-14, A-16]
+- Match screenshots uploaded and shown in the review feed [A-12, F-5]
+- Test base with a real database (Testcontainers) and close the gaps listed in BLUEPRINT [A-2, BP-3]
+- Backups verified by an actual restore drill [L-3]
+
+## Horizon 2 - Later: faster capture
+Goal: entering a night of matches takes minutes.
+- Screenshot queue: upload end-of-match screens, extract names and stats, one-click approval into the same ingestion rules [C-1 to C-5]
+  - Open: vision-model API vs local OCR (cost, privacy) [Q8]; accuracy test set of real screenshots
+- Custom "assumption" metrics the group wants (definitions to be provided; implemented as SQL views, no schema churn) [A-10, Q7]
+- Richer dashboards on the data already stored: head-to-head records, rivalry of the month, most dramatic match, season and quarter reports
+- Audit history viewer for maintainers [A-15]
+
+## Horizon 3 - Later still: access and hosting
+- Login and roles: ADMIN / EDITOR / VIEWER. Tables, rules and URL protection already exist and are dormant; missing piece is JWT login and user admin [L-2, BP-9]
+- Move beyond one Mac: Raspberry Pi or a cloud host. Images are multi-arch, configuration is by environment variables; needs a deployment guide and off-machine backups [L-4, Q11]
+- Object storage (S3-compatible) for images; migration between storage backends already exists [AS-3]
+- Rename configuration variables to implementation-neutral names [BP-6]
+
+## Horizon 4 - Distant: automatic capture and other clients
+- Replay-driven capture through the same ingestion port: BakkesMod plugin and/or Ballchasing polling, deduplicated by `externalMatchId` [L-1]
+- Mobile app against the published OpenAPI contract [L-5]
+- Fair-team suggestions for the next Thursday, share cards for the group chat
+
+## Version 10 - Far future (not planned, only kept possible)
+- Full replay-file statistics: possession time, idle time, air goals, boost, demos and the rest of what a replay exposes. Planned shape: a side table per player per match fed by a replay adapter; classic stats remain the system of record, so nothing needs to change before then [L-6]
+
+## Portability track (runs in parallel, low priority until the product is stable)
+- Prove the blueprint: a second minimal implementation (e.g. FastAPI or .NET) that passes the whole conformance suite in CI [BP-7]
+- Decide whether business rules move into SQL functions to shrink what a rewrite must reimplement [BP-5, Q16]
+- Frontend client always generated from `spec/openapi.json`, never from backend code [BP-8]
+
+## Bots
+- Tracked as individuals today, never part of a team, hidden from rankings by default (`bots=INCLUDE|ONLY` to show them).
+- Bots have fixed names. Names are kept in a registry (`known_bot_names`); anything created with a registered name becomes a bot automatically.
+- Pending: the list itself. Either you provide it, or it is collected from the game (a web search found no official list, so it is not being guessed). Load it with `POST /api/v1/admin/bots`, the migration option `--bot-names-file`, or a seed migration.
+
+## Explicitly not now
+- Replay-file statistics (version 10)
+- Mobile app, public hosting, multi-tenant or multi-group support
+- Real-time or live-match tracking
+- Rewriting the backend in another language (only the ability to do so is protected)
+- Rankings or ratings systems (Elo and similar); the data supports them later as views
+
+## How this document is kept honest
+Each horizon item points to task ids; when a task changes status in TASKS.md, move the item here. Anything new that is requested but not scheduled goes into "Explicitly not now" or "Version 10" instead of being lost in chat.

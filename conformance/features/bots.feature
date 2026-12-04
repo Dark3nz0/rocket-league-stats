@@ -85,3 +85,32 @@ Feature: Bots
        "players": [{"playerName": "{{run}}-botQ", "side": "BLUE", "bot": true}, {"playerName": "{{run}}-q1", "side": "ORANGE"}]}
       """
     Then the response status is 400
+
+  Scenario: Registered bot names are bots automatically
+    Given I send POST to "/api/v1/admin/bots" with JSON
+      """
+      {"names": ["{{run}}-Tex"]}
+      """
+    And the response status is 200
+    When I send POST to "/api/v1/matches" with JSON
+      """
+      {"playedOn": "2008-06-05", "blueScore": 1, "orangeScore": 0,
+       "players": [{"playerName": "{{run}}-tex", "side": "BLUE", "goals": 1}, {"playerName": "{{run}}-m9", "side": "ORANGE"}]}
+      """
+    Then the response status is 201
+    And the JSON at "$.players[?(@.side=='BLUE')].bot" equals true
+    When I send GET to "/api/v1/stats/players?from=2008-06-01&to=2008-06-30"
+    Then the JSON at "$[?(@.name=='{{run}}-tex')]" does not exist
+    When I send GET to "/api/v1/admin/bots"
+    Then the JSON at "$" contains "{{run}}-Tex"
+
+  Scenario: A registered bot name cannot take over an existing human
+    Given I send POST to "/api/v1/players" with JSON
+      """
+      {"name": "{{run}}-Real"}
+      """
+    When I send POST to "/api/v1/admin/bots" with JSON
+      """
+      {"names": ["{{run}}-real"]}
+      """
+    Then the response status is 409

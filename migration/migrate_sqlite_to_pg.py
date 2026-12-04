@@ -141,6 +141,8 @@ class Lookups:
         self.assets = {}
         self.rosters = {}
         self.bot_ids = set()
+        cur.execute("SELECT lower(name) FROM known_bot_names")
+        self.known_bots = {r[0] for r in cur.fetchall()}
         cur.execute("SELECT id FROM players WHERE is_bot")
         self.bot_ids.update(r[0] for r in cur.fetchall())
 
@@ -179,6 +181,7 @@ class Lookups:
             return self.players[key]
         self.name_variants[key] = name
         self.new_players.append(name)
+        bot = bot or key in self.known_bots
         self.cur.execute("INSERT INTO players (name, is_bot) VALUES (%s, %s) RETURNING id", (name, bot))
         self.players[key] = self.cur.fetchone()[0]
         if bot:
@@ -452,6 +455,7 @@ def main():
     ap.add_argument("--strict", action="store_true", help="abort on first data issue")
     ap.add_argument("--me", help="player name to attribute nameless myStats blobs to")
     ap.add_argument("--bot-re", help="regex: player names matching it are imported as bots (individual stats, no team)")
+    ap.add_argument("--bot-names-file", help="text file, one bot name per line; added to known_bot_names before the load")
     ap.add_argument("--out", default="out")
     args = ap.parse_args()
 
@@ -461,6 +465,11 @@ def main():
     pg = psycopg2.connect(args.dsn)
     try:
         with pg.cursor() as cur:
+            if args.bot_names_file:
+                with open(args.bot_names_file) as f:
+                    for line in f:
+                        if clean_name(line):
+                            cur.execute("INSERT INTO known_bot_names (name) VALUES (%s) ON CONFLICT DO NOTHING", (clean_name(line),))
             migrate(sq, cur, args, issues)
             bad = reconcile(sq, cur)
         issues.write(os.path.join(args.out, "etl_issues.csv"))
