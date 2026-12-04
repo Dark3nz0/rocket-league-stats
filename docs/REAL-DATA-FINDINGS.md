@@ -35,5 +35,6 @@ The optional alias/bot hint file `legacy/data/names_hint.json` (git-ignored, `--
 - **Spelling variants** of six team names are merged using an optional `team_name_fixes` section of the hint file.
 - **Rosters:** 71 of 74 comparable teams have the same human lineup in the sheet and the matches; the other three differ only by a bot column or one player (to confirm).
 - **Lineup labels** ("Rafa Marino Hugo") used as team names are imported as unnamed teams (Q18 answered): 183 teams in total, 94 with a name.
-- **Open:** two finals with no champion in either source (2025-10-30, 2026-11-12).
+- **2025-10-30:** crowned Aerial Power (Marino and Mayin, which beat the other side 3-0); added to the champions list by hand.
+- **Open:** the final of 2026-11-12 (Cirujanos AC beat Los Miserables 3-0, with 17 other matches that night) has no champion in the sheet.
 - **Record sheet:** the computed holders differ from the old sheet for every derived record because the sheet is older (new data broke most records) and for Cruz Azul and Tournament Champion because the meaning differs (Q19).
