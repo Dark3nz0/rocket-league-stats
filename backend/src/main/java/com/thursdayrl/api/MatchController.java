@@ -47,7 +47,7 @@ public class MatchController {
                                @RequestParam(defaultValue = "0") int page,
                                @RequestParam(defaultValue = "20") int size) {
         var pageable = PageRequest.of(page, Math.min(size, 100), Sort.by(Sort.Direction.DESC, "playedOn", "id"));
-        return matches.search(from, to, finalsOnly, pageable).map(this::dto);
+        return matches.findAll(MatchRepository.filter(from, to, finalsOnly), pageable).map(this::dto);
     }
 
     @GetMapping("/{id}")

@@ -74,3 +74,5 @@ migration/out/
 backups/*
 !backups/.gitkeep
 backend/target/
+.venv/
+__pycache__/

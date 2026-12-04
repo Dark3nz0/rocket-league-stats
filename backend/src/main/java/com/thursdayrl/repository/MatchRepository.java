@@ -2,17 +2,21 @@ package com.thursdayrl.repository;
 
 import com.thursdayrl.domain.Match;
 import java.time.LocalDate;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.query.Param;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
-public interface MatchRepository extends JpaRepository<Match, Long> {
+public interface MatchRepository extends JpaRepository<Match, Long>, JpaSpecificationExecutor<Match> {
     boolean existsByExternalMatchId(String externalMatchId);
 
-    @Query("select m from Match m where (:from is null or m.playedOn >= :from) and (:to is null or m.playedOn <= :to)"
-            + " and (:finalsOnly = false or m.finalMatch = true)")
-    Page<Match> search(@Param("from") LocalDate from, @Param("to") LocalDate to,
-                       @Param("finalsOnly") boolean finalsOnly, Pageable pageable);
+    /** All filters optional. */
+    static Specification<Match> filter(LocalDate from, LocalDate to, boolean finalsOnly) {
+        return (root, query, cb) -> {
+            var p = cb.conjunction();
+            if (from != null) p = cb.and(p, cb.greaterThanOrEqualTo(root.get("playedOn"), from));
+            if (to != null) p = cb.and(p, cb.lessThanOrEqualTo(root.get("playedOn"), to));
+            if (finalsOnly) p = cb.and(p, cb.isTrue(root.get("finalMatch")));
+            return p;
+        };
+    }
 }

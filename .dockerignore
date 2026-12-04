@@ -1,0 +1,7 @@
+.git
+**/target
+backups
+migration/out
+*.db
+.env
+frontend/node_modules

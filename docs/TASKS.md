@@ -15,6 +15,20 @@ Status legend: DONE = already in the repo (scaffold PR), TODO = open, ASK = bloc
 | P0-5 | CI: `mvn verify` on PR (GitHub Actions) + Python lint for migration | P0-3 | required check on `main` | TODO |
 | P0-6 | Branch protection + CODEOWNERS review per folder (`backend/`, `migration/`, `frontend/`) | - | rules active | TODO |
 
+## 1b. Blueprint and portability (see [BLUEPRINT.md](BLUEPRINT.md))
+
+| ID | Task | Deps | AC | Status |
+|---|---|---|---|---|
+| BP-1 | Shared migrations folder, OpenAPI export + drift check, conformance suite (39 scenarios), CI workflow | - | suite green locally on the reference implementation | DONE |
+| BP-2 | Verify `.github/workflows/conformance.yml` on a real PR and make it a required check | P0-6 | red when a scenario or the contract breaks | TODO |
+| BP-3 | Close the "Gap" lines in BLUEPRINT.md with scenarios (pagination, ingestion source, one final per date, asset upload/migrate with a writable provider) | - | no Gap left | TODO |
+| BP-4 | Typed response schemas for `/stats/*` (A-16), then regenerate `openapi.json` | A-16 | no generic objects in the contract | TODO |
+| BP-5 | Decide ADR 0003: keep rules in application code, or move use cases into SQL functions (`fn_ingest_match`) | - | ADR merged | ASK |
+| BP-6 | Rename env vars to implementation-neutral names (`DB_URL`...) with the old ones as aliases | - | compose and docs updated | TODO |
+| BP-7 | Second reference implementation spike (FastAPI or .NET minimal) that passes the suite, to prove portability | BP-3 | suite green against it in CI | TODO |
+| BP-8 | Frontend client generated from `spec/openapi.json` (no imports from backend code) | F-1 | | TODO |
+| BP-9 | Run the suite against auth enabled (`API_TOKEN`) once login exists | L-2 | | TODO |
+
 ## 2. Phase 1 - Data migration (backend MVP)
 
 | ID | Task | Deps | AC | Status |
@@ -103,6 +117,7 @@ Existing: `POST/GET /matches`, `GET /matches/{id}`, `GET/POST /players`, `GET /s
 | Q8 | Screenshot reading: paid vision LLM API vs fully local OCR (privacy/cost)? | undecided |
 | Q9 | Who are the contributors and who owns which area (for CODEOWNERS)? | all `@Dark3nz0` |
 | Q10 | Is `rocket_ia.db` safe to commit to a private repo, or keep it out of git (current: ignored)? | ignored |
+| Q16 | Business rules in application code (today) or in the database as functions (BP-5)? Decide before a second implementation | application code |
 | Q15 | Does the legacy `isChampionship` flag mean "la final final"? Do legacy finals missing from `championships` need rows created? | yes; reported as `FINAL_WITHOUT_CHAMPIONSHIP` |
 | Q12 | What exactly is a championship week: one row in `championships` per week, played as one or several flagged matches? Do absent weeks break a streak? | one row per week; absent weeks skipped |
 | Q13 | How is "led at some point" captured: ask on the entry form (checkbox), read from screenshot, or later from replay data? | form checkbox |

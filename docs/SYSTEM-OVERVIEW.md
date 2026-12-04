@@ -3,7 +3,7 @@
 Light, high-level description of how the system works and why the data is shaped the way it is.
 Audience: contributors. Companion docs: [SHOWCASE.md](SHOWCASE.md) (what is tracked / dashboards),
 [TASKS.md](TASKS.md) (plan), [REVIEW.md](REVIEW.md) (design decisions), [CONTRIBUTING-SETUP.md](CONTRIBUTING-SETUP.md) (setup).
-Source of truth for the schema: `backend/src/main/resources/db/migration/V*.sql`.
+Source of truth for the schema: `db/migrations/V*.sql` (repo root, technology neutral). The system is defined by a technology-neutral blueprint (schema + REST contract + executable behaviour tests): see [BLUEPRINT.md](BLUEPRINT.md).
 
 ## 1. Shape of the system
 

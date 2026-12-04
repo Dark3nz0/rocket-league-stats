@@ -93,6 +93,15 @@ open http://localhost:8080/swagger-ui.html           # xdg-open on Linux
 ```
 Full stack in containers instead: `docker compose up --build -d`.
 
+### Run the conformance suite (BDD)
+Black-box tests of the REST behaviour; they only need a running API. See [../conformance/README.md](../conformance/README.md).
+```sh
+python3 -m venv .venv && source .venv/bin/activate && pip install -r conformance/requirements.txt
+BASE_URL=http://localhost:8080 behave conformance/features
+python spec/tools/openapi.py check http://localhost:8080      # contract drift
+```
+Changed the API? `python spec/tools/openapi.py export` and commit `spec/openapi.json`.
+
 ### Database access from the terminal
 ```sh
 psql "postgresql://rl_admin:changeme_local@localhost:5432/rocket_league"

@@ -35,7 +35,9 @@ services:
       - ./backups:/backups
 
   backend:
-    build: ./backend
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
     container_name: rl_backend
     restart: unless-stopped
     depends_on:

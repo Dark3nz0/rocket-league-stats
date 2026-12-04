@@ -79,6 +79,7 @@ public class MatchIngestionService implements MatchIngestionPort {
             Team champion = winner == Side.BLUE ? blue : orange;
             crowning = championships.crown(saved.getId(), champion.getId(), saved.getPlayedOn(),
                     rosters.get(winner), cmd.crowning());
+            em.refresh(saved);   // the crowning may just have named the team
         }
         return new IngestResult(saved, crowning);
     }

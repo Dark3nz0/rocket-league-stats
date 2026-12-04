@@ -68,10 +68,13 @@ tables may themselves be stale, so a mismatch is a question to answer, not alway
 | B5 | No validation, duplicate players in one payload not rejected | Bean Validation + duplicate check; 409 on duplicate `externalMatchId` |
 | B6 | Streaks | Gaps-and-islands in `StatsQueryRepository`; a draw breaks a streak (confirm: see open question Q5) |
 
+## Blueprint and portability
+`db/migrations` (schema), `spec/openapi.json` (REST contract) and `conformance/` (BDD) define the system independently of Java/React; see BLUEPRINT.md and ADRs 0001-0002. The first run of the suite found three defects in the reference implementation, fixed in the same change: a draw returned `winner: null` (contract: `"DRAW"`), a crowned team came back with its old label, and listing matches by date range returned 500 (null date parameters).
+
 ## Not yet done / risks
 - Legacy team names are treated as separate teams: a renamed squad shows up as two teams until merged (task A-14).
 - `blue_led / orange_led` are unknown (NULL) for all legacy matches, so historic mazapans cannot be computed.
 - S3 provider is a stub; Drive "view" links cannot be copied to LOCAL (direct-download links can).
-- No automated tests (Testcontainers needs Docker; not available where this was built).
+- The conformance suite and OpenAPI check were run locally against the reference implementation (39 scenarios green, twice on the same database). The GitHub workflow that runs them was not executed yet (task BP-2). No unit tests (Testcontainers needs Docker).
 - Docker compose files were not run (no Docker on the build machine); Postgres 16 was used directly.
 - `JWT` login is a stub (httpBasic placeholder when auth is enabled).

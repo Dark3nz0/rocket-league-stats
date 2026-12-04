@@ -1,0 +1,35 @@
+# Conformance suite
+
+Black-box behaviour tests for **any** implementation of the Rocket League Tracker API. It only needs a URL.
+
+```sh
+cd conformance
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+BASE_URL=http://localhost:8080 behave features            # all
+BASE_URL=http://localhost:8080 behave features --tags=@BR-FINALS
+```
+
+- Needs an empty or non-empty database: scenarios create their own uniquely named data (`{{run}}`) and use
+  distinct date windows (2001-2006), so reruns and shared databases are fine.
+- Auth disabled by default. With auth on, set `API_TOKEN`.
+- Tags map to the business rules in `docs/BLUEPRINT.md` (`@BR-INGEST` = BR-INGEST-*).
+
+## Step vocabulary (port this to use another Gherkin runner)
+| Step | Meaning |
+|---|---|
+| `I send <METHOD> to "<path>"` / `... with JSON` + docstring | HTTP call; `{{name}}` is replaced by remembered values, `{{run}}` by the run id |
+| `the response status is <n>` | status code |
+| `the response header "<h>" is present` | header exists |
+| `the JSON at "<jsonpath>" equals <json literal>` | first match equals value (`"text"`, `3`, `true`) |
+| `... is null`, `... exists`, `... does not exist` | presence |
+| `... has <n> items`, `... is at least <n>`, `... contains <value>` | counts and membership |
+| `I remember the JSON at "<jsonpath>" as "<name>"` | store a value for later steps |
+
+JSONPath filters follow jsonpath-ng: `$[?(@.name=='x' & @.kind=='LOGO')]`.
+
+## Writing a scenario
+1. Describe behaviour in business terms; use only the steps above.
+2. Use `{{run}}-` in every name you create.
+3. Pick a date no other feature uses if you read statistics.
+4. Tag the feature with the rule id it proves, and add the rule to `docs/BLUEPRINT.md`.

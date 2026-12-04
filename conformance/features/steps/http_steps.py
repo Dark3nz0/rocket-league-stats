@@ -1,0 +1,107 @@
+"""Generic HTTP/JSON steps (keyword-agnostic: Given/When/Then/And all work). Features describe behaviour only through these, so any runner
+(behave, Cucumber-JVM, Reqnroll, godog...) can execute the same .feature files by implementing
+the same small step vocabulary. See conformance/README.md."""
+import json
+import re
+
+from behave import step
+from jsonpath_ng.ext import parse as jsonpath
+
+
+def subst(context, text):
+    """{{name}} -> value remembered earlier (or {{run}})."""
+    return re.sub(r"\{\{(\w+)\}\}", lambda m: str(context.vars[m.group(1)]), text)
+
+
+def literal(context, raw):
+    raw = subst(context, raw.strip())
+    try:
+        return json.loads(raw)
+    except ValueError:
+        return raw
+
+
+def find(context, path):
+    return [m.value for m in jsonpath(subst(context, path)).find(context.json)]
+
+
+@step('I send {method} to "{path}"')
+def send(context, method, path):
+    _send(context, method, path, None)
+
+
+@step('I send {method} to "{path}" with JSON')
+def send_json(context, method, path):
+    _send(context, method, path, json.loads(subst(context, context.text)))
+
+
+def _send(context, method, path, body):
+    context.response = context.http.request(
+        method, context.base_url + subst(context, path), json=body, allow_redirects=False)
+    try:
+        context.json = context.response.json()
+    except ValueError:
+        context.json = None
+
+
+@step("the response status is {code:d}")
+def status(context, code):
+    assert context.response.status_code == code, \
+        f"expected {code}, got {context.response.status_code}: {context.response.text[:300]}"
+
+
+@step('the response header "{name}" is present')
+def header_present(context, name):
+    assert name in context.response.headers, f"missing header {name}"
+
+
+@step('the JSON at "{path}" equals {value}')
+def json_equals(context, path, value):
+    found = find(context, path)
+    assert found, f"nothing at {path} in {json.dumps(context.json)[:400]}"
+    expected = literal(context, value)
+    assert found[0] == expected, f"{path}: expected {expected!r}, got {found[0]!r}"
+
+
+@step('the JSON at "{path}" is null')
+def json_null(context, path):
+    found = find(context, path)
+    assert found and found[0] is None, f"{path}: expected null, got {found!r}"
+
+
+@step('the JSON at "{path}" exists')
+def json_exists(context, path):
+    assert find(context, path), f"nothing at {path}"
+
+
+@step('the JSON at "{path}" does not exist')
+def json_missing(context, path):
+    assert not find(context, path), f"unexpected value at {path}: {find(context, path)!r}"
+
+
+@step('the JSON at "{path}" has {count:d} items')
+def json_count(context, path, count):
+    found = find(context, path)
+    n = len(found[0]) if len(found) == 1 and isinstance(found[0], list) else len(found)
+    assert n == count, f"{path}: expected {count} items, got {n}"
+
+
+@step('the JSON at "{path}" is at least {minimum:d}')
+def json_min(context, path, minimum):
+    found = find(context, path)
+    assert found and found[0] >= minimum, f"{path}: expected >= {minimum}, got {found!r}"
+
+
+@step('the JSON at "{path}" contains {value}')
+def json_contains(context, path, value):
+    found = find(context, path)
+    expected = literal(context, value)
+    haystack = found[0] if len(found) == 1 and isinstance(found[0], (list, str)) else found
+    assert expected in haystack, f"{path}: {expected!r} not in {haystack!r}"
+
+
+@step('I remember the JSON at "{path}" as "{name}"')
+def remember(context, path, name):
+    found = find(context, path)
+    assert found, f"nothing at {path} to remember"
+    context.vars[name] = found[0]

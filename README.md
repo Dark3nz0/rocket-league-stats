@@ -21,7 +21,10 @@ This platform replaces a manual Thursday-night Rocket League tracking workflow w
 rocket-league-stats/
 ├── docker-compose.yml       # Postgres + backup sidecar + backend
 ├── .env.example
-├── backend/                 # Spring Boot 3.3 / Java 21 REST API, Flyway migrations in src/main/resources/db/migration
+├── db/migrations/           # PostgreSQL schema (plain SQL, Flyway format). Immovable, shared by every implementation
+├── spec/                    # openapi.json (REST contract, immovable) + tools to export/check it
+├── conformance/             # BDD scenarios any implementation must pass (black-box, BASE_URL)
+├── backend/                 # reference implementation: Spring Boot 3.3 / Java 21 (replaceable)
 ├── migration/               # profile_sqlite.py + migrate_sqlite_to_pg.py (legacy SQLite -> Postgres)
 ├── docs/                    # TASKS.md (plan), REVIEW.md (blueprint review findings)
 ├── backups/                 # pg_dump output (git-ignored)
@@ -42,4 +45,4 @@ python migrate_sqlite_to_pg.py --dry-run --me <your player name>
 python migrate_sqlite_to_pg.py --me <your player name>
 ```
 
-How it works (architecture, data model, metric definitions): [docs/SYSTEM-OVERVIEW.md](docs/SYSTEM-OVERVIEW.md). What the system tracks and the dashboards it enables: [docs/SHOWCASE.md](docs/SHOWCASE.md). Contributor setup: [docs/CONTRIBUTING-SETUP.md](docs/CONTRIBUTING-SETUP.md). Plan and open decisions: [docs/TASKS.md](docs/TASKS.md). Review of the original blueprint: [docs/REVIEW.md](docs/REVIEW.md).
+Blueprint (what is fixed, how to rebuild in another stack): [docs/BLUEPRINT.md](docs/BLUEPRINT.md). How it works (architecture, data model, metric definitions): [docs/SYSTEM-OVERVIEW.md](docs/SYSTEM-OVERVIEW.md). What the system tracks and the dashboards it enables: [docs/SHOWCASE.md](docs/SHOWCASE.md). Contributor setup: [docs/CONTRIBUTING-SETUP.md](docs/CONTRIBUTING-SETUP.md). Plan and open decisions: [docs/TASKS.md](docs/TASKS.md). Review of the original blueprint: [docs/REVIEW.md](docs/REVIEW.md).
