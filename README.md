@@ -28,7 +28,6 @@ rocket-league-stats/
 ├── migration/               # profile_sqlite.py + migrate_sqlite_to_pg.py (legacy SQLite -> Postgres)
 ├── docs/                    # TASKS.md (plan), REVIEW.md (blueprint review findings)
 ├── backups/                 # pg_dump output (git-ignored)
-├── blueprint.md             # original architecture notes (code now lives in the folders above)
 └── rocket_ia.db.sql         # legacy SQLite schema (reference)
 ```
 
