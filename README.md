@@ -76,6 +76,6 @@ The report lists anything that did not reconcile with the old summary tables, an
 ## Contributing
 Have a file from the previous system, a stored procedure or a toy version? Put it under `legacy/` (never the repo root) and add a row to its index.
 
-One task = one pull request; branch names like `feat/<task-id>-short-name`. The pull request template has the
+One task = one pull request; branch names like `feat/<task-id>-short-name`. Commits and PR titles use `type: Subject` (feat, fix, refactor, chore, perf, ci, ops, build, docs, style, revert, test; subject max 50 characters, imperative, capitalized, no period): [commit rules](docs/CONTRIBUTING-SETUP.md#3-commit-messages). The pull request template has the
 blueprint checklist: behaviour change means a scenario, API change means `python spec/tools/openapi.py export`,
 schema change means a new migration file (applied migrations are never edited).

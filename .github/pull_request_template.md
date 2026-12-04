@@ -1,5 +1,7 @@
 ## What and why
 
+PR title: `type: Subject` (feat, fix, refactor, chore, perf, ci, ops, build, docs, style, revert, test)
+
 ## Blueprint checklist
 - [ ] Behaviour change? A scenario in `conformance/features` was added or updated (and failed before the fix)
 - [ ] API change? `python spec/tools/openapi.py export` was run and `spec/openapi.json` is committed

@@ -1,0 +1,8 @@
+# <type>: <Subject>   (max 50 chars, imperative, capitalized, no period)
+#
+# Body: explain WHAT and WHY, wrap at 72 chars. Blank line above.
+#
+# Types: feat fix refactor chore perf ci ops build docs style revert test
+#
+# Example:
+#   feat: Add unit tests for user authentication
