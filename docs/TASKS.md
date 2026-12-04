@@ -132,6 +132,18 @@ Existing: `POST/GET /matches`, `GET /matches/{id}`, `GET/POST /players`, `GET /s
 | Q13 | How is "led at some point" captured: ask on the entry form (checkbox), read from screenshot, or later from replay data? | form checkbox |
 | Q14 | Week starts Monday (ISO). OK, and are quarters calendar quarters? | yes / yes |
 | Q11 | Backup target: iCloud/Drive folder, NAS, or cloud bucket? | local `./backups` |
+| Q18 | Many legacy match rows use a lineup as the team name ("Rafa Marino Hugo"). Treat them as unnamed teams (identified by roster)? Needs your yes. | would remove about 100 fake team names |
+| Q19 | Define the ambiguous records: Si si ya te vimos (fewest wins in a session? minimum matches?), Caliente (streak or per session?), Cruz Azul and Tournament Champion (what counts as a runner-up / a tournament?) | records marked NEEDS_DEFINITION |
+| Q20 | Todo terreno: total goals of both teams in a 4v4, or one team's goals? | record rule BR-RECORDS-4 assumes total |
+
+### Skills, logos and records tasks
+| ID | Task | Status |
+|---|---|---|
+| SK-1 | Skills, ratings, player logos and records in the schema, API and conformance suite | DONE |
+| SK-2 | Load the skill grades and the old record sheet with `migration/seed_profile_data.py` | DONE |
+| SK-3 | Radar chart and player card in the web UI | TODO (after F-1) |
+| SK-4 | Capture match duration to derive "Que siga la fiesta" | TODO |
+| SK-5 | Apply the session-day rule (BR-SESSION-1) in screenshot and replay capture | TODO |
 
 ## 8. Suggested order for the first sprint
 1. You: P1-1 (profile real DB), answer Q1-Q6.

@@ -100,6 +100,11 @@ Weeks, quarters and years also come with the **difference against the previous p
 **Data health (for maintainers)**
 - Teams missing a Logo or Scene, matches missing the "was ahead" information, images that could not be found, history of recent edits
 
+### Skills, player logos and the record wall
+- **Skill radar** per player: nine skills graded 0 to 5 (Fundamentos, Precisión, Vuelo, Demolición, Defensa, Definición, Cazagoleo, Vendepatriotismo, Asistencias), with the history so you can see who improved.
+- **Player card**: representative logo (it can change), skills, totals, titles.
+- **Record wall**: the 26 named records (As, Rompe Redes, Presumido, Traidor, Just Win Baby, Voodoo People, Champion...). Sixteen are computed from the matches and show who holds them today next to the old sheet value; two need a rule decided first; eight (Bumper, Kill them all, Estas ahi?, Que siga la fiesta, Venado, Lentiña, Precoz, The Shadow) cannot be computed because the data is not captured yet, so they are kept by hand.
+
 ## 5. Later (not planned yet)
 - Full replay-file statistics (possession, idle time, air goals, boost...) as a late version; the design leaves room for it
 

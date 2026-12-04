@@ -27,6 +27,31 @@
         ],
         "type": "object"
       },
+      "AddPlayerLogoRequest": {
+        "properties": {
+          "assetId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "description": {
+            "type": "string"
+          },
+          "imageUrl": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "validFrom": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "validFrom"
+        ],
+        "type": "object"
+      },
       "AssetDto": {
         "properties": {
           "contentType": {
@@ -45,6 +70,60 @@
           },
           "url": {
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ClaimDto": {
+        "properties": {
+          "achievedOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "holder": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "playerId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "text": {
+            "type": "string"
+          },
+          "value": {
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "ClaimRequest": {
+        "properties": {
+          "achievedOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "holder": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "playerId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "text": {
+            "type": "string"
+          },
+          "value": {
+            "type": "number"
           }
         },
         "type": "object"
@@ -106,6 +185,29 @@
           },
           "teamName": {
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "HolderDto": {
+        "properties": {
+          "achievedOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "matchId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "player": {
+            "type": "string"
+          },
+          "playerId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "value": {
+            "type": "number"
           }
         },
         "type": "object"
@@ -556,6 +658,36 @@
         },
         "type": "object"
       },
+      "PlayerLogoDto": {
+        "properties": {
+          "assetId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "description": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "validFrom": {
+            "format": "date",
+            "type": "string"
+          },
+          "validTo": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "PlayerStatDto": {
         "properties": {
           "assists": {
@@ -660,6 +792,74 @@
         ],
         "type": "object"
       },
+      "RateRequest": {
+        "properties": {
+          "ratedOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "ratings": {
+            "additionalProperties": {
+              "format": "int32",
+              "type": "integer"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "ratedOn",
+          "ratings"
+        ],
+        "type": "object"
+      },
+      "RatingDto": {
+        "properties": {
+          "ratedOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "rating": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "skill": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "RecordDto": {
+        "properties": {
+          "claims": {
+            "items": {
+              "$ref": "#/components/schemas/ClaimDto"
+            },
+            "type": "array"
+          },
+          "code": {
+            "type": "string"
+          },
+          "computed": {
+            "items": {
+              "$ref": "#/components/schemas/HolderDto"
+            },
+            "type": "array"
+          },
+          "description": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "RegisterBotsRequest": {
         "properties": {
           "names": {
@@ -726,6 +926,20 @@
           "moved": {
             "format": "int32",
             "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "SkillDto": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -1184,6 +1398,236 @@
         },
         "tags": [
           "player-controller"
+        ]
+      }
+    },
+    "/api/v1/players/{id}/logos": {
+      "get": {
+        "operationId": "logos_1",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PlayerLogoDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "profile-controller"
+        ]
+      },
+      "post": {
+        "operationId": "addLogo_1",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddPlayerLogoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created"
+          }
+        },
+        "tags": [
+          "profile-controller"
+        ]
+      }
+    },
+    "/api/v1/players/{id}/skills": {
+      "get": {
+        "operationId": "ratings",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "history",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RatingDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "profile-controller"
+        ]
+      },
+      "put": {
+        "operationId": "rate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "tags": [
+          "profile-controller"
+        ]
+      }
+    },
+    "/api/v1/records": {
+      "get": {
+        "operationId": "all",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RecordDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "records-controller"
+        ]
+      }
+    },
+    "/api/v1/records/{code}/claims": {
+      "post": {
+        "operationId": "claim",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClaimRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created"
+          }
+        },
+        "tags": [
+          "records-controller"
+        ]
+      }
+    },
+    "/api/v1/skills": {
+      "get": {
+        "operationId": "skills",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SkillDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "profile-controller"
         ]
       }
     },

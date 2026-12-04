@@ -28,3 +28,11 @@ Fresh Docker DB, `--me <owner> --dry-run`: 1276 matches, 79 championships, 8240 
 Reconciliation against the old summary tables: every player has more matches and wins in the migrated data than in the old summaries (the summaries are stale), and the legacy `roscas` are 2-3x higher than the derived team rosca (0 goals for the team). The old definition is probably per player (player with 0 goals): decide which one the dashboards use (Q2).
 
 The optional alias/bot hint file `legacy/data/names_hint.json` (git-ignored, `--names-file`) only cleans spellings during import. The database is the source of truth for names, logos and rosters.
+
+## Cross-check with the hand-kept sheets
+- **Championships:** the sheet lists 92 titles, the old table had 79. The 14 newest titles (13 Aug to 26 Nov 2026) were never entered, plus 2 older ones (31/12/2024 cluster, 08/05/2025). The importer now applies a champions list (`--champions-file`, sheet wins): it moves dates, creates the missing rows from that night's final (naming the winning team if it has no name) and reports rows the sheet does not list (2 kept: one Betozz and one Kizuna title).
+- **Session day:** the weekly finals fell on Fridays because the sessions run past midnight. The importer now uses local time minus 6 hours as the session day (BR-SESSION-1).
+- **Spelling variants** of six team names are merged using an optional `team_name_fixes` section of the hint file.
+- **Rosters:** 71 of 74 comparable teams have the same human lineup in the sheet and the matches; the other three differ only by a bot column or one player (to confirm).
+- **Open:** lineup labels used as team names (Q18); two finals with no champion in either source (2025-10-30, 2026-11-12).
+- **Record sheet:** the computed holders differ from the old sheet for every derived record because the sheet is older (new data broke most records) and for Cruz Azul and Tournament Champion because the meaning differs (Q19).

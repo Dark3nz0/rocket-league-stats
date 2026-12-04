@@ -84,6 +84,16 @@ Stored per player per match in `match_player_stats`: **points** (in-game Score),
 ### Bots
 A bot is a `players` row with `is_bot`. It keeps individual stats, but team identity, rosters, labels, championship rosters and team stat sums ignore it (so {A, B, bot X} = {A, B, bot Y}). Rankings exclude bots unless `bots=INCLUDE|ONLY`. Bots have fixed names kept in `known_bot_names`; a player created with a registered name is a bot automatically.
 
+### Skills, player logos and records
+| Table / view | What it holds |
+|---|---|
+| `skills` | the nine graded skills (code, Spanish name, description) |
+| `player_skill_ratings` | grade 0..5 per player, skill and date; history is kept, `v_player_skills_current` gives the latest |
+| `player_logos` | representative image of a player over time (same asset and no-overlap rules as team logos) |
+| `record_definitions` | the record catalogue with its `source`: DERIVED, NEEDS_DEFINITION, NEEDS_DATA |
+| `record_entries` | hand-entered claims (old record sheet and records the system cannot compute) |
+| `v_record_candidates`, `v_record_current` | every candidate value per derived record and the current holder(s) |
+
 ### Not stored on purpose (derived)
 winner, rosca, super rosca, mazapan, comeback win, streaks, team rosters, totals, per-period numbers.
 Storing them would add transitive dependencies (3NF) and they would drift when a score is corrected.
@@ -134,6 +144,8 @@ To change a definition, change the view in a new migration (`V2__...`) and the n
 | Assets | `POST /assets` (upload), `POST /assets/url`, `GET /assets/{id}`, `GET /assets/{id}/content`, `POST /admin/assets/migrate` |
 
 Errors are RFC 7807 problem responses; overlapping dates or duplicates return 409.
+
+Added endpoints: `GET /skills`, `GET|PUT /players/{id}/skills[?history=true]`, `GET|POST /players/{id}/logos`, `GET /records[?source=]`, `POST /records/{code}/claims`. Rules: BR-SKILLS, BR-PLAYER-LOGO, BR-RECORDS, BR-SESSION in [BLUEPRINT](BLUEPRINT.md).
 
 ## 7. Extension points
 | To add | Do |

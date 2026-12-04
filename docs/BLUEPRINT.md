@@ -134,3 +134,21 @@ Port 8080, base path `/api/v1`, OpenAPI document at `/v3/api-docs`.
 - **More logic in the database** (e.g. a `fn_ingest_match(jsonb)` that validates, resolves teams and crowns): shrinks section 3 to almost nothing and makes a new implementation mostly HTTP plumbing, at the cost of SQL-heavy code. Worth deciding before a second implementation is written. See ADR 0002.
 - **Second reference implementation** (e.g. FastAPI or .NET) in CI, to prove the claim continuously. Cheap once the suite is green on one.
 - **Contract tests for the frontend** against a mock server generated from `spec/openapi.json`.
+
+
+### Sessions `@BR-SESSION`
+- BR-SESSION-1 A session is one Thursday night (about 22:30 to 01:30 Friday, Mexico City time). A match belongs to the session day of its local start time minus 6 hours, so matches after midnight count for Thursday. `played_on` stores that session day. (Implemented by the importer today; screenshot and replay capture must apply the same rule.)
+
+### Player skills `@BR-SKILLS`
+- BR-SKILLS-1 Nine skills exist: Fundamentos, Precisión, Vuelo, Demolición, Defensa, Definición, Cazagoleo, Vendepatriotismo, Asistencias (`GET /api/v1/skills`).
+- BR-SKILLS-2 A grade is an integer from 0 to 5 given on a date. Grading the same skill on the same date again replaces it; a later date adds history. The current grade is the latest one.
+- BR-SKILLS-3 An unknown skill or a grade outside 0..5 is 400. Bots are not graded by convention but the API does not forbid it.
+
+### Player logos `@BR-PLAYER-LOGO`
+- BR-PLAYER-LOGO-1 A player has a representative logo that changes over time. Adding a logo of the same kind closes the open one on that day; the old one stays in the history. Periods of one kind never overlap. Image source rules are the same as team logos (asset or link).
+
+### Records `@BR-RECORDS`
+- BR-RECORDS-1 Every record has a source: `DERIVED` (computed from match data), `NEEDS_DEFINITION` (data exists, the rule is ambiguous) or `NEEDS_DATA` (not captured today: collisions, demolitions, ping, match length, goal speed).
+- BR-RECORDS-2 A derived record lists its current holders (ties give several) over humans only; bots never hold records.
+- BR-RECORDS-3 Hand-entered claims can be added to any record and are kept as history. For derived records they are the old claim to compare with; for the other two sources they are the only value.
+- BR-RECORDS-4 "In a session" means per session day (BR-SESSION-1). "Goles 2x2/3x3/4x4" are total goals of both teams in one match of that mode.

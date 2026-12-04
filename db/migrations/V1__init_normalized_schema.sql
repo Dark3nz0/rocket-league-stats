@@ -601,3 +601,180 @@ FROM championships c
 WHERE NOT EXISTS (SELECT 1 FROM team_names n WHERE n.team_id = c.team_id)
    OR NOT EXISTS (SELECT 1 FROM team_logos l WHERE l.team_id = c.team_id AND l.kind_code = 'LOGO')
    OR NOT EXISTS (SELECT 1 FROM team_logos l WHERE l.team_id = c.team_id AND l.kind_code = 'SCENE');
+
+-- =====================================================================================
+-- Player skills (peer assessment), player logos, records
+-- =====================================================================================
+
+-- ---------- skills: what players are graded on, 0..5, kept as history ----------
+CREATE TABLE skills (
+    code        VARCHAR(30) PRIMARY KEY,
+    name        VARCHAR(60) NOT NULL,
+    description TEXT,
+    sort_order  SMALLINT    NOT NULL
+);
+INSERT INTO skills (code, name, description, sort_order) VALUES
+ ('FUNDAMENTOS',     'Fundamentos',     'Habilidades básicas: Reversa, salto sencillo, salto doble, derrape.', 1),
+ ('PRECISION',       'Precisión',       'Certidumbre para darle al balón', 2),
+ ('VUELO',           'Vuelo',           'Habilidad para volar en cualquier circunstancia', 3),
+ ('DEMOLICION',      'Demolición',      'Destruir al oponente', 4),
+ ('DEFENSA',         'Defensa',         'Desviar, bloquear, estorbar para evitar un posible gol, ya sea oponente o balón', 5),
+ ('DEFINICION',      'Definición',      'Capacidad para finalizar una jugada en gol', 6),
+ ('CAZAGOLEO',       'Cazagoleo',       'Posicionarse para esperar un rebote, identificar oportunidad de gol', 7),
+ ('VENDEPATRIOTISMO','Vendepatriotismo','Capacidad de traicionar a tu propio equipo', 8),
+ ('ASISTENCIAS',     'Asistencias',     'Centrar con intención, habilitar compañeros', 9);
+
+-- one grade per player, skill and assessment date: re-grading later adds a row, history is kept
+CREATE TABLE player_skill_ratings (
+    id         BIGSERIAL PRIMARY KEY,
+    player_id  BIGINT      NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+    skill_code VARCHAR(30) NOT NULL REFERENCES skills(code),
+    rating     SMALLINT    NOT NULL CHECK (rating BETWEEN 0 AND 5),
+    rated_on   DATE        NOT NULL,
+    notes      TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT uq_player_skill_day UNIQUE (player_id, skill_code, rated_on)
+);
+CREATE INDEX idx_psr_player ON player_skill_ratings (player_id, rated_on);
+
+CREATE VIEW v_player_skills_current AS
+SELECT DISTINCT ON (player_id, skill_code) player_id, skill_code, rating, rated_on
+FROM player_skill_ratings
+ORDER BY player_id, skill_code, rated_on DESC;
+
+-- ---------- player logos: representative image, can change over time ----------
+CREATE TABLE player_logos (
+    id         BIGSERIAL PRIMARY KEY,
+    player_id  BIGINT       NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+    kind_code  VARCHAR(20)  NOT NULL REFERENCES logo_kinds(code),
+    asset_id   BIGINT       NOT NULL REFERENCES assets(id),
+    description TEXT,
+    valid_from DATE,
+    valid_to   DATE,                                  -- exclusive
+    created_at TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    CONSTRAINT player_logos_range CHECK (valid_to IS NULL OR valid_from IS NULL OR valid_to > valid_from),
+    CONSTRAINT player_logos_no_overlap
+        EXCLUDE USING gist (player_id WITH =, kind_code WITH =, daterange(valid_from, valid_to, '[)') WITH &&)
+);
+
+-- ---------- records ----------
+-- source: DERIVED       computed from match data by v_record_current
+--         NEEDS_DEFINITION  the data exists but the rule is ambiguous; confirm it, then it can be derived
+--         NEEDS_DATA    not captured today (collisions, demolitions, ping, match length, goal speed)
+CREATE TABLE record_definitions (
+    code        VARCHAR(30) PRIMARY KEY,
+    name        VARCHAR(60) NOT NULL,
+    description TEXT        NOT NULL,
+    unit        VARCHAR(20),
+    source      VARCHAR(20) NOT NULL CHECK (source IN ('DERIVED', 'NEEDS_DEFINITION', 'NEEDS_DATA')),
+    sort_order  SMALLINT    NOT NULL
+);
+
+-- hand-entered record claims (the old record sheet). For NEEDS_* records this is the only source;
+-- for DERIVED ones it is the historical claim to compare against the computed value.
+CREATE TABLE record_entries (
+    id            BIGSERIAL PRIMARY KEY,
+    record_code   VARCHAR(30) NOT NULL REFERENCES record_definitions(code),
+    value_numeric NUMERIC,
+    value_text    VARCHAR(40),
+    holder_text   VARCHAR(200),
+    player_id     BIGINT REFERENCES players(id),
+    team_id       BIGINT REFERENCES teams(id),
+    achieved_on   DATE,
+    notes         TEXT,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT record_entries_has_value CHECK (value_numeric IS NOT NULL OR value_text IS NOT NULL)
+);
+CREATE INDEX idx_record_entries_code ON record_entries (record_code, created_at);
+
+-- every candidate value per record, humans only (bots are never record holders).
+-- "session" = played_on (the Thursday night; the ETL assigns matches after midnight to the night before).
+CREATE VIEW v_record_candidates AS
+WITH hm AS (
+    SELECT * FROM v_player_match_results WHERE NOT is_bot
+),
+ses AS (
+    SELECT player_id, played_on,
+           COUNT(*) FILTER (WHERE result = 'WIN')  AS wins,
+           COUNT(*) FILTER (WHERE result = 'LOSS') AS losses,
+           SUM(goals) AS goals, SUM(own_goals) AS own_goals,
+           COUNT(*) FILTER (WHERE rosca) AS roscas,
+           COUNT(*) FILTER (WHERE mvp)   AS mvps
+    FROM hm GROUP BY player_id, played_on
+),
+flagged AS (
+    SELECT player_id, match_id, played_on,
+           ROW_NUMBER() OVER (PARTITION BY player_id ORDER BY played_on, match_id)           AS rn,
+           (result <> 'LOSS') AS unbeaten, (result = 'LOSS') AS lost
+    FROM hm
+),
+unbeaten_runs AS (
+    SELECT player_id, COUNT(*) AS len, MAX(played_on) AS ended_on FROM (
+        SELECT *, rn - ROW_NUMBER() OVER (PARTITION BY player_id, unbeaten ORDER BY rn) AS grp FROM flagged) x
+    WHERE unbeaten GROUP BY player_id, grp
+),
+losing_runs AS (
+    SELECT player_id, COUNT(*) AS len, MAX(played_on) AS ended_on FROM (
+        SELECT *, rn - ROW_NUMBER() OVER (PARTITION BY player_id, lost ORDER BY rn) AS grp FROM flagged) x
+    WHERE lost GROUP BY player_id, grp
+)
+SELECT 'AS'::varchar AS record_code, player_id, match_id, goals::numeric AS value, played_on AS achieved_on FROM hm
+UNION ALL SELECT 'PRESUMIDO', player_id, match_id, assists, played_on FROM hm
+UNION ALL SELECT 'TRAIDOR', player_id, NULL, own_goals, played_on FROM ses
+UNION ALL SELECT 'ROMPE_REDES', player_id, NULL, goals, played_on FROM ses
+UNION ALL SELECT 'MVP', player_id, NULL, mvps, played_on FROM ses
+UNION ALL SELECT 'VICTORIOUS', player_id, NULL, wins, played_on FROM ses
+UNION ALL SELECT 'LOOOSER', player_id, NULL, losses, played_on FROM ses
+UNION ALL SELECT 'SENOR_ROSCAS', player_id, NULL, roscas, played_on FROM ses
+UNION ALL SELECT 'JUST_WIN_BABY', player_id, NULL, len, ended_on FROM unbeaten_runs
+UNION ALL SELECT 'VOODOO_PEOPLE', player_id, NULL, len, ended_on FROM losing_runs
+UNION ALL SELECT 'CHAMPION', player_id, NULL, longest_championship_win_streak, NULL FROM v_player_championship_streaks
+UNION ALL SELECT 'CRUZ_AZUL', player_id, NULL, COUNT(*), MAX(played_on) FROM hm WHERE is_final AND result = 'LOSS' GROUP BY player_id
+UNION ALL SELECT 'TOURNAMENT_CHAMPION', cr.player_id, NULL, COUNT(*), MAX(c.won_on)
+          FROM championship_roster cr JOIN championships c ON c.id = cr.championship_id
+          JOIN players p ON p.id = cr.player_id AND NOT p.is_bot GROUP BY cr.player_id
+UNION ALL SELECT CASE gm.code WHEN '2V2' THEN 'SUPER_DUPLA' WHEN '3V3' THEN 'TRIPLE_THREAT' ELSE 'TODO_TERRENO' END,
+          NULL, r.id, (r.blue_score + r.orange_score), r.played_on
+          FROM v_match_results r JOIN game_modes gm ON gm.id = r.game_mode_id WHERE gm.code IN ('2V2', '3V3', '4V4');
+
+-- the current holder(s) of each derived record (ties give several rows)
+CREATE VIEW v_record_current AS
+WITH ranked AS (
+    SELECT *, RANK() OVER (PARTITION BY record_code ORDER BY value DESC) AS rk
+    FROM v_record_candidates WHERE value > 0
+)
+SELECT record_code, player_id, match_id, value, MIN(achieved_on) AS achieved_on
+FROM ranked WHERE rk = 1
+GROUP BY record_code, player_id, match_id, value;
+
+INSERT INTO record_definitions (code, name, description, unit, source, sort_order) VALUES
+ ('AS',                 'As',                 'Goles individuales en un partido', 'goals', 'DERIVED', 1),
+ ('PRESUMIDO',          'Presumido',          'Máximo de asistencias en un partido', 'assists', 'DERIVED', 2),
+ ('ROMPE_REDES',        'Rompe Redes',        'Más goles en una sesión', 'goals', 'DERIVED', 3),
+ ('MVP',                'MVP',                'Más MVP en una sesión', 'mvps', 'DERIVED', 4),
+ ('TRAIDOR',            'Traidor',            'Autogoles en una sesión', 'own goals', 'DERIVED', 5),
+ ('VICTORIOUS',         'Victorious',         'Máximo de victorias en una sesión', 'wins', 'DERIVED', 6),
+ ('LOOOSER',            'Loooooser',          'Máximo de derrotas en una sesión', 'losses', 'DERIVED', 7),
+ ('SENOR_ROSCAS',       'Señor de las roscas','Máximo número de roscas en una sesión', 'roscas', 'DERIVED', 8),
+ ('JUST_WIN_BABY',      'Just Win Baby',      'Racha invicto (partidos sin perder, un empate no la rompe)', 'matches', 'DERIVED', 9),
+ ('VOODOO_PEOPLE',      'Voodoo People',      'Racha perdedora', 'matches', 'DERIVED', 10),
+ ('CHAMPION',           'Champion',           'Racha semanal de pertenecer al equipo ganador', 'weeks', 'DERIVED', 11),
+ ('CRUZ_AZUL',          'Cruz Azul',          'Máximo de subcampeonatos (finales perdidas; el conteo del sheet no coincide con "perder la final de cada noche", falta fijar qué cuenta)', 'finals', 'NEEDS_DEFINITION', 12),
+ ('TOURNAMENT_CHAMPION','Tournament Champion','Máximo ganador de torneos (el valor del sheet no coincide con los campeonatos semanales; falta fijar qué es un torneo)', 'titles', 'NEEDS_DEFINITION', 13),
+ ('SUPER_DUPLA',        'Super dupla',        'Goles 2x2: más goles en un partido 2v2 (ambos equipos)', 'goals', 'DERIVED', 14),
+ ('TRIPLE_THREAT',      'Triple threat',      'Goles 3x3: más goles en un partido 3v3 (ambos equipos)', 'goals', 'DERIVED', 15),
+ ('TODO_TERRENO',       'Todo terreno',       'Goles 4x4: más goles en un partido 4v4 (ambos equipos)', 'goals', 'DERIVED', 16),
+ ('SI_SI_YA_TE_VIMOS',  'Si si ya te vimos',  'Mínimo de partidos ganados (¿en una sesión? falta fijar cuántos partidos mínimo)', 'wins', 'NEEDS_DEFINITION', 17),
+ ('CALIENTE',           'Caliente',           'Máximo de partidos con roscas (¿seguidos o en una sesión?)', 'matches', 'NEEDS_DEFINITION', 18),
+ ('THE_SHADOW',         'The Shadow',         'Goles 3x3 no oficial (nadie recuerda quién fue)', 'goals', 'NEEDS_DATA', 19),
+ ('BUMPER',             'Bumper',             'Choques en una sesión', 'collisions', 'NEEDS_DATA', 20),
+ ('KILL_THEM_ALL',      'Kill them all',      'Demoliciones en un partido', 'demolitions', 'NEEDS_DATA', 21),
+ ('ESTAS_AHI',          'Estas ahi?',         'Ping más grande', 'ms', 'NEEDS_DATA', 22),
+ ('QUE_SIGA_LA_FIESTA', 'Que siga la fiesta', 'Partido más largo', 'mm:ss', 'NEEDS_DATA', 23),
+ ('VENADO',             'Venado',             'Jugador más destruido (demolido) en un partido', 'times demolished', 'NEEDS_DATA', 24),
+ ('LENTINA',            'Lentiña',            'Gol más lento', 'mph', 'NEEDS_DATA', 25),
+ ('PRECOZ',             'Precoz',             'Gol más rápido', 'mph', 'NEEDS_DATA', 26);
+
+CREATE TRIGGER trg_audit_skill_ratings AFTER INSERT OR UPDATE OR DELETE ON player_skill_ratings FOR EACH ROW EXECUTE FUNCTION audit_row('id');
+CREATE TRIGGER trg_audit_player_logos  AFTER INSERT OR UPDATE OR DELETE ON player_logos          FOR EACH ROW EXECUTE FUNCTION audit_row('id');
+CREATE TRIGGER trg_audit_record_entries AFTER INSERT OR UPDATE OR DELETE ON record_entries       FOR EACH ROW EXECUTE FUNCTION audit_row('id');
