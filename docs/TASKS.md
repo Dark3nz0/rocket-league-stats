@@ -36,7 +36,7 @@ Status legend: DONE = already in the repo (scaffold PR), TODO = open, ASK = bloc
 |---|---|---|---|---|
 | P1-1 | Place the real `rocket_ia.db` in `legacy/data/`, profile it with `profile_sqlite.py`; paste output in an issue | - | list of JSON shapes, modes, outcomes, date formats, name variants | DONE (findings in docs/REAL-DATA-FINDINGS.md) |
 | P1-2 | Adjust ETL parser to the real shapes found in P1-1 | P1-1 | `--dry-run` exits 0 or every mismatch explained | DONE (real shapes, session-day rule, exit 2 only for reconciliation differences) |
-| P1-3 | Resolve every row in `etl_issues.csv` (fix data or add rule) | P1-2 | issues file empty or each line accepted in writing | PARTLY: 255 issues explained in docs/REAL-DATA-FINDINGS.md; some need your decision (below) |
+| P1-3 | Resolve every row in `etl_issues.csv` (fix data or add rule) | P1-2 | issues file empty or each line accepted in writing | PARTLY: 254 issues explained in docs/REAL-DATA-FINDINGS.md; some need your decision (below) |
 | P1-4 | Decide ASK items Q1-Q6 and encode them (tie/streak rule, rosca definition, timezone, outcome meaning, "me") | P1-1 | decisions recorded here (section 7) and in BLUEPRINT | PARTLY: Q2, Q3 (BR-SESSION-1), Q15, Q18 answered; Q1, Q4-Q6 keep their defaults |
 | P1-5 | Real migration run + backup of the SQLite file + pg_dump snapshot | P1-3,P1-4 | reconciliation shows all players match | DONE (`migration/load_all.sh`); pg_dump snapshot TODO |
 | P1-6 | Unit tests for ETL helpers (`parse_date`, `parse_player_entries`, `norm_side`) | - | pytest green in CI | TODO |
