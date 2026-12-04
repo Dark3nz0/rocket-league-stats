@@ -68,7 +68,8 @@ A frontend only depends on `spec/openapi.json`: generate its API client from tha
 
 ### Derived metrics `@BR-METRICS`
 - BR-METRICS-1 `winner` is `BLUE`, `ORANGE` or `DRAW`, from the scores only.
-- BR-METRICS-2 Rosca (donut): 0 goals in the match. It is a stat attached to a player (his goals = 0) and to a team (team goals = 0, exposed as `roscaSide`). Super rosca: the sum of points, goals, assists, saves and shots of the team's players is 0.
+- BR-METRICS-2 **Rosca** (donut): the whole team finished with 0 goals while the rival scored. It is tracked at team level and at player level: every player on that team gets the rosca. A player with 0 goals on a team that scored has no rosca.
+- BR-METRICS-2b **Super rosca**: every player on the team (bots included) shows 0 in points, goals, assists, saves and shots on the end screen. It is tracked at team level and at player level: every player on that team gets it. A player at 0 on a team where anyone has a stat has no super rosca.
 - BR-METRICS-3 Mazapan is **entered by hand** (`blueLed`, `orangeLed`: was ahead at some point; null = unknown). `mazapanSide` is the side that led and lost. It is never inferred from the score.
 - BR-METRICS-4 The winner cannot be sent with its led flag `false`; that is 400. A comeback win is a win where the rival led.
 - BR-METRICS-5 A draw counts as neither win nor loss.

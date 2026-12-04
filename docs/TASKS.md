@@ -116,7 +116,7 @@ Existing: `POST/GET /matches`, `GET /matches/{id}`, `GET/POST /players`, `GET /s
 | # | Question | Default used now |
 |---|---|---|
 | Q1 | Does a draw break a win/loss streak? | Yes (draw breaks both) |
-| Q2 | ANSWERED: rosca = team finished with 0 goals; super rosca = all team stats 0 | derived in views |
+| Q2 | ANSWERED: rosca = team finished with 0 goals; super rosca = all stats 0 for everyone on the team. Both tracked for the team and for each player on it, never from one player's own zeros (BR-METRICS-2, 2b) | derived in views |
 | Q3 | Timezone / meaning of dates in legacy rows (date only or datetime?) | session date only |
 | Q4 | What does legacy `matches.outcome` mean and whose perspective ("myStats" = whose)? | ignored; `--me` flag |
 | Q5 | Are teams fixed named squads with stable rosters, or ad-hoc names each week? | ad-hoc; rosters derived |

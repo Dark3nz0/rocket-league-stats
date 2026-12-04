@@ -47,8 +47,8 @@ Nobody types these in; they are calculated from the matches.
 | Win rate | Wins divided by matches played |
 | Points (score), Goals, Assists, Saves, Shots | Totals and averages per match, per player and per team; shooting % (goals per shot) |
 | Autogoals | Own goals |
-| **Rosca** (donut) | A team finished with 0 goals |
-| **Super rosca** | A team finished with 0 in every stat shown on the end screen |
+| **Rosca** (donut) | A team finished with 0 goals; the team and every player on it get the rosca (one player at 0 goals on a team that scored is not a rosca) |
+| **Super rosca** | Everyone on a team finished with 0 in every stat shown on the end screen; the team and every player on it get it |
 | **Mazapan** | The team that was winning at some point and ended up losing. Entered by hand, shown as "mazapan" in the UI |
 | Comeback win | The opposite of mazapan: won after the rival had led **(needs input)** |
 | MVP count | Times chosen MVP |
