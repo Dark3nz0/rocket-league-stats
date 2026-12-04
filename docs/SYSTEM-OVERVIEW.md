@@ -89,6 +89,7 @@ A bot is a `players` row with `is_bot`. It keeps individual stats, but team iden
 |---|---|
 | `skills` | the nine graded skills (code, Spanish name, description) |
 | `player_skill_ratings` | grade 0..5 per player, skill and date; history is kept, `v_player_skills_current` gives the latest |
+| `team_logos` kinds | `LOGO`, `SCENE` and the alternates `LOGO_ALT`, `SCENE_ALT` (a team's second logo / scene) |
 | `player_logos` | representative image of a player over time (same asset and no-overlap rules as team logos) |
 | `record_definitions` | the record catalogue with its `source`: DERIVED, NEEDS_DEFINITION, NEEDS_DATA |
 | `record_entries` | hand-entered claims (old record sheet and records the system cannot compute) |

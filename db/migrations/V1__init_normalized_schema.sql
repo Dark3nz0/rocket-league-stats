@@ -74,9 +74,9 @@ CREATE TABLE known_bot_names (
 CREATE UNIQUE INDEX uq_known_bot_names_ci ON known_bot_names (lower(name));
 
 CREATE TABLE logo_kinds (
-    code VARCHAR(20) PRIMARY KEY               -- every team should always have an active LOGO and SCENE
+    code VARCHAR(20) PRIMARY KEY               -- every team should always have an active LOGO and SCENE; *_ALT kinds hold alternates
 );
-INSERT INTO logo_kinds (code) VALUES ('LOGO'), ('SCENE');
+INSERT INTO logo_kinds (code) VALUES ('LOGO'), ('SCENE'), ('LOGO_ALT'), ('SCENE_ALT');   -- *_ALT = the alternate (second) logo / scene of a team
 
 -- ---------- players ----------
 CREATE TABLE players (
