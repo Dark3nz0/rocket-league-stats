@@ -84,6 +84,17 @@ Stored per player per match in `match_player_stats`: **points** (in-game Score),
 ### Bots
 A bot is a `players` row with `is_bot`. It keeps individual stats, but team identity, rosters, labels, championship rosters and team stat sums ignore it (so {A, B, bot X} = {A, B, bot Y}). Rankings exclude bots unless `bots=INCLUDE|ONLY`. Bots have fixed names kept in `known_bot_names`; a player created with a registered name is a bot automatically.
 
+### Skills, player logos and records
+| Table / view | What it holds |
+|---|---|
+| `skills` | the nine graded skills (code, Spanish name, description) |
+| `player_skill_ratings` | grade 0..5 per player, skill and date; history is kept, `v_player_skills_current` gives the latest |
+| `team_logos` kinds | `LOGO`, `SCENE` and the alternates `LOGO_ALT`, `SCENE_ALT` (a team's second logo / scene) |
+| `player_logos` | representative image of a player over time (same asset and no-overlap rules as team logos) |
+| `record_definitions` | the record catalogue with its `source`: DERIVED, NEEDS_DEFINITION, NEEDS_DATA |
+| `record_entries` | hand-entered claims (old record sheet and records the system cannot compute) |
+| `v_record_candidates`, `v_record_current` | every candidate value per derived record and the current holder(s) |
+
 ### Not stored on purpose (derived)
 winner, rosca, super rosca, mazapan, comeback win, streaks, team rosters, totals, per-period numbers.
 Storing them would add transitive dependencies (3NF) and they would drift when a score is corrected.
@@ -107,8 +118,8 @@ Storing them would add transitive dependencies (3NF) and they would drift when a
 | Metric | Definition | Where |
 |---|---|---|
 | Win / loss / draw | compare final scores | `v_match_results.winning_side` |
-| Rosca (donut) | team finished with 0 goals and the rival scored | `rosca_side` |
-| Super rosca | sum of points+goals+assists+saves+shots of all players on the team is 0 | `v_player_match_results.super_rosca` |
+| Rosca (donut), BR-METRICS-2 | team finished with 0 goals; each of its players also gets it (never a single player's 0) | `rosca_side`, `rosca` (team and player views) |
+| Super rosca, BR-METRICS-2b | every player on the team (bots included) is at 0 in points, goals, assists, saves and shots; each player on it also gets it | `super_rosca` (team and player views) |
 | Mazapan | team led at some point (`*_led`, entered by hand) and lost. Unknown = no mazapan | `mazapan_side` |
 | Comeback win | won while the loser had `*_led` | `comeback_win` |
 | Streak | consecutive results ordered by `(played_on, match_id)`; a draw breaks it (open question Q1) | `StatsQueryRepository` (gaps-and-islands) |
@@ -134,6 +145,8 @@ To change a definition, change the view in a new migration (`V2__...`) and the n
 | Assets | `POST /assets` (upload), `POST /assets/url`, `GET /assets/{id}`, `GET /assets/{id}/content`, `POST /admin/assets/migrate` |
 
 Errors are RFC 7807 problem responses; overlapping dates or duplicates return 409.
+
+Added endpoints: `GET /skills`, `GET|PUT /players/{id}/skills[?history=true]`, `GET|POST /players/{id}/logos`, `GET /records[?source=]`, `POST /records/{code}/claims`. Rules: BR-SKILLS, BR-PLAYER-LOGO, BR-RECORDS, BR-SESSION in [BLUEPRINT](BLUEPRINT.md).
 
 ## 7. Extension points
 | To add | Do |

@@ -54,6 +54,9 @@ Goal: entering a night of matches takes minutes.
 - Decide whether business rules move into SQL functions to shrink what a rewrite must reimplement [BP-5, Q16]
 - Frontend client always generated from `spec/openapi.json`, never from backend code [BP-8]
 
+## Data needed for the records the system cannot compute yet
+Collisions per session, demolitions per match, times demolished, ping, match duration and goal speed are not on the end screen. They need the replay file (BakkesMod / Ballchasing, version 10) or an extra entry field: match duration is the cheapest one to add. Until then those records are entered by hand (`POST /records/{code}/claims`).
+
 ## Bots
 - Tracked as individuals today, never part of a team, hidden from rankings by default (`bots=INCLUDE|ONLY` to show them).
 - Bots have fixed names. Names are kept in a registry (`known_bot_names`); anything created with a registered name becomes a bot automatically.

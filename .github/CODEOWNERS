@@ -1,1 +1,11 @@
-@Dark3nz0
+# The repository owner owns everything for now.
+# Later entries override earlier ones; split per area when more people join.
+*                @Dark3nz0
+/backend/        @Dark3nz0
+/db/             @Dark3nz0
+/spec/           @Dark3nz0
+/conformance/    @Dark3nz0
+/migration/      @Dark3nz0
+/legacy/         @Dark3nz0
+/docs/           @Dark3nz0
+/.github/        @Dark3nz0

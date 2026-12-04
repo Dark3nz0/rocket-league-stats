@@ -21,7 +21,8 @@ import re
 import sqlite3
 import sys
 from collections import Counter
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import psycopg2
 
@@ -34,6 +35,8 @@ DEFAULT_DSN = "dbname={db} user={user} password={pw} host={host} port={port}".fo
 )
 
 
+LOCAL_TZ = ZoneInfo("America/Mexico_City")
+SESSION_SHIFT_HOURS = 6   # sessions start Thursday ~22:30 and end ~01:30 Friday
 DEFAULT_SQLITE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "legacy", "data", "rocket_ia.db")
 
 
@@ -59,6 +62,43 @@ def clean_name(s):
     return re.sub(r"\s+", " ", s).strip() if s else ""
 
 
+LINEUP_TOKENS = {"vic", "pp", "os", "rafa", "sofi", "fabri", "rodri"}   # short names used in lineup labels
+TEAM_FIX = {}   # lowercase variant spelling -> canonical team name (from the optional hint file)
+
+
+def is_lineup_label(name):
+    toks = name.lower().split()
+    return len(toks) >= 2 and all(t in LINEUP_TOKENS for t in toks)
+
+
+def load_hint(path):
+    """Optional alias/bot hint file. Only cleans names during import; the DB stays the source of truth."""
+    alias, bots, bot_fix = {}, {}, {}
+    TEAM_FIX.clear()
+    if path and os.path.exists(path):
+        h = json.load(open(path))
+        for canon, al in h.get("humans", {}).items():
+            alias.update({a.lower(): canon for a in al})
+            LINEUP_TOKENS.update(a.lower() for a in al)
+            LINEUP_TOKENS.add(canon.lower())
+        for canon, al in h.get("bots", {}).items():
+            bots.update({a.lower(): canon for a in al})
+        bot_fix = {k.lower(): v for k, v in h.get("bot_name_fixes", {}).items()}
+        TEAM_FIX.update({k.lower(): v for k, v in h.get("team_name_fixes", {}).items()})
+    return alias, bots, bot_fix
+
+
+def resolve_name(name, flagged_bot, hint):
+    """-> (canonical name, is_bot). Bot flag from the data wins; hint only fixes spelling."""
+    alias, bots, bot_fix = hint
+    key = name.lower()
+    if flagged_bot:
+        return bot_fix.get(key) or bots.get(key, name), True
+    if key in bots and key not in alias:
+        return bots[key], True
+    return alias.get(key, name), False
+
+
 def parse_date(raw):
     """Returns (date, datetime|None). Accepts ISO date / datetime only; anything else is an issue."""
     if raw is None:
@@ -72,6 +112,8 @@ def parse_date(raw):
     if m.group(2):
         try:
             dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
+            if dt.tzinfo is not None:   # session day: Thursday night runs past midnight, so shift back 6 hours
+                d = (dt.astimezone(LOCAL_TZ) - timedelta(hours=SESSION_SHIFT_HOURS)).date()
         except ValueError:
             dt = None
     return d, dt
@@ -195,8 +237,11 @@ class Lookups:
         """Legacy data only has names, so each distinct name becomes one team with one unbounded name
         period. Renames cannot be detected here: merge/rename afterwards via the API (task A-14)."""
         name = clean_name(raw)
-        if not name:
+        if not name or name.lower().startswith("noname"):   # legacy placeholder = unnamed team
             return None
+        if is_lineup_label(name):   # "Rafa Marino Hugo": a lineup typed as a name = unnamed team
+            return None
+        name = TEAM_FIX.get(name.lower(), name)
         key = name.lower()
         if key not in self.teams:
             self.cur.execute("INSERT INTO teams DEFAULT VALUES RETURNING id")
@@ -229,10 +274,74 @@ class Lookups:
         return self._get(self.modes, "game_modes", "code", code)
 
 
+def _norm_team(s):
+    import unicodedata
+    s = unicodedata.normalize("NFD", s.lower())
+    s = re.sub(r"[^a-z0-9]", "", "".join(c for c in s if unicodedata.category(c) != "Mn"))
+    for p in ("los", "las", "el"):
+        if s.startswith(p) and len(s) > len(p) + 3:
+            s = s[len(p):]
+    return s.rstrip("s")
+
+
+def apply_champion_sheet(cur, lk, path, issues, stats):
+    """Reconcile `championships` with a hand-kept list {"team": ["dd/mm/yyyy", ...]} (the sheet wins).
+    A listed title with no row within 3 days is created from that day's final (winner side), which also
+    names the winning team when it has no name. Rows the sheet does not list are kept and reported."""
+    sheet = json.load(open(path))
+    wanted = sorted((datetime.strptime(d, "%d/%m/%Y").date(), TEAM_FIX.get(t.lower(), t))
+                    for t, ds in sheet.items() if not t.startswith("_") for d in ds)
+    cur.execute("""SELECT c.id, c.won_on, c.team_id,
+                          (SELECT string_agg(name, '|') FROM team_names tn WHERE tn.team_id = c.team_id)
+                   FROM championships c ORDER BY c.won_on""")
+    rows = [list(r) for r in cur.fetchall()]
+    used = set()
+    for won_on, team in wanted:
+        key = _norm_team(team)
+        hit = next((r for r in rows if r[0] not in used and abs((r[1] - won_on).days) <= 3
+                    and any(_norm_team(n) == key for n in (r[3] or "").split("|"))), None)
+        if hit:
+            used.add(hit[0])
+            if hit[1] != won_on:
+                cur.execute("UPDATE championships SET won_on = %s WHERE id = %s", (won_on, hit[0]))
+                stats["championships_date_fixed_from_sheet"] += 1
+            continue
+        cur.execute("""SELECT m.id, r.winning_side, m.blue_team_id, m.orange_team_id FROM matches m
+                       JOIN v_match_results r ON r.id = m.id
+                       WHERE m.is_final AND m.played_on = %s ORDER BY m.id DESC LIMIT 1""", (won_on,))
+        fm = cur.fetchone()
+        match_id, team_id = None, None
+        if fm and fm[1] in ("BLUE", "ORANGE"):
+            match_id, team_id = fm[0], fm[2] if fm[1] == "BLUE" else fm[3]
+            cur.execute("SELECT 1 FROM team_names WHERE team_id = %s", (team_id,))
+            if not cur.fetchone():
+                cur.execute("INSERT INTO team_names (team_id, name) VALUES (%s, %s)", (team_id, team))
+                lk.teams[team.lower()] = team_id
+                stats["teams_named_from_sheet"] += 1
+        if team_id is None:
+            team_id = lk.team(team)
+        cur.execute("INSERT INTO championships (won_on, team_id, match_id) VALUES (%s,%s,%s) RETURNING id",
+                    (won_on, team_id, match_id))
+        cid = cur.fetchone()[0]
+        if match_id:
+            cur.execute("""INSERT INTO championship_roster (championship_id, player_id)
+                           SELECT %s, mps.player_id FROM match_player_stats mps JOIN players p ON p.id = mps.player_id
+                           WHERE mps.match_id = %s AND NOT p.is_bot
+                             AND mps.side = (SELECT winning_side FROM v_match_results WHERE id = %s)
+                           ON CONFLICT DO NOTHING""", (cid, match_id, match_id))
+        else:
+            issues.add("championships", cid, "SHEET_CHAMPION_NO_FINAL", f"{won_on} {team}: no final match that day, no roster")
+        stats["championships_added_from_sheet"] += 1
+    for r in rows:
+        if r[0] not in used:
+            issues.add("championships", r[0], "CHAMPION_NOT_IN_SHEET", f"{r[1]} {r[3]}: kept, the sheet does not list it")
+
+
 # ---------- migration ----------
 def migrate(sq, cur, args, issues):
     cur.execute("SELECT set_config('app.actor', 'etl-migration', true)")  # audit_log attribution
     lk = Lookups(cur)
+    hint = load_hint(args.names_file)
     stats = Counter()
 
     for row in sq.execute("SELECT * FROM matches ORDER BY id"):
@@ -321,9 +430,13 @@ def migrate(sq, cur, args, issues):
                 if to_bool(e["rosca"]) != derived:
                     issues.add("matches", mid, "ROSCA_DEFINITION_DIFF",
                                f"{name}: legacy rosca={e['rosca']} but team score {own}-{opp}")
-            is_bot = to_bool(e.get("bot", False)) or bool(args.bot_re and re.search(args.bot_re, name, re.I))
+            is_bot = to_bool(e.get("isBot", e.get("bot", False))) or bool(args.bot_re and re.search(args.bot_re, name, re.I))
+            name, is_bot = resolve_name(name, is_bot, hint)
+            key = name.lower()
+            if key in seen:
+                continue
             seen[key] = {"name": name, "side": side, "vals": vals, "src": src, "bot": is_bot,
-                         "mvp": to_bool(e.get("mvp", False))}
+                         "mvp": to_bool(e.get("isMVP", e.get("mvp", False)))}
 
         side_ids = {"BLUE": [], "ORANGE": []}
         for p in seen.values():
@@ -378,7 +491,10 @@ def migrate(sq, cur, args, issues):
         for col in ("j1", "j2", "j3", "j4"):
             if clean_name(row[col]):
                 cur.execute("INSERT INTO championship_roster VALUES (%s,%s) ON CONFLICT DO NOTHING",
-                            (res[0], lk.player(row[col])))
+                            (res[0], lk.player(*resolve_name(clean_name(row[col]), False, hint))))
+
+    if args.champions_file and os.path.exists(args.champions_file):
+        apply_champion_sheet(cur, lk, args.champions_file, issues, stats)
 
     cur.execute("SELECT played_on, COUNT(*) FROM matches WHERE is_final GROUP BY played_on HAVING COUNT(*) > 1")
     for d, n in cur.fetchall():
@@ -459,6 +575,10 @@ def main():
     ap.add_argument("--me", help="player name to attribute nameless myStats blobs to")
     ap.add_argument("--bot-re", help="regex: player names matching it are imported as bots (individual stats, no team)")
     ap.add_argument("--bot-names-file", help="text file, one bot name per line; added to known_bot_names before the load")
+    ap.add_argument("--names-file", default=os.path.join(os.path.dirname(DEFAULT_SQLITE), "names_hint.json"),
+                    help="optional alias/bot hint JSON (not a source of truth)")
+    ap.add_argument("--champions-file", default=os.path.join(os.path.dirname(DEFAULT_SQLITE), "champions_sheet.json"),
+                    help="optional {team: [dd/mm/yyyy]} list of titles; the sheet wins over legacy rows")
     ap.add_argument("--out", default="out")
     args = ap.parse_args()
 

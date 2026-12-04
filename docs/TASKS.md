@@ -11,7 +11,7 @@ Status legend: DONE = already in the repo (scaffold PR), TODO = open, ASK = bloc
 | P0-1 | Folder structure, compose, env template, gitignore | - | `docker compose config` valid | DONE |
 | P0-2 | V1 normalized schema | - | applies clean on PG16; views queryable | DONE |
 | P0-3 | Spring skeleton: entities, repos, ingestion port, controllers, stats query | P0-2 | `mvn package` passes; app boots, Flyway + Hibernate validate OK | DONE |
-| P0-4 | Run `docker compose up` on a Mac and fix whatever breaks (healthcheck, backend startup order, ports) | P0-1,3 | stack up from clean clone using README only | TODO |
+| P0-4 | Run `docker compose up` on a Mac and fix whatever breaks (healthcheck, backend startup order, ports) | P0-1,3 | stack up from clean clone using README only | DONE (Colima, conformance 52/52) |
 | P0-5 | CI: `mvn verify` on PR (GitHub Actions) + Python lint for migration | P0-3 | required check on `main` | TODO |
 | P0-6 | Branch protection + CODEOWNERS review per folder (`backend/`, `migration/`, `frontend/`) | - | rules active | TODO |
 | P0-7 | CI check of commit messages and PR title (commitlint or a small script): `type: Subject`, 50-character subject, no trailing period | P0-5 | bad message fails the check | TODO |
@@ -34,7 +34,7 @@ Status legend: DONE = already in the repo (scaffold PR), TODO = open, ASK = bloc
 
 | ID | Task | Deps | AC | Status |
 |---|---|---|---|---|
-| P1-1 | Place the real `rocket_ia.db` in `legacy/data/`, profile it with `profile_sqlite.py`; paste output in an issue | - | list of JSON shapes, modes, outcomes, date formats, name variants | TODO |
+| P1-1 | Place the real `rocket_ia.db` in `legacy/data/`, profile it with `profile_sqlite.py`; paste output in an issue | - | list of JSON shapes, modes, outcomes, date formats, name variants | DONE (findings in docs/REAL-DATA-FINDINGS.md) |
 | P1-2 | Adjust ETL parser to the real shapes found in P1-1 | P1-1 | `--dry-run` exits 0 or every mismatch explained | TODO |
 | P1-3 | Resolve every row in `etl_issues.csv` (fix data or add rule) | P1-2 | issues file empty or each line accepted in writing | TODO |
 | P1-4 | Decide ASK items Q1-Q6 and encode them (tie/streak rule, rosca definition, timezone, outcome meaning, "me") | P1-1 | decisions in `docs/DECISIONS.md` | ASK |
@@ -116,7 +116,7 @@ Existing: `POST/GET /matches`, `GET /matches/{id}`, `GET/POST /players`, `GET /s
 | # | Question | Default used now |
 |---|---|---|
 | Q1 | Does a draw break a win/loss streak? | Yes (draw breaks both) |
-| Q2 | ANSWERED: rosca = team finished with 0 goals; super rosca = all team stats 0 | derived in views |
+| Q2 | ANSWERED: rosca = team finished with 0 goals; super rosca = all stats 0 for everyone on the team. Both tracked for the team and for each player on it, never from one player's own zeros (BR-METRICS-2, 2b) | derived in views |
 | Q3 | Timezone / meaning of dates in legacy rows (date only or datetime?) | session date only |
 | Q4 | What does legacy `matches.outcome` mean and whose perspective ("myStats" = whose)? | ignored; `--me` flag |
 | Q5 | Are teams fixed named squads with stable rosters, or ad-hoc names each week? | ad-hoc; rosters derived |
@@ -132,6 +132,25 @@ Existing: `POST/GET /matches`, `GET /matches/{id}`, `GET/POST /players`, `GET /s
 | Q13 | How is "led at some point" captured: ask on the entry form (checkbox), read from screenshot, or later from replay data? | form checkbox |
 | Q14 | Week starts Monday (ISO). OK, and are quarters calendar quarters? | yes / yes |
 | Q11 | Backup target: iCloud/Drive folder, NAS, or cloud bucket? | local `./backups` |
+| Q18 | ANSWERED: legacy team names that are only a lineup ("Rafa Marino Hugo") are treated as unnamed teams, identified by roster | importer `is_lineup_label`; 593 team sides are roster-identified |
+| Q19 | Define the ambiguous records: Si si ya te vimos (fewest wins in a session? minimum matches?), Caliente (streak or per session?), Cruz Azul and Tournament Champion (what counts as a runner-up / a tournament?) | records marked NEEDS_DEFINITION |
+| Q21 | ANSWERED: fill the gaps from the SQL Server backup as lightweight matches (source LEGACY_SQLSERVER: sides by order, points and shots 0) and import the missing session | `migration/import_sqlserver_gap.py` |
+| Q22 | 44 logo files belong to teams unknown to the matches (Ramones, Los Guzman, Mujerzuelas...) or spelled differently (ChivaAlada, Microbuseeros, Vendpatrias del America...). Create the missing teams with their logos, and which spellings map to which team? | `--create-missing` |
+| Q23 | ANSWERED: rename dates are unknown, so a pseudo-random past date inside each team's match range is used (placeholder, reproducible seed) | `migration/apply_former_names.py`; give real dates to replace them |
+| Q20 | Todo terreno: total goals of both teams in a 4v4, or one team's goals? | record rule BR-RECORDS-4 assumes total |
+
+### Skills, logos and records tasks
+| ID | Task | Status |
+|---|---|---|
+| SK-1 | Skills, ratings, player logos and records in the schema, API and conformance suite | DONE |
+| SK-2 | Load the skill grades and the old record sheet with `migration/seed_profile_data.py` | DONE |
+| SK-3 | Radar chart and player card in the web UI | TODO (after F-1) |
+| SK-4 | Capture match duration to derive "Que siga la fiesta" | TODO |
+| SRC-1 | Restore and analyse the SQL Server backup; save its stored procedures under `legacy/sql` | DONE |
+| SRC-2 | Import team logos from the Drive folder (`import_team_logos.py`) | DONE (44 files pending Q22) |
+| SRC-3 | Reconcile the SQL Server rows with SQLite and import the missing matches and session | DONE (`import_sqlserver_gap.py`) |
+| SRC-4 | Port the useful stored procedures to API endpoints or views (streak by player, totals by year, duels, comparisons) | TODO |
+| SK-5 | Apply the session-day rule (BR-SESSION-1) in screenshot and replay capture | TODO |
 
 ## 8. Suggested order for the first sprint
 1. You: P1-1 (profile real DB), answer Q1-Q6.

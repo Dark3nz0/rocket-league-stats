@@ -29,3 +29,17 @@ Rules
 
 ## How the migration finds the data
 `migration/profile_sqlite.py` and `migration/migrate_sqlite_to_pg.py` default to `legacy/data/rocket_ia.db`. Pass `--sqlite <path>` (or the path as first argument to the profiler) to use another file.
+
+## SQL Server backup `data/backuptournament20261204` (git-ignored)
+Native SQL Server backup of another project (database `Tournament`, up to 2026-12-03); its stored procedures are in `sql/tournament_stored_procedures.sql`. To open it on Apple Silicon, SQL Server needs x86 emulation that the default Colima VM cannot do, so use a second Colima profile with Rosetta:
+```sh
+colima start mssql --vm-type vz --vz-rosetta --cpu 4 --memory 6 --disk 20
+docker --context colima-mssql run -d --name rl_mssql --platform linux/amd64 -e ACCEPT_EULA=Y \
+  -e MSSQL_SA_PASSWORD='<strong password>' -p 1434:1433 -v "$PWD/legacy/data:/bak:ro" mcr.microsoft.com/mssql/server:2022-latest
+docker --context colima-mssql exec rl_mssql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P '<password>' \
+  -Q "RESTORE DATABASE Tournament FROM DISK='/bak/backuptournament20261204' WITH MOVE 'Tournament' TO '/var/opt/mssql/data/Tournament.mdf', MOVE 'Tournament_log' TO '/var/opt/mssql/data/Tournament_log.ldf', REPLACE"
+colima stop mssql        # when done; the main profile and its containers are untouched
+```
+What it contains and how it compares to the other sources: [docs/REAL-DATA-FINDINGS.md](../docs/REAL-DATA-FINDINGS.md).
+
+Export the tables to CSV for the importer (`migration/import_sqlserver_gap.py` reads `legacy/data/mssql/`): `migration/export_sqlserver.sh colima-mssql rl_mssql '<password>'`.

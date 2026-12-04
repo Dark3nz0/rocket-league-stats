@@ -47,8 +47,8 @@ Nobody types these in; they are calculated from the matches.
 | Win rate | Wins divided by matches played |
 | Points (score), Goals, Assists, Saves, Shots | Totals and averages per match, per player and per team; shooting % (goals per shot) |
 | Autogoals | Own goals |
-| **Rosca** (donut) | A team finished with 0 goals |
-| **Super rosca** | A team finished with 0 in every stat shown on the end screen |
+| **Rosca** (donut) | A team finished with 0 goals; the team and every player on it get the rosca (one player at 0 goals on a team that scored is not a rosca) |
+| **Super rosca** | Everyone on a team finished with 0 in every stat shown on the end screen; the team and every player on it get it |
 | **Mazapan** | The team that was winning at some point and ended up losing. Entered by hand, shown as "mazapan" in the UI |
 | Comeback win | The opposite of mazapan: won after the rival had led **(needs input)** |
 | MVP count | Times chosen MVP |
@@ -99,6 +99,11 @@ Weeks, quarters and years also come with the **difference against the previous p
 
 **Data health (for maintainers)**
 - Teams missing a Logo or Scene, matches missing the "was ahead" information, images that could not be found, history of recent edits
+
+### Skills, player logos and the record wall
+- **Skill radar** per player: nine skills graded 0 to 5 (Fundamentos, Precisión, Vuelo, Demolición, Defensa, Definición, Cazagoleo, Vendepatriotismo, Asistencias), with the history so you can see who improved.
+- **Player card**: representative logo (it can change), skills, totals, titles.
+- **Record wall**: the 26 named records (As, Rompe Redes, Presumido, Traidor, Just Win Baby, Voodoo People, Champion...). Sixteen are computed from the matches and show who holds them today next to the old sheet value; two need a rule decided first; eight (Bumper, Kill them all, Estas ahi?, Que siga la fiesta, Venado, Lentiña, Precoz, The Shadow) cannot be computed because the data is not captured yet, so they are kept by hand.
 
 ## 5. Later (not planned yet)
 - Full replay-file statistics (possession, idle time, air goals, boost...) as a late version; the design leaves room for it

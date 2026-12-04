@@ -111,7 +111,15 @@ Check it works:
 curl -s localhost:8080/api/v1/stats/players          # [] on an empty DB
 open http://localhost:8080/swagger-ui.html           # xdg-open on Linux
 ```
-Full stack in containers instead: `docker compose up --build -d`.
+Full stack in containers instead: `docker compose up -d --build` (verified on macOS with Colima: db, backup and backend all come up; the API answers on :8080).
+
+Smoke test of the containerized stack:
+```sh
+docker compose ps                                      # db healthy, backend running
+curl -s localhost:8080/actuator/health || curl -s localhost:8080/api/v1/stats/players
+BASE_URL=http://localhost:8080 behave conformance/features   # 52 scenarios pass
+```
+Conformance scenarios leave test data behind: before importing real data run `docker compose down -v && docker compose up -d --build`.
 
 ### Run the conformance suite (BDD)
 Black-box tests of the REST behaviour; they only need a running API. See [../conformance/README.md](../conformance/README.md).
@@ -142,7 +150,7 @@ python migrate_sqlite_to_pg.py --dry-run
 ### Common problems
 | Symptom | Fix |
 |---|---|
-| `port 5432 already in use` | stop local Postgres (`sudo systemctl stop postgresql` / `brew services stop postgresql`) or change the port mapping in `docker-compose.yml` |
+| `port 5432 already in use` or `role "rl_admin" does not exist` (a local Postgres answers instead of the container) | set `POSTGRES_HOST_PORT=5433` in `.env` and connect to that port; or stop local Postgres (`sudo systemctl stop postgresql` / `brew services stop postgresql`) or change the port mapping in `docker-compose.yml` |
 | `permission denied` on docker socket | you skipped the `usermod -aG docker` step or did not re-login |
 | `Cannot connect to the Docker daemon` | the runtime is not running: `colima start` (Colima) or open Docker Desktop / start the service |
 | `docker: command not found` or `docker: 'compose' is not a docker command` | the runtime is installed but not the CLI or Compose plugin: `brew install docker docker-compose` and the `ln -sfn` step above (Colima) |

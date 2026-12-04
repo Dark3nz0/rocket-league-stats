@@ -13,6 +13,7 @@ automatic capture are next (see the [roadmap](docs/ROADMAP.md)).
 - Every player in every match: points, goals, assists, saves, shots, own goals, MVP (bots tracked individually, outside teams)
 - Teams with several names and logos over time (a logo and a scene), including teams nobody has named yet
 - Finals ("la final final"): the winner is crowned, named and given a logo, with finals-only statistics
+- Player skill grades (nine skills, 0 to 5, with history), player logos over time, and a wall of records (computed where the data allows, hand-entered otherwise)
 - A change log of every edit
 
 More detail and the dashboards this enables: [docs/SHOWCASE.md](docs/SHOWCASE.md).
@@ -57,6 +58,7 @@ python profile_sqlite.py                                   # look at the real da
 python migrate_sqlite_to_pg.py --dry-run --me <your player name>
 python migrate_sqlite_to_pg.py --me <your player name>
 ```
+Optional inputs, all git-ignored in `legacy/data/`: `names_hint.json` (spelling cleanup, not a source of truth), `champions_sheet.json` (title list, the sheet wins) and `profile_seed.json` (skill grades and the old record sheet, loaded with `python seed_profile_data.py`).
 The report lists anything that did not reconcile with the old summary tables, and `migration/out/etl_issues.csv` lists every row that needs a decision.
 
 ## Documentation

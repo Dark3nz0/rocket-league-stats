@@ -68,7 +68,8 @@ A frontend only depends on `spec/openapi.json`: generate its API client from tha
 
 ### Derived metrics `@BR-METRICS`
 - BR-METRICS-1 `winner` is `BLUE`, `ORANGE` or `DRAW`, from the scores only.
-- BR-METRICS-2 Rosca: a team finished with 0 goals and the rival scored. Super rosca: the sum of points, goals, assists, saves and shots of the team's players is 0.
+- BR-METRICS-2 **Rosca** (donut): the whole team finished with 0 goals while the rival scored. It is tracked at team level and at player level: every player on that team gets the rosca. A player with 0 goals on a team that scored has no rosca.
+- BR-METRICS-2b **Super rosca**: every player on the team (bots included) shows 0 in points, goals, assists, saves and shots on the end screen. It is tracked at team level and at player level: every player on that team gets it. A player at 0 on a team where anyone has a stat has no super rosca.
 - BR-METRICS-3 Mazapan is **entered by hand** (`blueLed`, `orangeLed`: was ahead at some point; null = unknown). `mazapanSide` is the side that led and lost. It is never inferred from the score.
 - BR-METRICS-4 The winner cannot be sent with its led flag `false`; that is 400. A comeback win is a win where the rival led.
 - BR-METRICS-5 A draw counts as neither win nor loss.
@@ -133,3 +134,21 @@ Port 8080, base path `/api/v1`, OpenAPI document at `/v3/api-docs`.
 - **More logic in the database** (e.g. a `fn_ingest_match(jsonb)` that validates, resolves teams and crowns): shrinks section 3 to almost nothing and makes a new implementation mostly HTTP plumbing, at the cost of SQL-heavy code. Worth deciding before a second implementation is written. See ADR 0002.
 - **Second reference implementation** (e.g. FastAPI or .NET) in CI, to prove the claim continuously. Cheap once the suite is green on one.
 - **Contract tests for the frontend** against a mock server generated from `spec/openapi.json`.
+
+
+### Sessions `@BR-SESSION`
+- BR-SESSION-1 A session is one Thursday night (about 22:30 to 01:30 Friday, Mexico City time). A match belongs to the session day of its local start time minus 6 hours, so matches after midnight count for Thursday. `played_on` stores that session day. (Implemented by the importer today; screenshot and replay capture must apply the same rule.)
+
+### Player skills `@BR-SKILLS`
+- BR-SKILLS-1 Nine skills exist: Fundamentos, Precisión, Vuelo, Demolición, Defensa, Definición, Cazagoleo, Vendepatriotismo, Asistencias (`GET /api/v1/skills`).
+- BR-SKILLS-2 A grade is an integer from 0 to 5 given on a date. Grading the same skill on the same date again replaces it; a later date adds history. The current grade is the latest one.
+- BR-SKILLS-3 An unknown skill or a grade outside 0..5 is 400. Bots are not graded by convention but the API does not forbid it.
+
+### Player logos `@BR-PLAYER-LOGO`
+- BR-PLAYER-LOGO-1 A player has a representative logo that changes over time. Adding a logo of the same kind closes the open one on that day; the old one stays in the history. Periods of one kind never overlap. Image source rules are the same as team logos (asset or link).
+
+### Records `@BR-RECORDS`
+- BR-RECORDS-1 Every record has a source: `DERIVED` (computed from match data), `NEEDS_DEFINITION` (data exists, the rule is ambiguous) or `NEEDS_DATA` (not captured today: collisions, demolitions, ping, match length, goal speed).
+- BR-RECORDS-2 A derived record lists its current holders (ties give several) over humans only; bots never hold records.
+- BR-RECORDS-3 Hand-entered claims can be added to any record and are kept as history. For derived records they are the old claim to compare with; for the other two sources they are the only value.
+- BR-RECORDS-4 "In a session" means per session day (BR-SESSION-1). "Goles 2x2/3x3/4x4" are total goals of both teams in one match of that mode.
