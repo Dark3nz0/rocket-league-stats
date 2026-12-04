@@ -4,7 +4,8 @@
 
 File names: "<Player>.<ext>" -> LOGO, "<Player> Bio.<ext>" -> LOGO_ALT (assumption: the Bio picture is the alternate).
 Short names map to players via the `player_logo_names` hint (default: Pp->Pepe, Vic->Vict0r03, Ozz->KraneOzz is NOT
-assumed; unknown names are listed). Each file becomes a URL asset; nothing is downloaded.
+assumed; unknown names are listed). If the player already has a logo of that kind, the file is stored as the older one (placeholder end date).
+Each file becomes a URL asset; nothing is downloaded.
 """
 import argparse
 import json
@@ -16,6 +17,7 @@ import psycopg2
 from import_team_logos import list_folder
 from migrate_sqlite_to_pg import DEFAULT_DSN, DEFAULT_SQLITE
 
+OLD_UNTIL = "2025-01-01"   # placeholder: nobody tracked when the logo changed
 DEFAULT_NAMES = {"pp": "Pepe", "vic": "Vict0r03"}
 NAME_RE = re.compile(r"^(.+?)(?: (Bio))?\.\w+$", re.I)
 
@@ -49,11 +51,19 @@ def main():
                        ON CONFLICT (provider_code, storage_key) DO UPDATE SET storage_key = EXCLUDED.storage_key
                        RETURNING id""", (f"https://drive.google.com/uc?export=view&id={fid}",))
         aid = cur.fetchone()[0]
-        cur.execute("SELECT 1 FROM player_logos WHERE player_id=%s AND kind_code=%s", (row[0], kind))
-        if cur.fetchone():
+        cur.execute("SELECT asset_id FROM player_logos WHERE player_id=%s AND kind_code=%s", (row[0], kind))
+        have = cur.fetchall()
+        if any(r[0] == aid for r in have):
             continue
-        cur.execute("INSERT INTO player_logos (player_id, kind_code, asset_id, description) VALUES (%s,%s,%s,%s)",
-                    (row[0], kind, aid, fname))
+        if have:
+            # the player already has one of this kind: the file becomes the OLD logo, ending on a placeholder date
+            cur.execute("UPDATE player_logos SET valid_from = %s WHERE player_id=%s AND kind_code=%s "
+                        "AND valid_from IS NULL AND valid_to IS NULL", (OLD_UNTIL, row[0], kind))
+            cur.execute("INSERT INTO player_logos (player_id, kind_code, asset_id, description, valid_to) "
+                        "VALUES (%s,%s,%s,%s,%s)", (row[0], kind, aid, fname, OLD_UNTIL))
+        else:
+            cur.execute("INSERT INTO player_logos (player_id, kind_code, asset_id, description) VALUES (%s,%s,%s,%s)",
+                        (row[0], kind, aid, fname))
         added += 1
     pg.commit()
     print(f"player logos added: {added}")
