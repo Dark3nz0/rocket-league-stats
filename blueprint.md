@@ -1,3 +1,5 @@
+> **Note:** the code listings that used to be in sections 5-7 now live as real files (`docker-compose.yml`, `backend/`, `migration/`) and were corrected; see `docs/REVIEW.md`. The task plan is `docs/TASKS.md`. Sections 5-7 below are the original, outdated drafts kept for history.
+
 # Engineering Blueprint
 
 # Detailed Architectural Plans & Technical Implementation

@@ -1,0 +1,162 @@
+# Contributor Setup Guide (Unix / Linux / macOS)
+
+Goal: from a clean machine to a running stack (Postgres + API) and a passing build.
+Commands are given for Debian/Ubuntu (`apt`) and macOS (`brew`). Other distros: use the equivalent package names.
+
+Before starting, pick a task from [TASKS.md](TASKS.md), one PR per task.
+
+---
+
+## 1. Must-have tools
+
+| Tool | Version | Used for |
+|---|---|---|
+| Git | any recent | source control |
+| JDK | **21** | build/run the backend |
+| Maven | 3.9+ | build (`mvn`) |
+| Docker + Compose v2 | recent | Postgres, backup sidecar, full stack |
+| PostgreSQL client (`psql`) | 16 | inspect/restore the DB (server runs in Docker) |
+| Python | 3.11+ | legacy SQLite migration scripts (`migration/`) |
+| curl | any | quick API calls |
+
+### Git
+```sh
+sudo apt update && sudo apt install -y git      # Debian/Ubuntu
+brew install git                                 # macOS
+git --version
+```
+
+### Java 21 + Maven
+SDKMAN is the easiest way and avoids system conflicts:
+```sh
+curl -s "https://get.sdkman.io" | bash
+source ~/.sdkman/bin/sdkman-init.sh
+sdk install java 21-tem          # Temurin 21 (pick the latest 21.x)
+sdk install maven
+java -version                    # must print 21
+mvn -version
+```
+Alternatives: `sudo apt install -y openjdk-21-jdk maven` or `brew install openjdk@21 maven`
+(on macOS, follow the brew caveat to link the JDK onto your `PATH`).
+
+### Docker + Compose
+- **Linux:** follow https://docs.docker.com/engine/install/ for your distro, then allow your user without sudo:
+  ```sh
+  sudo usermod -aG docker "$USER"   # log out and back in afterwards
+  ```
+- **macOS:** `brew install --cask docker` (Docker Desktop) or use Colima: `brew install colima docker docker-compose && colima start`.
+```sh
+docker --version
+docker compose version
+docker run --rm hello-world
+```
+
+### PostgreSQL client (server comes from Docker)
+```sh
+sudo apt install -y postgresql-client            # Debian/Ubuntu
+brew install libpq && brew link --force libpq    # macOS
+psql --version
+```
+You do not need a local Postgres server; `docker compose` provides PostgreSQL 16.
+If you prefer one outside Docker, install PostgreSQL 16 and create the DB/user from `.env.example`.
+
+### Python 3.11+
+```sh
+sudo apt install -y python3 python3-venv python3-pip   # Debian/Ubuntu
+brew install python                                      # macOS
+python3 --version
+```
+
+### curl
+```sh
+sudo apt install -y curl        # usually preinstalled
+brew install curl
+```
+
+### Clone and verify the whole setup
+```sh
+git clone git@github.com:Dark3nz0/rocket-league-stats.git
+cd rocket-league-stats
+cp .env.example .env                              # edit passwords if you like
+docker compose up -d db                           # wait until healthy
+docker compose ps
+
+cd backend
+mvn verify                                        # build + tests
+SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/rocket_league \
+  mvn spring-boot:run                             # Flyway applies V1 on startup
+```
+Check it works:
+```sh
+curl -s localhost:8080/api/v1/stats/players          # [] on an empty DB
+open http://localhost:8080/swagger-ui.html           # xdg-open on Linux
+```
+Full stack in containers instead: `docker compose up --build -d`.
+
+### Database access from the terminal
+```sh
+psql "postgresql://rl_admin:changeme_local@localhost:5432/rocket_league"
+\dt        -- tables
+\dv        -- views (v_player_totals, v_match_results, ...)
+```
+
+### Legacy data migration (only if you own `rocket_ia.db`)
+```sh
+cd migration
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+python profile_sqlite.py rocket_ia.db
+python migrate_sqlite_to_pg.py --dry-run
+```
+`rocket_ia.db` is git-ignored: never commit it.
+
+### Common problems
+| Symptom | Fix |
+|---|---|
+| `port 5432 already in use` | stop local Postgres (`sudo systemctl stop postgresql` / `brew services stop postgresql`) or change the port mapping in `docker-compose.yml` |
+| `permission denied` on docker socket | you skipped the `usermod -aG docker` step or did not re-login |
+| `release version 21 not supported` | Maven is using an older JDK; check `mvn -version` and `JAVA_HOME` |
+| Flyway checksum error after pulling | never edit an applied migration; reset local DB: `docker compose down -v && docker compose up -d db` |
+| Apple Silicon image errors | images are multi-arch; make sure Docker/Colima is the arm64 build, not Rosetta-only |
+
+---
+
+## 2. Related tools (pick what you prefer, none is mandatory)
+
+### API client (to try endpoints)
+Any of these works with the OpenAPI spec at `http://localhost:8080/v3/api-docs`:
+- **Bruno** (git-friendly, offline, collections stored as files): https://www.usebruno.com. Linux: AppImage/snap/deb from the site; macOS: `brew install --cask bruno`.
+- Postman, Insomnia, Hoppscotch, HTTPie (`pipx install httpie`), VS Code REST Client, or plain curl.
+- Swagger UI at `/swagger-ui.html` needs no install.
+
+If you share a Bruno collection, put it in `docs/api-collections/` and keep secrets out of it.
+
+### Database visualizer
+- **DBeaver Community** (free, any OS): `brew install --cask dbeaver-community`, or the Linux package/snap/flatpak.
+- pgAdmin, DataGrip (paid), TablePlus, Beekeeper Studio, VS Code PostgreSQL extensions.
+- Connection: host `localhost`, port `5432`, db `rocket_league`, user/password from your `.env`.
+- Handy for reading the ER diagram: in DBeaver right-click the schema > View Diagram.
+
+### IDE / editor
+IntelliJ IDEA (Community is enough), VS Code with the Java Extension Pack, or Eclipse. Let the IDE import `backend/pom.xml` as a Maven project.
+
+### Quality and productivity
+- `jq` for reading JSON in the terminal: `sudo apt install jq` / `brew install jq`.
+- `pre-commit`, `shellcheck`, `ruff` or `black` for Python in `migration/`.
+- `sqlite3` CLI (and DB Browser for SQLite) to look at the legacy `rocket_ia.db`.
+- `gh` (GitHub CLI) for PRs: https://cli.github.com.
+- Testcontainers needs only Docker; no extra install.
+
+### Later phases (not needed today)
+- Node.js 20+ and a package manager (npm/pnpm) for `frontend/`.
+- Tesseract or access to a vision-LLM API for screenshot extraction (phase 3).
+- BakkesMod (Windows, with Rocket League) for replay capture (phase 4).
+- Raspberry Pi / cloud CLI tools for deployment experiments.
+
+---
+
+## 3. Working agreements
+- Branch names: `feat/<task-id>-short-name` (e.g. `feat/a-4-player-profile`).
+- Never edit an existing Flyway migration; add `V2__...sql`.
+- API change = update DTOs, check `/v3/api-docs`, mention it in the PR so frontend can regenerate types.
+- Do not commit `.env`, `*.db`, backups, or uploaded images.

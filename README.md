@@ -15,22 +15,31 @@ This platform replaces a manual Thursday-night Rocket League tracking workflow w
 * **3NF Normalization:** Replaces static summary tables and raw JSON blobs with normalized SQL schema and dynamic window-function analytics.  
 * **Multi-Arch Support:** Docker stack configured for both linux/amd64 and linux/arm64 (Apple Silicon / Raspberry Pi / Cloud).
 
-## 2\. Repository Structure Summary
+## 2. Repository Structure
 
 ```
-rocket-league-tracker/
-├── docker-compose.yml               # Multi-arch stack (Postgres + Spring Boot + Backup sidecar)
-├── .env.example                     # Environment template
-├── README.md                        # Quick-start guide
-├── backups/                         # Daily pg_dump volume mount
-├── backend/                         # Java 21 + Spring Boot REST API
-├── migration/                       # Legacy SQLite ETL scripts
-└── frontend/                        # React + TypeScript + Tailwind SPA
+rocket-league-stats/
+├── docker-compose.yml       # Postgres + backup sidecar + backend
+├── .env.example
+├── backend/                 # Spring Boot 3.3 / Java 21 REST API, Flyway migrations in src/main/resources/db/migration
+├── migration/               # profile_sqlite.py + migrate_sqlite_to_pg.py (legacy SQLite -> Postgres)
+├── docs/                    # TASKS.md (plan), REVIEW.md (blueprint review findings)
+├── backups/                 # pg_dump output (git-ignored)
+├── blueprint.md             # original architecture notes (code now lives in the folders above)
+└── rocket_ia.db.sql         # legacy SQLite schema (reference)
 ```
 
-## 3\. Contributor Quick-Start Guide
+## 3. Quick start
 
-1. **Clone & Setup Environment:** Copy `.env.example` to `.env`.  
-2. **Start Services:** Run `docker compose up -d db db-backup backend`.  
-3. **Run Migration:** Place `rocket_ia.db` in `migration/` and run `python migrate_sqlite_to_pg.py`.  
-4. **Access API Docs:** Open `http://localhost:8080/swagger-ui.html` in your browser.
+```sh
+cp .env.example .env
+docker compose up -d db db-backup backend       # API: http://localhost:8080/swagger-ui.html
+
+# one-time legacy migration (rocket_ia.db is git-ignored; place it in migration/)
+cd migration && pip install -r requirements.txt
+python profile_sqlite.py rocket_ia.db            # inspect real data first
+python migrate_sqlite_to_pg.py --dry-run --me <your player name>
+python migrate_sqlite_to_pg.py --me <your player name>
+```
+
+Contributor setup: [docs/CONTRIBUTING-SETUP.md](docs/CONTRIBUTING-SETUP.md). Plan and open decisions: [docs/TASKS.md](docs/TASKS.md). Review of the original blueprint: [docs/REVIEW.md](docs/REVIEW.md).

@@ -1,0 +1,57 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: rl_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-rocket_league}
+      POSTGRES_USER: ${POSTGRES_USER:-rl_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme_local}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-rl_admin} -d ${POSTGRES_DB:-rocket_league}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  db-backup:
+    image: prodrigestivill/postgres-backup-local:16-alpine
+    container_name: rl_pg_backup
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_DB: ${POSTGRES_DB:-rocket_league}
+      POSTGRES_USER: ${POSTGRES_USER:-rl_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme_local}
+      SCHEDULE: "@daily"
+      BACKUP_KEEP_DAYS: 30
+    volumes:
+      - ./backups:/backups
+
+  backend:
+    build: ./backend
+    container_name: rl_backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-rocket_league}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-rl_admin}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-changeme_local}
+      APP_AUTH_ENABLED: ${APP_AUTH_ENABLED:-false}
+      APP_UPLOAD_DIR: /app/uploads
+    volumes:
+      - match_uploads:/app/uploads
+
+volumes:
+  pg_data:
+  match_uploads:

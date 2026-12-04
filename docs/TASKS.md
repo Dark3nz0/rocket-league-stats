@@ -1,0 +1,103 @@
+# Task Plan (for review)
+
+Rules: one task = one PR, ideally under a day. `Deps` lists task IDs that must be merged first.
+Tasks in the same phase with no shared deps can run in parallel. "AC" = acceptance criteria.
+Status legend: DONE = already in the repo (scaffold PR), TODO = open, ASK = blocked on a decision in section 4.
+
+## 1. Phase 0 - Repo foundation
+
+| ID | Task | Deps | AC | Status |
+|---|---|---|---|---|
+| P0-1 | Folder structure, compose, env template, gitignore | - | `docker compose config` valid | DONE |
+| P0-2 | V1 normalized schema | - | applies clean on PG16; views queryable | DONE |
+| P0-3 | Spring skeleton: entities, repos, ingestion port, controllers, stats query | P0-2 | `mvn package` passes; app boots, Flyway + Hibernate validate OK | DONE |
+| P0-4 | Run `docker compose up` on a Mac and fix whatever breaks (healthcheck, backend startup order, ports) | P0-1,3 | stack up from clean clone using README only | TODO |
+| P0-5 | CI: `mvn verify` on PR (GitHub Actions) + Python lint for migration | P0-3 | required check on `main` | TODO |
+| P0-6 | Branch protection + CODEOWNERS review per folder (`backend/`, `migration/`, `frontend/`) | - | rules active | TODO |
+
+## 2. Phase 1 - Data migration (backend MVP)
+
+| ID | Task | Deps | AC | Status |
+|---|---|---|---|---|
+| P1-1 | Profile the real `rocket_ia.db` with `profile_sqlite.py`; paste output in an issue | - | list of JSON shapes, modes, outcomes, date formats, name variants | TODO |
+| P1-2 | Adjust ETL parser to the real shapes found in P1-1 | P1-1 | `--dry-run` exits 0 or every mismatch explained | TODO |
+| P1-3 | Resolve every row in `etl_issues.csv` (fix data or add rule) | P1-2 | issues file empty or each line accepted in writing | TODO |
+| P1-4 | Decide ASK items Q1-Q6 and encode them (tie/streak rule, rosca definition, timezone, outcome meaning, "me") | P1-1 | decisions in `docs/DECISIONS.md` | ASK |
+| P1-5 | Real migration run + backup of the SQLite file + pg_dump snapshot | P1-3,P1-4 | reconciliation shows all players match | TODO |
+| P1-6 | Unit tests for ETL helpers (`parse_date`, `parse_player_entries`, `norm_side`) | - | pytest green in CI | TODO |
+| P1-7 | Seed `game_modes` from real data (V2 migration if needed) | P1-1 | modes table matches real modes | TODO |
+
+## 3. Phase 1 - REST API (contract first)
+
+Contract = OpenAPI at `/v3/api-docs`. Every endpoint task: DTOs + controller + test + docs.
+Existing: `POST/GET /matches`, `GET /matches/{id}`, `GET/POST /players`, `GET /stats/players`.
+
+| ID | Task | Deps | AC | Status |
+|---|---|---|---|---|
+| A-1 | Export `openapi.yaml` to `docs/api/` and add CI diff check (contract drift) | P0-5 | PR fails when contract changes unannounced | TODO |
+| A-2 | Testcontainers integration test base class (Postgres 16) | P0-5 | one test boots context + Flyway | TODO |
+| A-3 | `PUT /matches/{id}`, `DELETE /matches/{id}` | A-2 | tests incl. 404, stats recompute | TODO |
+| A-4 | `GET /players/{id}` profile + per-match history (paged) | A-2 | | TODO |
+| A-5 | `PUT /players/{id}` (rename, deactivate) with merge-duplicate-player helper | A-2 | merge moves all stats, no data loss | TODO |
+| A-6 | Teams endpoints: list, detail, `GET /stats/teams` (replaces historical_teams_*) | A-2 | numbers equal legacy table after migration | TODO |
+| A-7 | Championships endpoints: list, create (with roster), delete | A-2 | | TODO |
+| A-8 | Stats filters: by mode, championship-only, last N sessions, `GET /stats/players/{id}/head-to-head` | A-2 | | TODO |
+| A-9 | Session view: `GET /sessions` (matches grouped by `played_on`) + session summary | A-2 | Thursday night recap in one call | TODO |
+| A-10 | Custom "assumption" metrics: extension point `MetricDefinition` (SQL view + name + description) exposed via `GET /stats/metrics` | A-2,Q7 | add a metric without touching controllers | ASK |
+| A-11 | Error model: RFC 7807 everywhere, validation errors list fields | A-2 | | TODO |
+| A-12 | Image upload `POST /matches/{id}/image` (local dir, size/type limits) | A-2 | file stored under `APP_UPLOAD_DIR`, URL saved | TODO |
+| A-13 | Actuator health + readiness for compose and future Pi/cloud | P0-4 | `/actuator/health` used by compose | TODO |
+
+## 4. Phase 2 - Web dashboards (starts after A-1 so types can be generated)
+
+| ID | Task | Deps | Status |
+|---|---|---|---|
+| F-1 | `frontend/` scaffold (React + TS + Vite), generate API client from OpenAPI | A-1 | TODO |
+| F-2 | Leaderboard page (all-time / year / range) | F-1 | TODO |
+| F-3 | Player profile page (trends, streaks) | F-1,A-4 | TODO |
+| F-4 | Quick-entry form (roster preload, auto winner, auto rosca w/ override) | F-1 | TODO |
+| F-5 | Match feed with notes and image (review mode) | F-1,A-12 | TODO |
+| F-6 | Team and championship pages | F-1,A-6,A-7 | TODO |
+| F-7 | Nginx container + compose service | F-2 | TODO |
+
+## 5. Phase 3 - Screenshot capture
+
+| ID | Task | Deps | Status |
+|---|---|---|---|
+| C-1 | `POST /uploads/pending`, list, discard (table already exists) | A-12 | TODO |
+| C-2 | `ScoreboardExtractor` interface + fake implementation for tests | C-1 | TODO |
+| C-3 | First real extractor (vision LLM or local OCR) - choose via Q8 | C-2 | ASK |
+| C-4 | Side-by-side verify/approve UI -> `MatchIngestionPort` | C-1,F-1 | TODO |
+| C-5 | Extraction accuracy test set (20 real screenshots with expected JSON) | C-2 | TODO |
+
+## 6. Phase 4 - Later (ports only; no work until needed)
+
+| ID | Task | Deps | Status |
+|---|---|---|---|
+| L-1 | `ExternalReplaySource` port + `POST /ports/external-replay` stub (BakkesMod / Ballchasing) | A-2 | TODO |
+| L-2 | Auth: JWT login, user admin, enforce roles (`user_roles` exists) | A-2 | TODO |
+| L-3 | Backups: restore drill documented and tested; off-machine copy | P0-4 | TODO |
+| L-4 | Raspberry Pi / cloud deployment guide (multi-arch images, `buildx`) | P0-4 | TODO |
+| L-5 | Mobile client spike against OpenAPI | A-1 | TODO |
+
+## 7. Decisions needed from you
+
+| # | Question | Default used now |
+|---|---|---|
+| Q1 | Does a draw break a win/loss streak? | Yes (draw breaks both) |
+| Q2 | Exact definition of "rosca" (`points == 0` only?) | `points == 0`, overridable |
+| Q3 | Timezone / meaning of dates in legacy rows (date only or datetime?) | session date only |
+| Q4 | What does legacy `matches.outcome` mean and whose perspective ("myStats" = whose)? | ignored; `--me` flag |
+| Q5 | Are teams fixed named squads with stable rosters, or ad-hoc names each week? | ad-hoc; rosters derived |
+| Q6 | Should championship matches count in normal leaderboards? | yes |
+| Q7 | Which "assumption" metrics exist today (send formulas / the sheet columns)? | none implemented beyond roscas/own goals |
+| Q8 | Screenshot reading: paid vision LLM API vs fully local OCR (privacy/cost)? | undecided |
+| Q9 | Who are the contributors and who owns which area (for CODEOWNERS)? | all `@Dark3nz0` |
+| Q10 | Is `rocket_ia.db` safe to commit to a private repo, or keep it out of git (current: ignored)? | ignored |
+| Q11 | Backup target: iCloud/Drive folder, NAS, or cloud bucket? | local `./backups` |
+
+## 8. Suggested order for the first sprint
+1. You: P1-1 (profile real DB), answer Q1-Q6.
+2. Parallel: P0-4 (compose smoke test), P0-5 (CI), P1-6 (ETL unit tests), A-2 (test base).
+3. Then P1-2 -> P1-3 -> P1-5.
+4. After A-1 lands, frontend work can fork off independently.

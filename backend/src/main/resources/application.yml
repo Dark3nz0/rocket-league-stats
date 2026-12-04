@@ -1,0 +1,23 @@
+spring:
+  application:
+    name: rocket-league-tracker
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/rocket_league}
+    username: ${SPRING_DATASOURCE_USERNAME:rl_admin}
+    password: ${SPRING_DATASOURCE_PASSWORD:changeme_local}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+app:
+  auth:
+    enabled: ${APP_AUTH_ENABLED:false}
+  upload-dir: ${APP_UPLOAD_DIR:./uploads}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
