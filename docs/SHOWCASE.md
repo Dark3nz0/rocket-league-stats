@@ -20,16 +20,21 @@ Items marked **(needs input)** work only if that extra information is captured w
 
 **Players**
 - Name, platform, active or retired
+- Skill grades, a representative logo (with an alternate and older ones) and record claims
 
 **Teams**
 - Any number of **names over time**: each name has the dates it was used, so old matches still show the name the team had that night
-- Any number of **logos over time**, of two kinds: the team **Logo** and the **Scene** (scenario). The system warns when a team is missing one of the two
+- Any number of **logos over time**, of two main kinds: the team **Logo** and the **Scene** (scenario), each with an alternate (second) version. The system warns when a team is missing a Logo or a Scene
+- Former names (with placeholder dates until the real ones are known) and teams that exist only on paper, with their declared members
 - Roster of every match (who played for whom)
 
 **Finals and championships**
 - The winner of the final is crowned automatically: title, date, the players on that team and the final match
 - If the winning team has no name yet, the system asks for one (and a logo and a scene) at that moment. It is only asked once
 - Teams without a name still exist: any player combination that has played together is tracked and shown by its players ("Ana / Cy") until it is named
+
+**Side tournaments**
+- One-day fun tournaments (1v1, pairs, teams, free for all): name, formats, Challonge link, who ran it, rules and logo. They do not track stats, so they are not part of any ranking
 
 **Images**
 - Logos and screenshots are not inside the database. Each one is a link or a file kept in a folder today (or a Google Drive link), and can be moved to cloud storage later without touching the match data
@@ -103,7 +108,7 @@ Weeks, quarters and years also come with the **difference against the previous p
 ### Skills, player logos and the record wall
 - **Skill radar** per player: nine skills graded 0 to 5 (Fundamentos, Precisión, Vuelo, Demolición, Defensa, Definición, Cazagoleo, Vendepatriotismo, Asistencias), with the history so you can see who improved.
 - **Player card**: representative logo (it can change), skills, totals, titles.
-- **Record wall**: the 26 named records (As, Rompe Redes, Presumido, Traidor, Just Win Baby, Voodoo People, Champion...). Sixteen are computed from the matches and show who holds them today next to the old sheet value; two need a rule decided first; eight (Bumper, Kill them all, Estas ahi?, Que siga la fiesta, Venado, Lentiña, Precoz, The Shadow) cannot be computed because the data is not captured yet, so they are kept by hand.
+- **Record wall**: the 26 named records (As, Rompe Redes, Presumido, Traidor, Just Win Baby, Voodoo People, Champion...). Fourteen are computed from the matches and show who holds them today next to the old sheet value; four need a rule decided first (Si si ya te vimos, Caliente, Cruz Azul, Tournament Champion); eight (Bumper, Kill them all, Estas ahi?, Que siga la fiesta, Venado, Lentiña, Precoz, The Shadow) cannot be computed because the data is not captured yet, so they are kept by hand.
 
 ## 5. Later (not planned yet)
 - Full replay-file statistics (possession, idle time, air goals, boost...) as a late version; the design leaves room for it

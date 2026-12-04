@@ -2,7 +2,7 @@
 
 Findings from reviewing the original draft `blueprint.md` (removed from the repo after this review; last present in commit f739bab: `git show f739bab:blueprint.md`) against `legacy/schema/rocket_ia.db.sql`. Each item says what was
 changed in the repo. Everything below was verified by running V1 + ETL + the Spring app on a
-local PostgreSQL 16 with a synthetic SQLite file (the real `rocket_ia.db` is not in the repo).
+local PostgreSQL 16 with a synthetic SQLite file (the real `rocket_ia.db` is not in the repo). It was later re-run against the real data: see [REAL-DATA-FINDINGS.md](REAL-DATA-FINDINGS.md).
 
 ## Schema (3NF)
 
@@ -11,7 +11,7 @@ local PostgreSQL 16 with a synthetic SQLite file (the real `rocket_ia.db` is not
 | S1 | `matches.winning_side` is derivable from the scores (transitive dependency, can drift) | Dropped. View `v_match_results` derives it. |
 | S2 | `mode` free text repeated on every row | `game_modes` lookup table |
 | S3 | `ingestion_source`, `role` free strings with CHECK | `ingestion_sources`, `roles` lookup tables |
-| S4 | `team_members` is not populated by anything and duplicates `match_player_stats` + team ids | Dropped. View `v_team_match_roster` derives it. |
+| S4 | `team_members` is not populated by anything and duplicates `match_player_stats` + team ids | Dropped. View `v_team_match_roster` derives it. Later a small `team_members` table came back for teams known only from a sheet and with no matches (declared members, humans only). |
 | S5 | `players.name` / `teams.name` unique is case sensitive ("Bob" and "bob" both allowed) | Unique index on `lower(name)` |
 | S6 | `played_at TIMESTAMPTZ` from a date-only legacy string forces an arbitrary timezone and can shift the Thursday session date | `played_on DATE` (session date) + optional `played_at` |
 | S7 | `match_player_stats.id` surrogate key plus `UNIQUE(match_id, player_id)` | Composite PK `(match_id, player_id)` |
@@ -28,12 +28,14 @@ local PostgreSQL 16 with a synthetic SQLite file (the real `rocket_ia.db` is not
 | R3 | Weekly / quarterly / yearly tracking with differences | `week_start / quarter_start / year_start` in every result view; `v_player_period_stats`, `v_team_period_stats`, and `*_period_diff` with `*_delta` columns vs the previous active period |
 | R4 | Championship weekly streaks and counts | `v_player_championship_weekly`, `v_player_championship_streaks`; counts in `v_player_totals`, `v_team_totals` |
 | R5 | Teams with several names over time | `teams` (identity) + `team_names` with `valid_from / valid_to`; exclusion constraints stop overlaps; `team_name_on(team, date)` gives the name at match date |
-| R6 | Several logos per team over time, at least LOGO + SCENE | `team_logos` + `logo_kinds`; period overlap blocked per kind; `v_team_logo_gaps` lists teams missing one |
+| R6 | Several logos per team over time, at least LOGO + SCENE | `team_logos` + `logo_kinds` (LOGO, SCENE and the alternates LOGO_ALT, SCENE_ALT); period overlap blocked per kind; `v_team_logo_gaps` lists teams missing LOGO or SCENE |
 | R7 | Track changes | `audit_log` + triggers on all core tables (before/after JSON, `changed_by` from `app.actor`) |
 | R8 | Images not stored in DB; local / Drive now, S3 later | `assets` (provider + key) + `storage_providers`; `AssetStorage` implementations (LOCAL, URL, S3 stub), `AssetMigrationService` and `POST /admin/assets/migrate` move rows between providers |
 | R10 | Final ("la final final"), crowning, unnamed teams, finals-only stats, manual mazapan | `matches.is_final` (renamed from `is_championship`; cannot be a draw); `ChampionshipService` crowns on ingest; teams resolved by roster when unnamed; `team_label()`; `v_team_final_stats`, `v_player_final_stats`, `v_champions_incomplete`; CHECK that the winner's manual `*_led` flag is not false |
 | R11 | Classic stats complete everywhere | points and shots were missing from several rollups, assists and shots from team rollups; added to player/team totals, periods (+delta), finals; leaderboard also returns averages and shooting % |
 | R12 | Bots as individuals outside teams | `players.is_bot`; roster view, labels, championship rosters, team stat sums ignore bots; `bots=` filter on rankings; ETL `--bot-re`; scenarios in `bots.feature` |
+| R13 | Rosca per player was misread as the player's own 0 goals | Corrected: a player gets a rosca or super rosca only when the whole team does (BR-METRICS-2, 2b); the views and scenarios were fixed |
+| R14 | Skills, player logos, record wall, side tournaments, session-day rule | Added after the review: tables `skills`, `player_skill_ratings`, `player_logos`, `record_definitions`, `record_entries`, `tournaments` (no stats); `played_on` is the local time minus 6 hours (BR-SESSION-1) |
 | R9 | Every record has a date | Business dates (`played_on`, `won_on`, `valid_from`, `match_date`) or `created_at`; stat rows inherit the match date through the views |
 
 Kept on purpose (not 3NF violations): `side` per player row (a fact of that
@@ -55,9 +57,7 @@ ETL reports `MULTIPLE_MVP` and the constraint is a commented line to enable in V
 | E9 | Championship rows had no link to the final match | Linked when exactly one candidate match exists, else issue `AMBIGUOUS_MATCH` |
 | E10 | `team_members` and tie handling absent | Ties stay `DRAW`; excluded from wins/losses |
 
-Known limits until the real file is profiled: date formats other than ISO are rejected
-(`BAD_DATE`); `rosca` assumed `points = 0` when absent from JSON; legacy `historical_*`
-tables may themselves be stale, so a mismatch is a question to answer, not always an ETL bug.
+The real file has been profiled and loaded (see REAL-DATA-FINDINGS.md). The legacy `historical_*` tables are stale, so a reconciliation mismatch is a question to answer, not always an ETL bug; the ETL exits with code 2 in that case and `load_all.sh` tolerates it. Later steps load the SQL Server gap, declared teams, former names and logos.
 
 ## Backend starter code
 
@@ -68,13 +68,13 @@ tables may themselves be stale, so a mismatch is a question to answer, not alway
 | B3 | Lombok on entities, `jakarta.transaction.Transactional` | Plain Java; Spring `@Transactional` |
 | B4 | Entities mapped dropped columns (`winning_side`, string `mode`) | Re-mapped to V1 |
 | B5 | No validation, duplicate players in one payload not rejected | Bean Validation + duplicate check; 409 on duplicate `externalMatchId` |
-| B6 | Streaks | Gaps-and-islands in `StatsQueryRepository`; a draw breaks a streak (confirm: see open question Q5) |
+| B6 | Streaks | Gaps-and-islands in `StatsQueryRepository`; a draw breaks a streak (open question Q1) |
 
 ## Blueprint and portability
 `db/migrations` (schema), `spec/openapi.json` (REST contract) and `conformance/` (BDD) define the system independently of Java/React; see BLUEPRINT.md and ADRs 0001-0002. The first run of the suite found three defects in the reference implementation, fixed in the same change: a draw returned `winner: null` (contract: `"DRAW"`), a crowned team came back with its old label, and listing matches by date range returned 500 (null date parameters).
 
 ## Not yet done / risks
-- Legacy team names are treated as separate teams: a renamed squad shows up as two teams until merged (task A-14).
+- Renamed squads are linked through former names (placeholder dates) but there is still no merge helper for two teams (task A-14); five names taken by two teams each are listed in TASKS (DQ-1).
 - `blue_led / orange_led` are unknown (NULL) for all legacy matches, so historic mazapans cannot be computed.
 - S3 provider is a stub; Drive "view" links cannot be copied to LOCAL (direct-download links can).
 - The conformance suite and OpenAPI check were run locally against the reference implementation (69 scenarios green). The GitHub workflow runs them on every PR and passes; making it a required check is task BP-2. No unit tests (Testcontainers needs Docker).

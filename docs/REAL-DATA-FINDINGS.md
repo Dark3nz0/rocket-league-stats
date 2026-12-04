@@ -25,7 +25,7 @@ Aggregates only, no personal names. Produced with `migration/profile_sqlite.py` 
 ## Dry run result (after ETL fixes)
 Fresh Docker DB, `--me <owner> --dry-run`: 1276 matches, 79 championships, 8240 player rows, 110 team sides identified by roster only. Issues: 234 LEGACY_IMAGE_NOT_URL, 16 FINAL_WITHOUT_CHAMPIONSHIP, 12 DUPLICATE_PLAYER_CONFLICT, 4 NO_PLAYER_STATS, 1 MULTIPLE_MVP.
 
-Full load (`migration/load_all.sh`, December 2026): 1276 SQLite matches plus 44 lightweight matches from the backup, 97 championships, 255 issues listed in `etl_issues.csv` (234 screenshot paths that are not URLs, 12 duplicate-player conflicts, 4 matches without player stats, 1 with two MVPs, 2 kept titles missing from the sheet, 1 sheet title without a final, 1 final without a title). The counts above are the first dry run.
+Full load (`migration/load_all.sh`, December 2026): 1276 SQLite matches plus 44 lightweight matches from the backup, 97 championships, 254 issues listed in `etl_issues.csv` (234 screenshot paths that are not URLs, 12 duplicate-player conflicts, 4 matches without player stats, 1 with two MVPs, 2 kept titles missing from the sheet, 1 sheet title without a final), 190 teams (104 named), 11 human and 35 bot players, 8457 player rows. The counts above are the first dry run.
 
 Reconciliation against the old summary tables: every player has more matches and wins in the migrated data than in the old summaries (the summaries are stale), and the legacy `roscas` are 2-3x higher than the derived team rosca (0 goals for the team). The old definition is probably per player (player with 0 goals): decide which one the dashboards use (Q2).
 
@@ -36,7 +36,7 @@ The optional alias/bot hint file `legacy/data/names_hint.json` (git-ignored, `--
 - **Session day:** the weekly finals fell on Fridays because the sessions run past midnight. The importer now uses local time minus 6 hours as the session day (BR-SESSION-1).
 - **Spelling variants** of six team names are merged using an optional `team_name_fixes` section of the hint file.
 - **Rosters:** 71 of 74 comparable teams have the same human lineup in the sheet and the matches; the other three differ only by a bot column or one player (to confirm).
-- **Lineup labels** ("Rafa Marino Hugo") used as team names are imported as unnamed teams (Q18 answered): 183 teams in total, 94 with a name.
+- **Lineup labels** ("Rafa Marino Hugo") used as team names are imported as unnamed teams (Q18 answered): 183 teams in total, 94 with a name in the first dry run (190 and 104 after the full load).
 - **2025-10-30:** crowned Aerial Power (Marino and Mayin, which beat the other side 3-0); added to the champions list by hand.
 - **2026-11-12:** confirmed as a final; Cirujanos AC (Pepe, Marino, Mayin, Ozz) beat Los Miserables 3-0 and is crowned, its first title (added by hand with the session date, the sheet had no entry).
 - **Record sheet:** the computed holders differ from the old sheet for every derived record because the sheet is older (new data broke most records) and for Cruz Azul and Tournament Champion because the meaning differs (Q19).
