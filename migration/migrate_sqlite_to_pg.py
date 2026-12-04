@@ -411,7 +411,7 @@ def migrate(sq, cur, args, issues):
         for col in ("j1", "j2", "j3", "j4"):
             if clean_name(row[col]):
                 cur.execute("INSERT INTO championship_roster VALUES (%s,%s) ON CONFLICT DO NOTHING",
-                            (res[0], lk.player(row[col])))
+                            (res[0], lk.player(*resolve_name(clean_name(row[col]), False, hint))))
 
     cur.execute("SELECT played_on, COUNT(*) FROM matches WHERE is_final GROUP BY played_on HAVING COUNT(*) > 1")
     for d, n in cur.fetchall():

@@ -7,7 +7,7 @@
 --
 -- Metric definitions (all derived in views, never stored):
 --   win / loss / draw   final score
---   rosca (donut)       team finished with 0 goals and the opponent scored
+--   rosca (donut)       0 goals in the match: a stat of a player (his goals = 0) and of a team (team goals = 0)
 --   super rosca         every stat of every player on the team is 0 on the end screen
 --   mazapan             team led at some point and still lost (needs matches.*_led flags)
 --   comeback win        won after the opponent had led (mirror of mazapan)
@@ -344,7 +344,8 @@ SELECT mps.player_id, pl.is_bot, mps.match_id, r.played_on, r.week_start, r.quar
        CASE WHEN r.winning_side = 'DRAW' THEN 'DRAW'
             WHEN r.winning_side = mps.side THEN 'WIN'
             ELSE 'LOSS' END AS result,
-       COALESCE(r.rosca_side = mps.side, FALSE)             AS rosca,
+       (mps.goals = 0)                                      AS rosca,          -- the player scored 0 goals
+       COALESCE(r.rosca_side = mps.side, FALSE)             AS team_rosca,     -- the player's team scored 0 goals
        COALESCE(st.total = 0, FALSE)                        AS super_rosca,
        COALESCE(r.mazapan_side = mps.side, FALSE)           AS mazapan,        -- blew a lead
        COALESCE(r.mazapan_side IS NOT NULL AND r.mazapan_side <> mps.side, FALSE) AS comeback_win

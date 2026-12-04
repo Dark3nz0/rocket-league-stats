@@ -3,7 +3,7 @@ Feature: Metrics derived from a match
   Winner, rosca, super rosca and comebacks are computed, never typed in.
   Mazapan is the one fact entered by hand: whether each team was ever ahead.
 
-  Scenario: Rosca is a team that finished with 0 goals while the rival scored
+  Scenario: Rosca is 0 goals in the match, for the team and for each player
     When I send POST to "/api/v1/matches" with JSON
       """
       {"playedOn": "2002-01-10", "blueScore": 0, "orangeScore": 3,
@@ -18,6 +18,23 @@ Feature: Metrics derived from a match
     Then the JSON at "$[?(@.name=='{{run}}-r1')].roscas" equals 1
     And the JSON at "$[?(@.name=='{{run}}-r1')].superRoscas" equals 0
     And the JSON at "$[?(@.name=='{{run}}-r2')].roscas" equals 0
+
+  Scenario: A player with 0 goals in the match has a rosca even when the team wins
+    Given I send POST to "/api/v1/matches" with JSON
+      """
+      {"playedOn": "2002-02-10", "blueScore": 2, "orangeScore": 1,
+       "players": [
+         {"playerName": "{{run}}-z1", "side": "BLUE", "goals": 2, "points": 300},
+         {"playerName": "{{run}}-z2", "side": "BLUE", "saves": 3, "points": 150},
+         {"playerName": "{{run}}-z3", "side": "ORANGE", "goals": 1, "points": 100}
+       ]}
+      """
+    Then the response status is 201
+    And the JSON at "$.roscaSide" is null
+    When I send GET to "/api/v1/stats/players?from=2002-02-01&to=2002-02-28"
+    Then the JSON at "$[?(@.name=='{{run}}-z1')].roscas" equals 0
+    And the JSON at "$[?(@.name=='{{run}}-z2')].roscas" equals 1
+    And the JSON at "$[?(@.name=='{{run}}-z3')].roscas" equals 0
 
   Scenario: Super rosca is a team whose players are all at 0 on the end screen
     Given I send POST to "/api/v1/matches" with JSON

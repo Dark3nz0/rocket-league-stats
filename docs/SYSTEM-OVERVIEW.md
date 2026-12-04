@@ -107,7 +107,7 @@ Storing them would add transitive dependencies (3NF) and they would drift when a
 | Metric | Definition | Where |
 |---|---|---|
 | Win / loss / draw | compare final scores | `v_match_results.winning_side` |
-| Rosca (donut) | team finished with 0 goals and the rival scored | `rosca_side` |
+| Rosca (donut) | 0 goals in the match: per player (his goals = 0, `v_player_match_results.rosca`) and per team (`rosca_side`, `team_rosca`) | `rosca`, `rosca_side` |
 | Super rosca | sum of points+goals+assists+saves+shots of all players on the team is 0 | `v_player_match_results.super_rosca` |
 | Mazapan | team led at some point (`*_led`, entered by hand) and lost. Unknown = no mazapan | `mazapan_side` |
 | Comeback win | won while the loser had `*_led` | `comeback_win` |
