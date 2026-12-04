@@ -1,6 +1,6 @@
 # Review of the original blueprint (schema, ETL, starter code)
 
-Findings from reviewing the original draft `blueprint.md` (removed from the repo after this review; see git history, commit before f739bab) against `rocket_ia.db.sql`. Each item says what was
+Findings from reviewing the original draft `blueprint.md` (removed from the repo after this review; last present in commit f739bab: `git show f739bab:blueprint.md`) against `rocket_ia.db.sql`. Each item says what was
 changed in the repo. Everything below was verified by running V1 + ETL + the Spring app on a
 local PostgreSQL 16 with a synthetic SQLite file (the real `rocket_ia.db` is not in the repo).
 
