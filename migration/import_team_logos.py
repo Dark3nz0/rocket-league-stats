@@ -38,6 +38,7 @@ def main():
     ap.add_argument("--dsn", default=DEFAULT_DSN)
     ap.add_argument("--hint", default=os.path.join(os.path.dirname(DEFAULT_SQLITE), "names_hint.json"))
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--suggest", action="store_true", help="print the closest known team names for unmatched files")
     ap.add_argument("--create-missing", action="store_true")
     args = ap.parse_args()
 
@@ -50,18 +51,20 @@ def main():
     pg = psycopg2.connect(args.dsn)
     cur = pg.cursor()
     cur.execute("SELECT team_id, name FROM team_names")
-    index = {}
+    index, index_names = {}, []
     for tid, name in cur.fetchall():
         index.setdefault(_norm_team(name), tid)
+        index_names.append(name)
 
     added = skipped = 0
-    missing, bad = [], []
+    missing, bad, skipped_files = [], [], []
     for fid, fname in list_folder(args.folder_id):
         m = NAME_RE.match(fname)
         if not m:
             bad.append(fname)
             continue
         team, alt, what = m.group(1).strip(), bool(m.group(2)), m.group(3).lower()
+        is_former = team.lower() in former
         canon = fixes.get(team.lower()) or former.get(team.lower()) or team
         kind = ("LOGO" if what == "logo" else "SCENE") + ("_ALT" if alt else "")
         tid = index.get(_norm_team(canon))
@@ -78,15 +81,40 @@ def main():
                        ON CONFLICT (provider_code, storage_key) DO UPDATE SET storage_key = EXCLUDED.storage_key
                        RETURNING id""", (url,))
         aid = cur.fetchone()[0]
-        cur.execute("SELECT 1 FROM team_logos WHERE team_id = %s AND kind_code = %s", (tid, kind))
-        if cur.fetchone():
+        # a logo filed under a former name ends the day the team was renamed; the current one starts that day
+        cur.execute("SELECT MAX(valid_to) FROM team_names WHERE team_id = %s AND valid_to IS NOT NULL", (tid,))
+        renamed_on = cur.fetchone()[0]
+        cur.execute("SELECT id, valid_from, valid_to, asset_id FROM team_logos WHERE team_id = %s AND kind_code = %s", (tid, kind))
+        have = cur.fetchall()
+        if any(r[3] == aid for r in have):
             skipped += 1
+            skipped_files.append(f"{fname} (already attached as {kind})")
             continue
-        cur.execute("INSERT INTO team_logos (team_id, kind_code, asset_id, description) VALUES (%s,%s,%s,%s)",
-                    (tid, kind, aid, fname))
+        if is_former and renamed_on:
+            cur.execute("UPDATE team_logos SET valid_from = %s WHERE team_id = %s AND kind_code = %s AND valid_from IS NULL "
+                        "AND valid_to IS NULL AND asset_id <> %s", (renamed_on, tid, kind, aid))
+            cur.execute("INSERT INTO team_logos (team_id, kind_code, asset_id, description, valid_to) VALUES (%s,%s,%s,%s,%s)",
+                        (tid, kind, aid, fname, renamed_on))
+        elif renamed_on and have and all(r[2] is not None for r in have):
+            cur.execute("INSERT INTO team_logos (team_id, kind_code, asset_id, description, valid_from) VALUES (%s,%s,%s,%s,%s)",
+                        (tid, kind, aid, fname, renamed_on))
+        elif have:
+            skipped += 1
+            skipped_files.append(f"{fname} (team '{canon}' already has {kind})")
+            continue
+        else:
+            cur.execute("INSERT INTO team_logos (team_id, kind_code, asset_id, description) VALUES (%s,%s,%s,%s)",
+                        (tid, kind, aid, fname))
         added += 1
     print(f"logos added: {added}; already had that kind: {skipped}")
+    print(f"skipped: {skipped_files}")
     print(f"unparsed file names: {bad}")
+    if args.suggest:
+        import difflib
+        names = sorted({n for n in index_names})
+        for f in missing:
+            base = NAME_RE.match(f).group(1)
+            print(f"  {f} -> {difflib.get_close_matches(base, names, n=3, cutoff=0.5)}")
     print(f"files whose team is unknown ({len(missing)}): {missing}")
     if args.dry_run:
         pg.rollback()

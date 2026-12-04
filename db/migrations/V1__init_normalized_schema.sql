@@ -35,7 +35,7 @@ CREATE TABLE ingestion_sources (
     code VARCHAR(30) PRIMARY KEY               -- MANUAL, SCREENSHOT, LEGACY_SQLITE, BAKKESMOD, BALLCHASING
 );
 INSERT INTO ingestion_sources (code) VALUES
-    ('MANUAL'), ('SCREENSHOT'), ('LEGACY_SQLITE'), ('BAKKESMOD'), ('BALLCHASING');
+    ('MANUAL'), ('SCREENSHOT'), ('LEGACY_SQLITE'), ('LEGACY_SQLSERVER'), ('BAKKESMOD'), ('BALLCHASING');
 
 CREATE TABLE roles (
     code VARCHAR(20) PRIMARY KEY               -- ADMIN, EDITOR, VIEWER (dormant until auth enabled)
@@ -553,7 +553,7 @@ FROM teams t;
 CREATE VIEW v_team_logo_gaps AS
 SELECT t.id AS team_id, team_label(t.id, CURRENT_DATE) AS name, k.code AS missing_kind
 FROM teams t CROSS JOIN logo_kinds k
-WHERE NOT EXISTS (SELECT 1 FROM team_logos l WHERE l.team_id = t.id AND l.kind_code = k.code
+WHERE k.code IN ('LOGO', 'SCENE') AND NOT EXISTS (SELECT 1 FROM team_logos l WHERE l.team_id = t.id AND l.kind_code = k.code
                   AND COALESCE(l.valid_to, DATE 'infinity') > CURRENT_DATE);
 
 -- ---------- finals ("la final final") ----------

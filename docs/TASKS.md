@@ -134,9 +134,9 @@ Existing: `POST/GET /matches`, `GET /matches/{id}`, `GET/POST /players`, `GET /s
 | Q11 | Backup target: iCloud/Drive folder, NAS, or cloud bucket? | local `./backups` |
 | Q18 | ANSWERED: legacy team names that are only a lineup ("Rafa Marino Hugo") are treated as unnamed teams, identified by roster | importer `is_lineup_label`; 593 team sides are roster-identified |
 | Q19 | Define the ambiguous records: Si si ya te vimos (fewest wins in a session? minimum matches?), Caliente (streak or per session?), Cruz Azul and Tournament Champion (what counts as a runner-up / a tournament?) | records marked NEEDS_DEFINITION |
-| Q21 | The SQL Server backup has about 285 player-match rows SQLite lacks (no match numbers, no shots or score) plus the session of 2026-12-03. Import them as lightweight matches, import only the missing session, or keep SQLite as the base? | see REAL-DATA-FINDINGS |
+| Q21 | ANSWERED: fill the gaps from the SQL Server backup as lightweight matches (source LEGACY_SQLSERVER: sides by order, points and shots 0) and import the missing session | `migration/import_sqlserver_gap.py` |
 | Q22 | 44 logo files belong to teams unknown to the matches (Ramones, Los Guzman, Mujerzuelas...) or spelled differently (ChivaAlada, Microbuseeros, Vendpatrias del America...). Create the missing teams with their logos, and which spellings map to which team? | `--create-missing` |
-| Q23 | The sheet lists former names (Therians = Apaticos Decidiosos, Bombarderos Capibaras = Chimeneas, Clamidia = Capibaras Hechizados, Pitolisos = Thunderdragons, Mal de Ojo = Lenguas de Seda, La Chiva Alada = Alegria). Give the dates of each rename to load them as name history | team_names periods |
+| Q23 | ANSWERED: rename dates are unknown, so a pseudo-random past date inside each team's match range is used (placeholder, reproducible seed) | `migration/apply_former_names.py`; give real dates to replace them |
 | Q20 | Todo terreno: total goals of both teams in a 4v4, or one team's goals? | record rule BR-RECORDS-4 assumes total |
 
 ### Skills, logos and records tasks
@@ -148,7 +148,7 @@ Existing: `POST/GET /matches`, `GET /matches/{id}`, `GET/POST /players`, `GET /s
 | SK-4 | Capture match duration to derive "Que siga la fiesta" | TODO |
 | SRC-1 | Restore and analyse the SQL Server backup; save its stored procedures under `legacy/sql` | DONE |
 | SRC-2 | Import team logos from the Drive folder (`import_team_logos.py`) | DONE (44 files pending Q22) |
-| SRC-3 | Reconcile the SQL Server player rows with SQLite and import the missing session | TODO (Q21) |
+| SRC-3 | Reconcile the SQL Server rows with SQLite and import the missing matches and session | DONE (`import_sqlserver_gap.py`) |
 | SRC-4 | Port the useful stored procedures to API endpoints or views (streak by player, totals by year, duels, comparisons) | TODO |
 | SK-5 | Apply the session-day rule (BR-SESSION-1) in screenshot and replay capture | TODO |
 

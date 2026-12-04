@@ -41,3 +41,5 @@ docker --context colima-mssql exec rl_mssql /opt/mssql-tools18/bin/sqlcmd -C -S 
 colima stop mssql        # when done; the main profile and its containers are untouched
 ```
 What it contains and how it compares to the other sources: [docs/REAL-DATA-FINDINGS.md](../docs/REAL-DATA-FINDINGS.md).
+
+Export the tables to CSV for the importer (`migration/import_sqlserver_gap.py` reads `legacy/data/mssql/`): `migration/export_sqlserver.sh colima-mssql rl_mssql '<password>'`.
