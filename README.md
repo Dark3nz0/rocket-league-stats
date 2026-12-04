@@ -37,7 +37,7 @@ docker-compose.yml PostgreSQL + daily backup sidecar + backend
 ```
 
 ## Quick start
-Full tool installation for Linux/macOS: [docs/CONTRIBUTING-SETUP.md](docs/CONTRIBUTING-SETUP.md).
+Full tool installation for Linux/macOS: [docs/CONTRIBUTING-SETUP.md](docs/CONTRIBUTING-SETUP.md). Docker is required (any runtime: Docker Engine, Colima, Docker Desktop, Rancher Desktop, OrbStack...).
 
 ```sh
 cp .env.example .env

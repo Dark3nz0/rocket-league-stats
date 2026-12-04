@@ -14,7 +14,7 @@ Before starting, pick a task from [TASKS.md](TASKS.md), one PR per task.
 | Git | any recent | source control |
 | JDK | **21** | build/run the backend |
 | Maven | 3.9+ | build (`mvn`) |
-| Docker + Compose v2 | recent | Postgres, backup sidecar, full stack |
+| **Docker** (Engine/CLI + Compose v2) | recent | **required**: Postgres, backup sidecar, full stack, integration tests. Which runtime provides it is your choice (see below) |
 | PostgreSQL client (`psql`) | 16 | inspect/restore the DB (server runs in Docker) |
 | Python | 3.11+ | legacy SQLite migration scripts (`migration/`) |
 | curl | any | quick API calls |
@@ -39,12 +39,32 @@ mvn -version
 Alternatives: `sudo apt install -y openjdk-21-jdk maven` or `brew install openjdk@21 maven`
 (on macOS, follow the brew caveat to link the JDK onto your `PATH`).
 
-### Docker + Compose
-- **Linux:** follow https://docs.docker.com/engine/install/ for your distro, then allow your user without sudo:
-  ```sh
-  sudo usermod -aG docker "$USER"   # log out and back in afterwards
-  ```
-- **macOS:** `brew install --cask docker` (Docker Desktop) or use Colima: `brew install colima docker docker-compose && colima start`.
+### Docker + Compose (required)
+Docker is a must for this project: the database runs in a container and so does the full stack. What is *not*
+fixed is **which program gives you Docker**. Anything that provides a working `docker` CLI and `docker compose`
+(v2) is fine:
+
+| Platform | Options (pick one) |
+|---|---|
+| Linux | Docker Engine + Compose plugin (https://docs.docker.com/engine/install/); Podman with its Docker compatibility is also possible but untested here |
+| macOS | **Colima** (free, command line; what some of the team uses), Docker Desktop, Rancher Desktop, OrbStack |
+| Windows | use WSL2 and follow the Linux steps, or Docker Desktop |
+
+Linux: allow your user without sudo.
+```sh
+sudo usermod -aG docker "$USER"   # log out and back in afterwards
+```
+
+macOS with Colima (the Docker CLI and Compose are separate packages from Colima):
+```sh
+brew install colima docker docker-compose
+mkdir -p ~/.docker/cli-plugins
+ln -sfn "$(brew --prefix)/opt/docker-compose/bin/docker-compose" ~/.docker/cli-plugins/docker-compose
+colima start --cpu 2 --memory 4          # start it again after every reboot; `colima status`, `colima stop`
+```
+macOS with Docker Desktop: `brew install --cask docker`, then open the app once.
+
+Whatever you use, this must work before you continue:
 ```sh
 docker --version
 docker compose version
@@ -124,9 +144,11 @@ python migrate_sqlite_to_pg.py --dry-run
 |---|---|
 | `port 5432 already in use` | stop local Postgres (`sudo systemctl stop postgresql` / `brew services stop postgresql`) or change the port mapping in `docker-compose.yml` |
 | `permission denied` on docker socket | you skipped the `usermod -aG docker` step or did not re-login |
+| `Cannot connect to the Docker daemon` | the runtime is not running: `colima start` (Colima) or open Docker Desktop / start the service |
+| `docker: command not found` or `docker: 'compose' is not a docker command` | the runtime is installed but not the CLI or Compose plugin: `brew install docker docker-compose` and the `ln -sfn` step above (Colima) |
 | `release version 21 not supported` | Maven is using an older JDK; check `mvn -version` and `JAVA_HOME` |
 | Flyway checksum error after pulling | never edit an applied migration; reset local DB: `docker compose down -v && docker compose up -d db` |
-| Apple Silicon image errors | images are multi-arch; make sure Docker/Colima is the arm64 build, not Rosetta-only |
+| Apple Silicon image errors | images are multi-arch; make sure your Docker runtime is the arm64 build, not Rosetta-only (Colima: `colima start --arch aarch64`) |
 
 ---
 
@@ -154,7 +176,7 @@ IntelliJ IDEA (Community is enough), VS Code with the Java Extension Pack, or Ec
 - `pre-commit`, `shellcheck`, `ruff` or `black` for Python in `migration/`.
 - `sqlite3` CLI (and DB Browser for SQLite) to look at the legacy `rocket_ia.db`.
 - `gh` (GitHub CLI) for PRs: https://cli.github.com.
-- Testcontainers needs only Docker; no extra install.
+- Testcontainers needs only Docker; no extra install. With Colima, point it at the socket: `export DOCKER_HOST=unix://$HOME/.colima/default/docker.sock TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`.
 
 ### Later phases (not needed today)
 - Node.js 20+ and a package manager (npm/pnpm) for `frontend/`.
