@@ -117,7 +117,7 @@ Smoke test of the containerized stack:
 ```sh
 docker compose ps                                      # db healthy, backend running
 curl -s localhost:8080/actuator/health || curl -s localhost:8080/api/v1/stats/players
-BASE_URL=http://localhost:8080 behave conformance/features   # 52 scenarios pass
+BASE_URL=http://localhost:8080 behave conformance/features   # 69 scenarios pass
 ```
 Conformance scenarios leave test data behind: before importing real data run `docker compose down -v && docker compose up -d --build`.
 
@@ -132,20 +132,22 @@ Changed the API? `python spec/tools/openapi.py export` and commit `spec/openapi.
 
 ### Database access from the terminal
 ```sh
-psql "postgresql://rl_admin:changeme_local@localhost:5432/rocket_league"
+psql "postgresql://rl_admin:changeme_local@localhost:5432/rocket_league"   # use POSTGRES_HOST_PORT if you set it
 \dt        -- tables
 \dv        -- views (v_player_totals, v_match_results, ...)
 ```
 
-### Legacy data migration (only if you own `rocket_ia.db`)
+### Legacy data migration (only if you own the legacy files)
+Inputs go in `legacy/data/` (git-ignored, never commit them): `rocket_ia.db`, `mssql/*.csv` (exported from the SQL Server backup, see [legacy/README.md](../legacy/README.md)) and the optional hint files named in the root README.
 ```sh
 cd migration
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 python profile_sqlite.py                 # reads ../legacy/data/rocket_ia.db
-python migrate_sqlite_to_pg.py --dry-run
+python migrate_sqlite_to_pg.py --dry-run --me <your player name>
+sh load_all.sh <your player name> <team logos folder id> [<player logos folder id>]   # whole load, empty database
 ```
-`legacy/data/rocket_ia.db` is git-ignored: put your copy there, never commit it. Other old files (schemas, stored procedures, toy code) belong under `legacy/`, see its README.
+The scripts read `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER` and `POSTGRES_PASSWORD` (export the `.env` values; `POSTGRES_PORT` is the host port, 5433 if you changed it). Drive folders are public listings; nothing is downloaded, files are stored as links.
 
 ### Common problems
 | Symptom | Fix |
@@ -173,7 +175,7 @@ If you share a Bruno collection, put it in `docs/api-collections/` and keep secr
 ### Database visualizer
 - **DBeaver Community** (free, any OS): `brew install --cask dbeaver-community`, or the Linux package/snap/flatpak.
 - pgAdmin, DataGrip (paid), TablePlus, Beekeeper Studio, VS Code PostgreSQL extensions.
-- Connection: host `localhost`, port `5432`, db `rocket_league`, user/password from your `.env`.
+- Connection: host `localhost`, port `5432` (or your `POSTGRES_HOST_PORT`), db `rocket_league`, user/password from your `.env`.
 - Handy for reading the ER diagram: in DBeaver right-click the schema > View Diagram.
 
 ### IDE / editor
@@ -238,6 +240,6 @@ The pull request title follows the same format (`type: Subject`).
 
 ## 4. Working agreements
 - Branch names: `feat/<task-id>-short-name` (e.g. `feat/a-4-player-profile`).
-- Never edit an existing Flyway migration; add `V2__...sql`.
+- Never edit an existing Flyway migration. `V1` was edited in place only while no shared database existed; it is frozen now, add `V2__...sql`.
 - API change = update DTOs, check `/v3/api-docs`, mention it in the PR so frontend can regenerate types.
 - Do not commit `.env`, `*.db`, backups, or uploaded images.

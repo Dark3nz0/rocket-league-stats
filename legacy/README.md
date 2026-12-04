@@ -25,7 +25,9 @@ Rules
 |---|---|---|---|---|
 | SQLite schema of the previous system | `schema/rocket_ia.db.sql` | previous system built outside this repo | `migration/` (the ETL reads this system's tables) | reference |
 | SQLite database with all matches so far | `data/rocket_ia.db` (not in git) | previous system; owner: the group admin | `migration/profile_sqlite.py`, `migration/migrate_sqlite_to_pg.py` | needed for task P1-1; place it here |
-| Stored procedures, local toy version, other scripts | `sql/`, `code/` | to be added by team members | - | none yet |
+| Stored procedures of the SQL Server project | `sql/tournament_stored_procedures.sql` | the `backuptournament20261204` database | `migration/import_sqlserver_gap.py` (data); procedures to be ported (task SRC-4) | reference |
+| SQL Server backup of that project | `data/backuptournament20261204` (not in git) | another project of the group | `migration/export_sqlserver.sh`, `migration/import_sqlserver_gap.py` | imported (see REAL-DATA-FINDINGS) |
+| Local toy version, other scripts | `code/` | to be added by team members | - | none yet |
 
 ## How the migration finds the data
 `migration/profile_sqlite.py` and `migration/migrate_sqlite_to_pg.py` default to `legacy/data/rocket_ia.db`. Pass `--sqlite <path>` (or the path as first argument to the profiler) to use another file.

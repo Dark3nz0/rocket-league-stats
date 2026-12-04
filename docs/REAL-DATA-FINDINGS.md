@@ -13,17 +13,19 @@ Aggregates only, no personal names. Produced with `migration/profile_sqlite.py` 
 | Legacy ids are epoch milliseconds (about 1.79e12) | `legacy_sqlite_id` was INT: changed to BIGINT directly in V1 (a V2 ALTER fails because views depend on the column; no shared DB existed yet) |
 | JSON keys are `isBot` and `isMVP` | ETL read `bot` / `mvp`: fix |
 | Team name `NoName (New team)` | placeholder for unnamed team: treat as no name |
-| Dates are ISO UTC and fall on Fridays between 00:00 and 07:00 UTC | sessions are Thursday evening local time: convert with a configured timezone (Q3) |
+| Dates are ISO UTC and fall on Fridays between 00:00 and 07:00 UTC | sessions run past midnight: the session day is the local time minus 6 hours (BR-SESSION-1, Q3 answered) |
 | 4 matches with empty players list | reported as NO_PLAYER_STATS issue |
 | 1 row with NULL outcome | reported as issue |
 | 70 matches without MVP, 2 with two | informational |
-| 79 championships rows vs 73 flagged finals | Q15: is `isChampionship` the same as la final final? |
+| 79 championships rows vs 73 flagged finals | Q15 answered: the flag is the final; titles are reconciled with the sheet and the SQL Server backup (below) |
 | Team score is not always goals + opponent own goals (371 of 1272 differ) | do not derive score from player rows; keep the match score as the source |
 | A human name also appears as a bot name | bots are identified by the `isBot` flag, not by name |
 | `outcome` relative to "me" could not be confirmed from stats matching | needs Q4 answer before trusting it |
 
 ## Dry run result (after ETL fixes)
 Fresh Docker DB, `--me <owner> --dry-run`: 1276 matches, 79 championships, 8240 player rows, 110 team sides identified by roster only. Issues: 234 LEGACY_IMAGE_NOT_URL, 16 FINAL_WITHOUT_CHAMPIONSHIP, 12 DUPLICATE_PLAYER_CONFLICT, 4 NO_PLAYER_STATS, 1 MULTIPLE_MVP.
+
+Full load (`migration/load_all.sh`, December 2026): 1276 SQLite matches plus 44 lightweight matches from the backup, 97 championships, 255 issues listed in `etl_issues.csv` (234 screenshot paths that are not URLs, 12 duplicate-player conflicts, 4 matches without player stats, 1 with two MVPs, 2 kept titles missing from the sheet, 1 sheet title without a final, 1 final without a title). The counts above are the first dry run.
 
 Reconciliation against the old summary tables: every player has more matches and wins in the migrated data than in the old summaries (the summaries are stale), and the legacy `roscas` are 2-3x higher than the derived team rosca (0 goals for the team). The old definition is probably per player (player with 0 goals): decide which one the dashboards use (Q2).
 
@@ -45,7 +47,7 @@ Restored for analysis only (see `legacy/README.md`). Tables: `Player` (8544 rows
 - **Team names:** its spellings equal the SQLite ones (KraneOzz, OzzFrotadita de Peluche, Rocket Toons, Los Pitolisos, Federativos, El Clan de Polvora Mojada), so those are the database spellings; the sheet spellings are only mapped to them. Its unnamed teams also use lineup labels ("Marino Ozz Pp Mayin"), and `TeamCat.Activo` marks 92 of 202 teams active.
 - **History before SQLite:** it has 22 sessions from 2024-12-29 to 2025-05-15 that SQLite lacks, but only the players of each champion team (3-4 rows per night): no matches.
 - **Player rows differ from SQLite:** over the common sessions, 333 (session, player) pairs agree and 153 differ; the SQL Server file has 285 more player-match rows (for example 16 vs 15 matches on 2025-09-25) while SQLite has the shots and the score. About half of the sessions differ. It also has the whole session of 2026-12-03 (about 109 player rows), not in the SQLite file.
-- **Not merged yet:** its rows have no match number, so they cannot be paired with matches exactly. Decision needed (Q21).
+- **Merged (Q21 answered):** its rows have no match number, but `Player.TeamId` rebuilds the matches exactly. The gap was imported as lightweight matches (see the gap import section).
 
 ## Team logos from the Google Drive folder
 `migration/import_team_logos.py` reads the folder listing and registers each file as a URL asset: `<team>[ Alterno|Alt]_logo` is the soccer-style LOGO, `_represent` is the SCENE, and the alternate versions are stored as `LOGO_ALT` / `SCENE_ALT`. 173 files for 87 teams: 125 were attached to existing teams, 4 were a second file of a kind already present, and 44 belong to teams that never appear in the matches or are spelled differently (for example ChivaAlada, Microbuseeros, Equipo Mazapan, Vendpatrias del America, Raze Power Dream, Federativos Valores). The 234 "image path is not a URL" issues are match screenshots under `/uploads/` of the old app, not in that folder; they stay as local assets until the files are found.
@@ -60,3 +62,7 @@ Restored for analysis only (see `legacy/README.md`). Tables: `Player` (8544 rows
 - **Teams on paper** (`create_declared_teams.py`, table `team_members`): Los Borbotones, Los Guzman, Los Inmortales, Mujerzuelas, Ramones, Vetabeles and LuckyHunters, with the members from the roster sheet. In the backup, Los Guzman, Los Inmortales, Mujerzuelas and Ramones exist with the same members and no matches; Los Borbotones, Vetabeles and LuckyHunters are not in it. Terremotos del Istmo (21 matches) and Maestrozz Mazapanerozz (20) do have stats there and got their names from it, as did Donas Prietas (15, a new name).
 - **Logos:** all 173 files are attached: the "No Names" files belong to KraneOzz, "Clamidia" to Clamidia Hermafrodita, the "PP Bots" files are logo and scene of the player Pepe, and a second file of a kind a team already has is stored as the alternate.
 - **Name conflicts from the backup** (left as they are, to review): five teams the backup calls Fragiles, Aguadores, Los Miserables, Los Mosqueteros and Tilin Mazapan have a second roster-identified team in the database with that name (the same team under a different roster).
+
+## Side tournaments and player logos
+- `legacy/data/tournaments.json` (git-ignored, from the table you pasted) holds 25 side tournaments; `migration/seed_tournaments.py` loads them with the 26 logo files of the Drive folder (two files belong to Gol de Oro Demolicion Cero). They track no stats and have no dates yet (BR-TOURNAMENT).
+- The player logo folder has 12 files: `<Player>` is the logo, `<Player> Bio` the alternate. Pp is Pepe and Vic is Vict0r03. Pepe already had a logo (from the PP Bots team files), so `Pp.jpeg` was stored as his old logo with the placeholder end date 2025-01-01.

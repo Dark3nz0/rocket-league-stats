@@ -108,34 +108,6 @@ A frontend only depends on `spec/openapi.json`: generate its API client from tha
 - BR-AUTH-1 Auth is dormant (`APP_AUTH_ENABLED=false`). When enabled: reads need a role in VIEWER/EDITOR/ADMIN, writes EDITOR/ADMIN, `/api/v1/admin/**` ADMIN. Roles live in `user_roles`.
 - Gap: response shapes of `/stats/*/periods`, `/stats/teams` and `/stats/finals/*` are generic JSON objects in the contract (snake_case keys from the views). Typed schemas are task A-16; until then the keys in the scenarios are the contract.
 
-## 4. Configuration contract
-Any implementation reads the same environment variables so deployment files stay identical:
-
-| Variable | Meaning |
-|---|---|
-| `SPRING_DATASOURCE_*` today; target names: `DB_URL`, `DB_USER`, `DB_PASSWORD` | database connection (task to rename once a second implementation exists) |
-| `APP_AUTH_ENABLED` | `false` (default) or `true` |
-| `APP_ASSETS_PROVIDER` | provider for new uploads: `LOCAL` or `S3` |
-| `APP_UPLOAD_DIR` | folder for the `LOCAL` provider |
-| `APP_ASSETS_S3_BUCKET`, `APP_ASSETS_S3_BASE_URL` | enable and link the `S3` provider |
-
-Port 8080, base path `/api/v1`, OpenAPI document at `/v3/api-docs`.
-
-## 5. Keeping the blueprint alive
-- CI (`.github/workflows/conformance.yml`) builds the reference implementation, applies the migrations, runs the conformance suite and the OpenAPI drift check on every PR and on `main`. Red CI means code and blueprint disagree.
-- A change in behaviour is made in this order: scenario (fails) -> implementation -> contract export -> this document if a rule changed. The PR template has the checklist.
-- Schema changes are new migrations in `db/migrations` (never edit applied ones).
-- Every bug found by a user gets a scenario first.
-
-## 6. Roadmap hooks (not implemented)
-- **Replay-file stats (version 10)**: possession time, idle time, air goals, boost, etc. Planned shape: a 1:1 side table `match_player_replay_stats (match_id, player_id, ...)` filled by a replay-source adapter through the existing ingestion port (`externalMatchId` already dedupes). Classic stats stay the system of record; replay stats only add. No schema or API change is needed before then.
-
-## 7. Design options for later
-- **More logic in the database** (e.g. a `fn_ingest_match(jsonb)` that validates, resolves teams and crowns): shrinks section 3 to almost nothing and makes a new implementation mostly HTTP plumbing, at the cost of SQL-heavy code. Worth deciding before a second implementation is written. See ADR 0002.
-- **Second reference implementation** (e.g. FastAPI or .NET) in CI, to prove the claim continuously. Cheap once the suite is green on one.
-- **Contract tests for the frontend** against a mock server generated from `spec/openapi.json`.
-
-
 ### Sessions `@BR-SESSION`
 - BR-SESSION-1 A session is one Thursday night (about 22:30 to 01:30 Friday, Mexico City time). A match belongs to the session day of its local start time minus 6 hours, so matches after midnight count for Thursday. `played_on` stores that session day. (Implemented by the importer today; screenshot and replay capture must apply the same rule.)
 
@@ -158,3 +130,37 @@ Port 8080, base path `/api/v1`, OpenAPI document at `/v3/api-docs`.
 - BR-RECORDS-2 A derived record lists its current holders (ties give several) over humans only; bots never hold records.
 - BR-RECORDS-3 Hand-entered claims can be added to any record and are kept as history. For derived records they are the old claim to compare with; for the other two sources they are the only value.
 - BR-RECORDS-4 "In a session" means per session day (BR-SESSION-1). "Goles 2x2/3x3/4x4" are total goals of both teams in one match of that mode.
+
+### Team members and history `@BR-TEAM-MEMBERS`
+- BR-TEAM-MEMBERS-1 Rosters normally derive from matches. A team known only from outside the match data (a sheet) declares its members with `PUT /teams/{id}/members`; bots cannot be members (400).
+- BR-TEAMS-5 Logo kinds are `LOGO`, `SCENE` and the alternates `LOGO_ALT`, `SCENE_ALT` (a team's second logo or scene). Only `LOGO` and `SCENE` count in `logo-gaps`. A former name is a closed name period; legacy rename dates are placeholders until someone supplies the real ones.
+
+### Imported history `@BR-INGEST`
+- BR-INGEST-8 Matches rebuilt from the SQL Server backup have source `LEGACY_SQLSERVER`: sides come from team order and points and shots are stored as 0 because the backup does not have them. Only sessions or matches the SQLite data lacks are imported.
+
+## 4. Configuration contract
+Any implementation reads the same environment variables so deployment files stay identical:
+
+| Variable | Meaning |
+|---|---|
+| `SPRING_DATASOURCE_*` today; target names: `DB_URL`, `DB_USER`, `DB_PASSWORD` | database connection (task to rename once a second implementation exists) |
+| `APP_AUTH_ENABLED` | `false` (default) or `true` |
+| `APP_ASSETS_PROVIDER` | provider for new uploads: `LOCAL` or `S3` |
+| `APP_UPLOAD_DIR` | folder for the `LOCAL` provider |
+| `APP_ASSETS_S3_BUCKET`, `APP_ASSETS_S3_BASE_URL` | enable and link the `S3` provider |
+
+Port 8080, base path `/api/v1`, OpenAPI document at `/v3/api-docs`.
+
+## 5. Keeping the blueprint alive
+- CI (`.github/workflows/conformance.yml`) builds the reference implementation, applies the migrations, runs the conformance suite and the OpenAPI drift check on every PR and on `main`. Red CI means code and blueprint disagree.
+- A change in behaviour is made in this order: scenario (fails) -> implementation -> contract export -> this document if a rule changed. The PR template has the checklist.
+- Schema changes are new migrations in `db/migrations` (never edit applied ones). `V1` was edited in place while no shared database existed; since PRs #8 and #9 were merged it is frozen and changes go in `V2__...`.
+- Every bug found by a user gets a scenario first.
+
+## 6. Roadmap hooks (not implemented)
+- **Replay-file stats (version 10)**: possession time, idle time, air goals, boost, etc. Planned shape: a 1:1 side table `match_player_replay_stats (match_id, player_id, ...)` filled by a replay-source adapter through the existing ingestion port (`externalMatchId` already dedupes). Classic stats stay the system of record; replay stats only add. No schema or API change is needed before then.
+
+## 7. Design options for later
+- **More logic in the database** (e.g. a `fn_ingest_match(jsonb)` that validates, resolves teams and crowns): shrinks section 3 to almost nothing and makes a new implementation mostly HTTP plumbing, at the cost of SQL-heavy code. Worth deciding before a second implementation is written. See ADR 0002.
+- **Second reference implementation** (e.g. FastAPI or .NET) in CI, to prove the claim continuously. Cheap once the suite is green on one.
+- **Contract tests for the frontend** against a mock server generated from `spec/openapi.json`.

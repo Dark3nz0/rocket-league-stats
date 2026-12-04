@@ -77,6 +77,6 @@ tables may themselves be stale, so a mismatch is a question to answer, not alway
 - Legacy team names are treated as separate teams: a renamed squad shows up as two teams until merged (task A-14).
 - `blue_led / orange_led` are unknown (NULL) for all legacy matches, so historic mazapans cannot be computed.
 - S3 provider is a stub; Drive "view" links cannot be copied to LOCAL (direct-download links can).
-- The conformance suite and OpenAPI check were run locally against the reference implementation (39 scenarios green, twice on the same database). The GitHub workflow that runs them was not executed yet (task BP-2). No unit tests (Testcontainers needs Docker).
-- Docker compose files were not run (no Docker on the build machine); Postgres 16 was used directly.
+- The conformance suite and OpenAPI check were run locally against the reference implementation (69 scenarios green). The GitHub workflow runs them on every PR and passes; making it a required check is task BP-2. No unit tests (Testcontainers needs Docker).
+- Docker compose was verified on macOS with Colima (db, backup and backend start; conformance green).
 - `JWT` login is a stub (httpBasic placeholder when auth is enabled).
