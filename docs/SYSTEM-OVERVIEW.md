@@ -34,6 +34,7 @@ flowchart LR
 - **Finals-only stats**: every result view carries `is_final`; `v_team_final_stats`, `v_player_final_stats` and `/stats/finals/*` answer "how many finals reached / won".
 
 ## 3. Data model
+Full diagram with every column and key: [ER-DIAGRAM.md](ER-DIAGRAM.md) (generated from the migrations by `spec/tools/er_diagram.py`). The one below shows the main relationships.
 
 ```mermaid
 erDiagram
@@ -60,6 +61,15 @@ erDiagram
     tournament_formats ||--o{ tournament_format_links : format
     assets ||--o{ tournaments : logo
     record_definitions ||--o{ record_entries : claims
+    logo_kinds ||--o{ team_logos : kind
+    logo_kinds ||--o{ player_logos : kind
+    ingestion_sources ||--o{ matches : source
+    audit_log {
+        text row_pk
+    }
+    known_bot_names {
+        text name
+    }
     app_users ||--o{ user_roles : has
     roles ||--o{ user_roles : role
 ```
