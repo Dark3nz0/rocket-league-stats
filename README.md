@@ -69,6 +69,7 @@ The report lists anything that did not reconcile with the old summary tables, an
 |---|---|
 | [docs/SHOWCASE.md](docs/SHOWCASE.md) | see what is tracked and which dashboards come almost for free |
 | [docs/SYSTEM-OVERVIEW.md](docs/SYSTEM-OVERVIEW.md) | understand how it works: data model, metric definitions, API, extension points |
+| [docs/ER-DIAGRAM.md](docs/ER-DIAGRAM.md) | see every table, column and foreign key of the database |
 | [docs/BLUEPRINT.md](docs/BLUEPRINT.md) | know what is fixed, the business rules, and how to rebuild it in another stack |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | see what comes next and what is deliberately not being done yet |
 | [docs/TASKS.md](docs/TASKS.md) | pick a task (granular, with dependencies) and find the open product questions |
