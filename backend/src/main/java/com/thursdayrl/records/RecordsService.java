@@ -23,7 +23,9 @@ public class RecordsService {
 
     private final NamedParameterJdbcTemplate jdbc;
 
-    public RecordsService(NamedParameterJdbcTemplate jdbc) { this.jdbc = jdbc; }
+    private final com.thursdayrl.audit.AuditLog audit;
+
+    public RecordsService(NamedParameterJdbcTemplate jdbc, com.thursdayrl.audit.AuditLog audit) { this.jdbc = jdbc; this.audit = audit; }
 
     public List<RecordDto> all(String source) {
         Map<String, List<HolderDto>> computed = new LinkedHashMap<>();
@@ -65,10 +67,11 @@ public class RecordsService {
         String code = found.get(0);
         if (value == null && (text == null || text.isBlank()))
             throw new IllegalArgumentException("value or text is required");
+        audit.track("record_entries", List.of("id"), "record_code = :c", Map.of("c", code), () ->
         jdbc.update("""
                 INSERT INTO record_entries (record_code, value_numeric, value_text, holder_text, player_id, achieved_on, notes)
                 VALUES (:c, :v, :t, :h, :p, :d, :n)""",
                 new MapSqlParameterSource("c", code).addValue("v", value).addValue("t", text).addValue("h", holder)
-                        .addValue("p", playerId).addValue("d", achievedOn).addValue("n", notes));
+                        .addValue("p", playerId).addValue("d", achievedOn).addValue("n", notes)));
     }
 }

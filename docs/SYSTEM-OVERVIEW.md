@@ -91,7 +91,7 @@ erDiagram
 | `pending_match_uploads` | screenshot queue (phase 3) | |
 | `game_modes`, `ingestion_sources`, `roles`, `logo_kinds` | lookups | |
 | `app_users`, `user_roles` | dormant auth | |
-| `audit_log` | change history | trigger on every core table, before/after JSON, `changed_by` from `app.actor` |
+| `audit_log` | change history | written by the application on every core-table write, before/after JSON, `changed_by` from header `X-Actor` |
 
 ### Classic stats: where each one shows up
 Stored per player per match in `match_player_stats`: **points** (in-game Score), **goals, assists, saves, shots**, own goals, MVP. Rolled up by views (totals; averages are computed by the API):

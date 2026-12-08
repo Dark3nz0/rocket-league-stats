@@ -20,9 +20,10 @@ public class ChampionshipService {
 
     private final NamedParameterJdbcTemplate jdbc;
     private final TeamService teams;
+    private final com.thursdayrl.audit.AuditLog audit;
 
-    public ChampionshipService(NamedParameterJdbcTemplate jdbc, TeamService teams) {
-        this.jdbc = jdbc; this.teams = teams;
+    public ChampionshipService(NamedParameterJdbcTemplate jdbc, TeamService teams, com.thursdayrl.audit.AuditLog audit) {
+        this.jdbc = jdbc; this.teams = teams; this.audit = audit;
     }
 
     @Transactional
@@ -31,12 +32,17 @@ public class ChampionshipService {
         List<Long> existing = jdbc.queryForList("SELECT id FROM championships WHERE match_id = :m", p, Long.class);
         long champId;
         if (existing.isEmpty()) {
-            champId = jdbc.queryForObject(
-                    "INSERT INTO championships (won_on, team_id, match_id) VALUES (:d, :t, :m) RETURNING id", p, Long.class);
-            for (Long pid : playerIds) {
-                jdbc.update("INSERT INTO championship_roster (championship_id, player_id) VALUES (:c, :p) ON CONFLICT DO NOTHING",
-                        Map.of("c", champId, "p", pid));
-            }
+            champId = audit.track("championships", java.util.List.of("id"), "match_id = :m", Map.of("m", matchId),
+                    () -> jdbc.queryForObject(
+                    "INSERT INTO championships (won_on, team_id, match_id) VALUES (:d, :t, :m) RETURNING id", p, Long.class));
+            final long cid = champId;
+            audit.track("championship_roster", java.util.List.of("championship_id", "player_id"),
+                    "championship_id = :c", Map.of("c", cid), () -> {
+                for (Long pid : playerIds) {
+                    jdbc.update("INSERT INTO championship_roster (championship_id, player_id) VALUES (:c, :p) ON CONFLICT DO NOTHING",
+                            Map.of("c", cid, "p", pid));
+                }
+            });
         } else {
             champId = existing.get(0);
         }

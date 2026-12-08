@@ -42,9 +42,10 @@ public class TournamentController {
 
     private final NamedParameterJdbcTemplate jdbc;
     private final AssetService assets;
+    private final com.thursdayrl.audit.AuditLog audit;
 
-    public TournamentController(NamedParameterJdbcTemplate jdbc, AssetService assets) {
-        this.jdbc = jdbc; this.assets = assets;
+    public TournamentController(NamedParameterJdbcTemplate jdbc, AssetService assets, com.thursdayrl.audit.AuditLog audit) {
+        this.jdbc = jdbc; this.assets = assets; this.audit = audit;
     }
 
     @GetMapping
@@ -69,9 +70,10 @@ public class TournamentController {
                 Map.of("n", r.name().trim()), Integer.class);
         if (dup != null && dup > 0) throw new ResponseStatusException(HttpStatus.CONFLICT, "tournament name exists");
         checkFormats(r.formats());
-        Long id = jdbc.queryForObject("""
+        Long id = audit.track("tournaments", List.of("id"), "lower(name) = lower(:n)", Map.of("n", r.name().trim()), () ->
+            jdbc.queryForObject("""
             INSERT INTO tournaments (name, challonge_url, organizer, rules, logo_asset_id, held_on, held_on_estimated)
-            VALUES (:n, :u, :o, :r, :a, :d, :e) RETURNING id""", params(r), Long.class);
+            VALUES (:n, :u, :o, :r, :a, :d, :e) RETURNING id""", params(r), Long.class));
         setFormats(id, r.formats());
         return get(id);
     }
@@ -81,9 +83,10 @@ public class TournamentController {
     public TournamentDto update(@PathVariable long id, @Valid @RequestBody TournamentRequest r) {
         get(id);
         checkFormats(r.formats());
+        audit.track("tournaments", List.of("id"), "id = :id", Map.of("id", id), () ->
         jdbc.update("""
             UPDATE tournaments SET name = :n, challonge_url = :u, organizer = :o, rules = :r,
-                   logo_asset_id = :a, held_on = :d, held_on_estimated = :e WHERE id = :id""", params(r).addValue("id", id));
+                   logo_asset_id = :a, held_on = :d, held_on_estimated = :e WHERE id = :id""", params(r).addValue("id", id)));
         setFormats(id, r.formats());
         return get(id);
     }
@@ -109,13 +112,15 @@ public class TournamentController {
             Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM players WHERE id = :p", Map.of("p", pr.playerId()), Integer.class);
             if (n == null || n == 0) throw new IllegalArgumentException("unknown player " + pr.playerId());
         }
-        jdbc.update("DELETE FROM tournament_placements WHERE tournament_id = :t", Map.of("t", id));
-        for (PlacementRequest pr : r.placements()) {
-            jdbc.update("""
-                INSERT INTO tournament_placements (tournament_id, place, player_id, team_name) VALUES (:t, :pl, :p, :n)
-                ON CONFLICT DO NOTHING""", new MapSqlParameterSource().addValue("t", id).addValue("pl", pr.place())
-                    .addValue("p", pr.playerId()).addValue("n", pr.teamName()));
-        }
+        audit.track("tournament_placements", List.of("id"), "tournament_id = :t", Map.of("t", id), () -> {
+            jdbc.update("DELETE FROM tournament_placements WHERE tournament_id = :t", Map.of("t", id));
+            for (PlacementRequest pr : r.placements()) {
+                jdbc.update("""
+                    INSERT INTO tournament_placements (tournament_id, place, player_id, team_name) VALUES (:t, :pl, :p, :n)
+                    ON CONFLICT DO NOTHING""", new MapSqlParameterSource().addValue("t", id).addValue("pl", pr.place())
+                        .addValue("p", pr.playerId()).addValue("n", pr.teamName()));
+            }
+        });
         return placements(id);
     }
 
@@ -136,12 +141,14 @@ public class TournamentController {
     }
 
     private void setFormats(long id, List<String> formats) {
-        jdbc.update("DELETE FROM tournament_format_links WHERE tournament_id = :t", Map.of("t", id));
-        if (formats == null) return;
-        for (String f : formats.stream().map(String::toUpperCase).distinct().toList()) {
-            jdbc.update("INSERT INTO tournament_format_links (tournament_id, format_code) VALUES (:t, :f)",
-                    Map.of("t", id, "f", f));
-        }
+        audit.track("tournament_format_links", List.of("tournament_id", "format_code"), "tournament_id = :t", Map.of("t", id), () -> {
+            jdbc.update("DELETE FROM tournament_format_links WHERE tournament_id = :t", Map.of("t", id));
+            if (formats == null) return;
+            for (String f : formats.stream().map(String::toUpperCase).distinct().toList()) {
+                jdbc.update("INSERT INTO tournament_format_links (tournament_id, format_code) VALUES (:t, :f)",
+                        Map.of("t", id, "f", f));
+            }
+        });
     }
 
     private TournamentDto map(java.sql.ResultSet rs) throws java.sql.SQLException {

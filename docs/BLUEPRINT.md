@@ -31,7 +31,7 @@ Rule of thumb: **if a behaviour is not in one of the four, it is not guaranteed.
 A frontend only depends on `spec/openapi.json`: generate its API client from that file, never from backend code.
 
 ## 2. What lives where
-- **Database enforces**: uniqueness (case-insensitive names), non-negative numbers, final cannot be a draw, "was ahead" flags consistent with the score, no overlapping name/logo periods, audit log triggers, every derived metric (views).
+- **Database enforces**: uniqueness (case-insensitive names), non-negative numbers, final cannot be a draw, "was ahead" flags consistent with the score, no overlapping name/logo periods, every derived metric (views).
 - **Implementation must do** (section 3): validation, player/team resolution, crowning, asset storage, error mapping, auth.
 - **Both sides share** the metric definitions: they exist once, as SQL views. An implementation reads metrics from the views and does not recompute them.
 
@@ -105,7 +105,7 @@ A frontend only depends on `spec/openapi.json`: generate its API client from tha
 
 ### Cross-cutting
 - BR-ERR-1 Errors are RFC 7807 problem objects: 400 invalid input, 404 unknown id, 409 conflict (duplicates, overlapping periods).
-- BR-AUDIT-1 Every insert/update/delete on core tables is recorded in `audit_log` by the database; an implementation sets `app.actor` per transaction when it knows the user (`set_config('app.actor', user, true)`). Not exposed over REST yet (task A-15).
+- BR-AUDIT-1 Every insert/update/delete on core tables is recorded in `audit_log` by the application (table, row key, action, old/new row as JSON, `changed_by`). The actor is the request header `X-Actor` when present. Bulk ETL loads are not audited. Not exposed over REST yet (task A-15).
 - BR-AUTH-1 Auth is dormant (`APP_AUTH_ENABLED=false`). When enabled: reads need a role in VIEWER/EDITOR/ADMIN, writes EDITOR/ADMIN, `/api/v1/admin/**` ADMIN. Roles live in `user_roles`.
 - Gap: response shapes of `/stats/*/periods`, `/stats/teams` and `/stats/finals/*` are generic JSON objects in the contract (snake_case keys from the views). Typed schemas are task A-16; until then the keys in the scenarios are the contract.
 

@@ -151,7 +151,7 @@ Existing: matches, players, teams (names, logos, members, logo gaps), stats and 
 | SRC-2 | Import team logos from the Drive folder (`import_team_logos.py`) | DONE (173 files) |
 | SRC-3 | Reconcile the SQL Server rows with SQLite and import the missing matches and session | DONE (`import_sqlserver_gap.py`) |
 | SRC-4 | The 28 SQL Server stored procedures analysed and ported as views plus application code (nothing is ported as a procedure): see `docs/SRC-4-STORED-PROCEDURES.md` | DONE |
-| DB-1 | Remove the remaining database logic listed in ADR 0003. V7 done: `team_name_on`/`team_label` functions and one-side trigger removed (views inline the name lookup, `TeamLabelSql` in code). Open: audit triggers (needs your decision), exclusion constraints kept | PARTIAL |
+| DB-1 | Remove database logic listed in ADR 0003. V7: functions + one-side trigger. V8: audit triggers (app audit, X-Actor header). Left: exclusion constraints, kept on purpose | DONE (except exclusion constraints) |
 | SK-5 | Apply the session-day rule (BR-SESSION-1) in screenshot and replay capture | TODO |
 
 ### Side tournaments, player logos and open data items
