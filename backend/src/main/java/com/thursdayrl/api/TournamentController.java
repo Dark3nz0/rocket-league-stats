@@ -1,6 +1,7 @@
 package com.thursdayrl.api;
 
 import com.thursdayrl.assets.AssetService;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import java.time.LocalDate;
@@ -19,9 +20,15 @@ import org.springframework.web.server.ResponseStatusException;
 public class TournamentController {
 
     public record TournamentDto(Long id, String name, List<String> formats, String challongeUrl, String organizer,
-                                String rules, String logoUrl, LocalDate heldOn, boolean heldOnEstimated) {}
+                                String rules, String logoUrl,
+                                @Schema(description = "Day the tournament was played; null when unknown") LocalDate heldOn,
+                                @Schema(description = "true when heldOn is a placeholder nobody verified; false when someone supplied the real date")
+                                boolean heldOnEstimated) {}
     public record TournamentRequest(@NotBlank String name, List<String> formats, String challongeUrl, String organizer,
-                                    String rules, String logoUrl, LocalDate heldOn, Boolean heldOnEstimated) {}
+                                    String rules, String logoUrl,
+                                    @Schema(description = "Day the tournament was played") LocalDate heldOn,
+                                    @Schema(description = "Send true only to store heldOn as an estimate. Omitted or false marks the date as real (replaces an estimate)")
+                                    Boolean heldOnEstimated) {}
 
     public record PlacementDto(int place, long playerId, String playerName, String teamName) {}
     public record PlacementRequest(int place, long playerId, String teamName) {}

@@ -1082,10 +1082,12 @@
             "type": "array"
           },
           "heldOn": {
+            "description": "Day the tournament was played; null when unknown",
             "format": "date",
             "type": "string"
           },
           "heldOnEstimated": {
+            "description": "true when heldOn is a placeholder nobody verified; false when someone supplied the real date",
             "type": "boolean"
           },
           "id": {
@@ -1119,10 +1121,12 @@
             "type": "array"
           },
           "heldOn": {
+            "description": "Day the tournament was played",
             "format": "date",
             "type": "string"
           },
           "heldOnEstimated": {
+            "description": "Send true only to store heldOn as an estimate. Omitted or false marks the date as real (replaces an estimate)",
             "type": "boolean"
           },
           "logoUrl": {
