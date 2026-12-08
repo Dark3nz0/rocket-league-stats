@@ -122,6 +122,13 @@ A frontend only depends on `spec/openapi.json`: generate its API client from tha
 ### Screenshots `@BR-SCREENSHOTS`
 - BR-SHOT-1 `POST /matches/screenshot` stores the image through the default asset provider and returns the asset, the `mode` and a `readerStatus`. With `APP_SCREENSHOT_MODE=STORE_ONLY` (default) nothing is read. With `READ_AND_STORE` and an installed reader (`APP_SCREENSHOT_READER`) the response carries a `draft` match to check; it is never saved by itself. No reader installed gives `NOT_CONFIGURED`.
 - BR-SHOT-2 `POST /matches/{id}/image` attaches a screenshot to an existing match (404 unknown). The match body of POST and PUT can also carry `imageAssetId` or `imageUrl`.
+- BR-SHOT-3 Every screenshot upload creates a persistent draft (`pending_match_uploads`, V13): status PENDING (image only) or OCR_READY (a payload exists). Optional parameters: `externalRef` (for example `discord:<message id>`; a second upload with the same ref stores nothing and returns the existing draft with `duplicate: true`), `source` (SCREENSHOT, DISCORD, MOBILE_APP; unknown is 400) and `playedOn` (day to use when the image has none; default today). The result also carries `draftId` and `reader`.
+- BR-SHOT-4 Reading is a strategy: `app.screenshots.reader` is an ordered list of engine codes (for example `CLAUDE_VISION,NONE`). Each engine is a `ScreenshotReader`; the first one that returns a draft wins, an engine that fails is logged and skipped, an unknown code stops startup. No engine is required: a person can always type the match. `CLAUDE_VISION` needs `ANTHROPIC_API_KEY`; without it, it reads nothing.
+
+### Drafts `@BR-DRAFTS`
+- BR-DRAFT-1 `GET /matches/drafts[?status=]` (latest 100) and `GET /matches/drafts/{id}` (404 unknown) show a draft: status, source, reader, requestedBy (the `X-Actor` of the upload, for chat bots use `discord:<user id>`), image, payload, resulting match.
+- BR-DRAFT-2 `PUT /matches/drafts/{id}` replaces the payload with a validated match body (status becomes OCR_READY). `POST /matches/drafts/{id}/confirm` creates the match with the normal ingestion rules, using the stored payload or the body sent as last corrections; it fills `playedOn`, `imageAssetId`, `ingestionSource` and `externalMatchId` (the externalRef) when missing, and the draft becomes COMPLETED with `resultingMatchId`. A draft with no match data gives 400.
+- BR-DRAFT-3 `POST /matches/drafts/{id}/discard` marks it DISCARDED. A COMPLETED or DISCARDED draft cannot be edited, confirmed or discarded again (409).
 
 ### Cross-cutting
 - BR-ERR-1 Errors are RFC 9457 problem documents: 400 invalid input, 404 unknown id, 409 conflict (duplicates, overlapping periods). See BR-ERRORS-1.

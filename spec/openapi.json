@@ -318,6 +318,56 @@
         },
         "type": "object"
       },
+      "DraftDto": {
+        "properties": {
+          "externalRef": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "imageAssetId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "imageUrl": {
+            "type": "string"
+          },
+          "matchDate": {
+            "format": "date",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/JsonNode"
+          },
+          "reader": {
+            "type": "string"
+          },
+          "requestedBy": {
+            "type": "string"
+          },
+          "resultingMatchId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "source": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "uploadedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "EstimatedDateDto": {
         "properties": {
           "id": {
@@ -570,6 +620,10 @@
           "playedOn",
           "players"
         ],
+        "type": "object"
+      },
+      "JsonNode": {
+        "description": "Match body to check and confirm; null while nothing has been read or typed",
         "type": "object"
       },
       "LogoDto": {
@@ -1474,7 +1528,17 @@
           "draft": {
             "$ref": "#/components/schemas/IngestMatchCommand"
           },
+          "draftId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "duplicate": {
+            "type": "boolean"
+          },
           "mode": {
+            "type": "string"
+          },
+          "reader": {
             "type": "string"
           },
           "readerStatus": {
@@ -1886,7 +1950,7 @@
         ]
       },
       "get": {
-        "operationId": "list_7",
+        "operationId": "list_8",
         "parameters": [
           {
             "in": "query",
@@ -1977,7 +2041,7 @@
     },
     "/api/v1/admin/bots": {
       "get": {
-        "operationId": "list_6",
+        "operationId": "list_7",
         "responses": {
           "200": {
             "content": {
@@ -2096,7 +2160,7 @@
     },
     "/api/v1/assets/{id}": {
       "get": {
-        "operationId": "get_3",
+        "operationId": "get_4",
         "parameters": [
           {
             "in": "path",
@@ -2158,7 +2222,7 @@
     },
     "/api/v1/championships": {
       "get": {
-        "operationId": "list_5",
+        "operationId": "list_6",
         "parameters": [
           {
             "in": "query",
@@ -2338,9 +2402,211 @@
         ]
       }
     },
+    "/api/v1/matches/drafts": {
+      "get": {
+        "operationId": "list_5",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DraftDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "draft-controller"
+        ]
+      }
+    },
+    "/api/v1/matches/drafts/{id}": {
+      "get": {
+        "operationId": "get_3",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftDto"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "draft-controller"
+        ]
+      },
+      "put": {
+        "operationId": "update_2",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IngestMatchCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftDto"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "draft-controller"
+        ]
+      }
+    },
+    "/api/v1/matches/drafts/{id}/confirm": {
+      "post": {
+        "operationId": "confirm",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JsonNode"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftDto"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "draft-controller"
+        ]
+      }
+    },
+    "/api/v1/matches/drafts/{id}/discard": {
+      "post": {
+        "operationId": "discard",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftDto"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "draft-controller"
+        ]
+      }
+    },
     "/api/v1/matches/screenshot": {
       "post": {
         "operationId": "screenshot",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "externalRef",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "default": "SCREENSHOT",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "playedOn",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "multipart/form-data": {

@@ -20,7 +20,7 @@ Status legend: DONE = already in the repo (scaffold PR), TODO = open, ASK = bloc
 
 | ID | Task | Deps | AC | Status |
 |---|---|---|---|---|
-| BP-1 | Shared migrations folder, OpenAPI export + drift check, conformance suite (now 172 scenarios), CI workflow | - | suite green locally on the reference implementation | DONE |
+| BP-1 | Shared migrations folder, OpenAPI export + drift check, conformance suite (now 179 scenarios), CI workflow | - | suite green locally on the reference implementation | DONE |
 | BP-2 | `.github/workflows/conformance.yml` as a required check | P0-6 | red when a scenario or the contract breaks | DONE (ruleset `require-conformance`) |
 | BP-3 | Close the "Gap" lines in BLUEPRINT.md with scenarios (pagination, ingestion source, asset migrate with a writable provider). One final per date is done | - | no Gap left | PARTIAL |
 | BP-4 | Typed response schemas for `/stats/*` (A-16), then regenerate `openapi.json` | A-16 | no generic objects in the contract | TODO |
@@ -102,9 +102,13 @@ Trail added now: every non-GET request (and any error) is logged on logger `acce
 
 | ID | Task | Deps | Status |
 |---|---|---|---|
-| C-1 | `POST /uploads/pending`, list, discard (table already exists). The screenshot store and the reader port (`ScreenshotReader`, setting `app.screenshots`) already exist | A-12 | TODO |
-| C-2 | A real `ScreenshotReader` plus a fake one for tests (the interface and the `NONE` reader exist) | C-1 | TODO |
-| C-3 | First real extractor (vision LLM or local OCR) - choose via Q8 | C-2 | ASK |
+| C-1 | Persistent drafts: every screenshot is a draft; list, get, correct, confirm, discard; `externalRef` dedupe; `source` DISCORD / MOBILE_APP; `requestedBy` from `X-Actor` (V13, BR-DRAFTS, 7 scenarios) | A-12 | DONE |
+| C-2 | Reader as a configurable strategy (`ReaderChain`, `app.screenshots.reader` ordered list, failing engine skipped) and `CLAUDE_VISION` engine; no vendor is required | C-1 | DONE (untested against the real API: needs a key and real screenshots, see C-5) |
+| C-3 | Try `CLAUDE_VISION` on real screenshots (`ANTHROPIC_API_KEY`, `APP_SCREENSHOT_MODE=READ_AND_STORE`, `APP_SCREENSHOT_READER=CLAUDE_VISION`); other engines (local OCR) can be added as another `ScreenshotReader` | C-2,C-5 | TODO (you: key and screenshots) |
+| C-6 | Discord bot (separate small service using `spec/openapi.json`): screenshot in a channel -> `POST /matches/screenshot?source=DISCORD&externalRef=discord:<message id>` with `X-Actor: discord:<user id>` -> draft reply with confirm / edit / discard buttons -> `PUT` and `/confirm`; unknown player names resolved with an alias | C-1,C-2 | TODO |
+| C-7 | Mobile page (PWA, phone first): start a night from the roster, tap scores, "same players as last match", upload the screenshot, confirm drafts; same draft endpoints as the bot | C-1,F-1 | TODO |
+| C-8 | Bot credential: a shared token header for the bot and the app until real auth exists | SEC-1 | TODO |
+| C-9 | Drafts housekeeping: expire old PENDING drafts and delete their images (orphan cleanup already lists unreferenced assets) | C-1 | TODO |
 | C-4 | Side-by-side verify/approve UI -> `MatchIngestionPort` | C-1,F-1 | TODO |
 | C-5 | Extraction accuracy test set (20 real screenshots with expected JSON) | C-2 | TODO |
 

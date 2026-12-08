@@ -35,7 +35,10 @@ app:
 
   screenshots:
     mode: ${APP_SCREENSHOT_MODE:STORE_ONLY}      # STORE_ONLY | READ_AND_STORE
-    reader: ${APP_SCREENSHOT_READER:NONE}        # engine used by READ_AND_STORE (NONE until one is installed)
+    reader: ${APP_SCREENSHOT_READER:NONE}        # ordered engines for READ_AND_STORE, e.g. CLAUDE_VISION,NONE (first draft wins)
+    claude:
+      api-key: ${ANTHROPIC_API_KEY:}
+      model: ${APP_SCREENSHOT_CLAUDE_MODEL:claude-sonnet-5-5}
 
 springdoc:
   swagger-ui:
