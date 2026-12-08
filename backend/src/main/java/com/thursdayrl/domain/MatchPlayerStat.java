@@ -12,12 +12,14 @@ public class MatchPlayerStat {
     public static class Key implements Serializable {
         @Column(name = "match_id") private Long matchId;
         @Column(name = "player_id") private Long playerId;
+        @Enumerated(EnumType.STRING) @Column(name = "side", length = 6) private Side side;
         protected Key() {}
-        public Key(Long matchId, Long playerId) { this.matchId = matchId; this.playerId = playerId; }
+        public Key(Long matchId, Long playerId, Side side) { this.matchId = matchId; this.playerId = playerId; this.side = side; }
         @Override public boolean equals(Object o) {
-            return o instanceof Key k && Objects.equals(matchId, k.matchId) && Objects.equals(playerId, k.playerId);
+            return o instanceof Key k && Objects.equals(matchId, k.matchId) && Objects.equals(playerId, k.playerId)
+                    && side == k.side;
         }
-        @Override public int hashCode() { return Objects.hash(matchId, playerId); }
+        @Override public int hashCode() { return Objects.hash(matchId, playerId, side); }
     }
 
     @EmbeddedId
@@ -28,8 +30,6 @@ public class MatchPlayerStat {
     @ManyToOne(fetch = FetchType.LAZY, optional = false) @MapsId("playerId") @JoinColumn(name = "player_id")
     private Player player;
 
-    @Enumerated(EnumType.STRING) @Column(nullable = false)
-    private Side side;
     private int points, goals, assists, saves, shots;
     @Column(name = "own_goals") private int ownGoals;
     private boolean mvp;
@@ -38,7 +38,7 @@ public class MatchPlayerStat {
 
     public MatchPlayerStat(Player player, Side side, int points, int goals, int assists, int saves, int shots,
                            int ownGoals, boolean mvp) {
-        this.player = player; this.side = side; this.points = points; this.goals = goals;
+        this.player = player; this.id.side = side; this.points = points; this.goals = goals;
         this.assists = assists; this.saves = saves; this.shots = shots; this.ownGoals = ownGoals;
         this.mvp = mvp;
     }
@@ -46,7 +46,7 @@ public class MatchPlayerStat {
     void attachTo(Match m) { this.match = m; }
 
     public Player getPlayer() { return player; }
-    public Side getSide() { return side; }
+    public Side getSide() { return id.side; }
     public int getPoints() { return points; }
     public int getGoals() { return goals; }
     public int getAssists() { return assists; }

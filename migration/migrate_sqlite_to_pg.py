@@ -414,7 +414,8 @@ def migrate(sq, cur, args, issues):
             if any(v < 0 for v in vals.values()):
                 issues.add("matches", mid, "NEGATIVE_STAT", f"{name}: {vals}")
                 continue
-            key = name.lower()
+            bot_flag = to_bool(e.get("isBot", e.get("bot", False))) or bool(args.bot_re and re.search(args.bot_re, name, re.I))
+            key = f"{name.lower()}|{side}" if bot_flag else name.lower()   # a bot can be on both sides
             if key in seen:
                 prev = seen[key]
                 if any(prev["vals"][k] != vals[k] for k in vals):
@@ -432,7 +433,7 @@ def migrate(sq, cur, args, issues):
                                f"{name}: legacy rosca={e['rosca']} but team score {own}-{opp}")
             is_bot = to_bool(e.get("isBot", e.get("bot", False))) or bool(args.bot_re and re.search(args.bot_re, name, re.I))
             name, is_bot = resolve_name(name, is_bot, hint)
-            key = name.lower()
+            key = f"{name.lower()}|{side}" if is_bot else name.lower()
             if key in seen:
                 continue
             seen[key] = {"name": name, "side": side, "vals": vals, "src": src, "bot": is_bot,

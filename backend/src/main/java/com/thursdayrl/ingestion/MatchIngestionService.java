@@ -92,8 +92,14 @@ public class MatchIngestionService implements MatchIngestionPort {
     private void validate(IngestMatchCommand cmd) {
         Set<String> seen = new HashSet<>();
         for (var p : cmd.players()) {
-            if (!seen.add(p.playerName().trim().toLowerCase(Locale.ROOT))) {
+            String name = p.playerName().trim().toLowerCase(Locale.ROOT);
+            if (!seen.add(name + "|" + p.side())) {
                 throw new IllegalArgumentException("Player listed twice: " + p.playerName());
+            }
+            // only a bot can play for both sides of one match
+            boolean otherSide = seen.contains(name + "|" + (p.side() == Side.BLUE ? Side.ORANGE : Side.BLUE));
+            if (otherSide && !p.bot() && !knownBots.existsByNameIgnoreCase(p.playerName().trim())) {
+                throw new IllegalArgumentException("Player listed on both sides: " + p.playerName());
             }
         }
         boolean blueWon = cmd.blueScore() > cmd.orangeScore(), orangeWon = cmd.orangeScore() > cmd.blueScore();
