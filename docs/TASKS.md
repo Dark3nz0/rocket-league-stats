@@ -20,7 +20,7 @@ Status legend: DONE = already in the repo (scaffold PR), TODO = open, ASK = bloc
 
 | ID | Task | Deps | AC | Status |
 |---|---|---|---|---|
-| BP-1 | Shared migrations folder, OpenAPI export + drift check, conformance suite (now 73 scenarios), CI workflow | - | suite green locally on the reference implementation | DONE |
+| BP-1 | Shared migrations folder, OpenAPI export + drift check, conformance suite (now 74 scenarios), CI workflow | - | suite green locally on the reference implementation | DONE |
 | BP-2 | Verify `.github/workflows/conformance.yml` on a real PR and make it a required check | P0-6 | red when a scenario or the contract breaks | Workflow runs on PRs and passes; making it a required check TODO |
 | BP-3 | Close the "Gap" lines in BLUEPRINT.md with scenarios (pagination, ingestion source, one final per date, asset upload/migrate with a writable provider) | - | no Gap left | TODO |
 | BP-4 | Typed response schemas for `/stats/*` (A-16), then regenerate `openapi.json` | A-16 | no generic objects in the contract | TODO |
@@ -159,16 +159,16 @@ Existing: matches, players, teams (names, logos, members, logo gaps), stats and 
 | TN-2 | Player logos from the Drive folder (`import_player_logos.py`): file is LOGO, `Bio` file is LOGO_ALT, extra files become old logos with a placeholder date | DONE |
 | TN-4 | Side-tournament podiums: table `tournament_placements`, `PUT/GET /tournaments/{id}/placements`, records Cruz Azul and Tournament Champion | DONE |
 | TN-5 | Enter the podium (1st and 2nd place players) of each side tournament by hand | TODO (you) |
-| TN-3 | Fill `held_on` (date) of each side tournament by hand (`PUT /tournaments/{id}`) | TODO (you) |
+| TN-3 | Replace the estimated `held_on` of each side tournament with the real date (`PUT /tournaments/{id}` without `heldOnEstimated`); the 25 loaded ones carry a random past date | TODO (you) |
 | DQ-1 | DONE: Fragiles = Ozz/Rafa/Vic, Aguadores = Hugo/Krane/Ozz, Los Miserables = Hugo/Krane/Vic, Tilin mazapán merged into Tilin Mazapan (`migration/merge_teams.py`, hint `team_merges`). The other rosters that played under those names in the backup (teams 154, 141, 171) stay as separate unnamed teams | DONE |
 | DQ-2 | 234 legacy screenshot paths (`/uploads/...`) are not URLs: kept as LOCAL assets until the files are provided | ASK |
 | DQ-3 | DONE: the three mixed-up 2025-06-12 matches that broke their score are corrected (`migration/fix_known_data_issues.py`, run by `load_all.sh`; goals add up, one MVP). The 4 matches without player stats have no rows in either source (accepted, score only). The 2 matches with a generic Bot on both sides are restored: V4 lets a bot play for both sides (key = match, player, side), and the two bots are named Samara (first) and Centice (second) with their stats back | DONE |
-| DQ-4 | Real dates for the former team names and old player logos (placeholders today, Q23) | ASK |
+| DQ-4 | DONE: dates nobody tracked get a reproducible random past date and are flagged (`dates_estimated` on team names, team logos and player logos, `heldOnEstimated` on tournaments, V5). The loaders set them; replace with real dates whenever known | DONE |
 | BOT-1 | Bots-only dashboard: the API already filters (`bots=ONLY` on `/stats/players`); build a bots page (their wins, goals, MVPs, who they played with) when the frontend starts. Bots stay out of records, awards and rankings | TODO (frontend) |
 | DOC-1 | V1 is frozen after the merge of PR #8/#9: every schema change is a `V2__` file | DONE |
 
 ## 8. Suggested order for the next steps (the first sprint of the plan is done)
-1. You: review DQ-4, fill TN-3 and TN-5.
+1. You: replace estimated dates (TN-3) and enter podiums (TN-5) when you remember them.
 2. Parallel: P0-5 and P0-7 (CI), BP-2 (required check), P1-6 (ETL unit tests), A-2 (test base).
 3. Then A-1 (OpenAPI in CI) and SRC-4 (stored procedures as endpoints).
 4. After A-1 lands, frontend work can fork off independently.

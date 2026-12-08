@@ -1085,6 +1085,9 @@
             "format": "date",
             "type": "string"
           },
+          "heldOnEstimated": {
+            "type": "boolean"
+          },
           "id": {
             "format": "int64",
             "type": "integer"
@@ -1118,6 +1121,9 @@
           "heldOn": {
             "format": "date",
             "type": "string"
+          },
+          "heldOnEstimated": {
+            "type": "boolean"
           },
           "logoUrl": {
             "type": "string"

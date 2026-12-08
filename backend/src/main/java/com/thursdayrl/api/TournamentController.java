@@ -19,16 +19,16 @@ import org.springframework.web.server.ResponseStatusException;
 public class TournamentController {
 
     public record TournamentDto(Long id, String name, List<String> formats, String challongeUrl, String organizer,
-                                String rules, String logoUrl, LocalDate heldOn) {}
+                                String rules, String logoUrl, LocalDate heldOn, boolean heldOnEstimated) {}
     public record TournamentRequest(@NotBlank String name, List<String> formats, String challongeUrl, String organizer,
-                                    String rules, String logoUrl, LocalDate heldOn) {}
+                                    String rules, String logoUrl, LocalDate heldOn, Boolean heldOnEstimated) {}
 
     public record PlacementDto(int place, long playerId, String playerName, String teamName) {}
     public record PlacementRequest(int place, long playerId, String teamName) {}
     public record PlacementsRequest(@jakarta.validation.constraints.NotNull List<PlacementRequest> placements) {}
 
     private static final String SELECT = """
-        SELECT t.id, t.name, t.challonge_url, t.organizer, t.rules, t.logo_asset_id, t.held_on,
+        SELECT t.id, t.name, t.challonge_url, t.organizer, t.rules, t.logo_asset_id, t.held_on, t.held_on_estimated,
                COALESCE((SELECT array_to_string(array_agg(l.format_code ORDER BY l.format_code), ',')
                          FROM tournament_format_links l WHERE l.tournament_id = t.id), '') AS formats
         FROM tournaments t""";
@@ -63,8 +63,8 @@ public class TournamentController {
         if (dup != null && dup > 0) throw new ResponseStatusException(HttpStatus.CONFLICT, "tournament name exists");
         checkFormats(r.formats());
         Long id = jdbc.queryForObject("""
-            INSERT INTO tournaments (name, challonge_url, organizer, rules, logo_asset_id, held_on)
-            VALUES (:n, :u, :o, :r, :a, :d) RETURNING id""", params(r), Long.class);
+            INSERT INTO tournaments (name, challonge_url, organizer, rules, logo_asset_id, held_on, held_on_estimated)
+            VALUES (:n, :u, :o, :r, :a, :d, :e) RETURNING id""", params(r), Long.class);
         setFormats(id, r.formats());
         return get(id);
     }
@@ -76,7 +76,7 @@ public class TournamentController {
         checkFormats(r.formats());
         jdbc.update("""
             UPDATE tournaments SET name = :n, challonge_url = :u, organizer = :o, rules = :r,
-                   logo_asset_id = :a, held_on = :d WHERE id = :id""", params(r).addValue("id", id));
+                   logo_asset_id = :a, held_on = :d, held_on_estimated = :e WHERE id = :id""", params(r).addValue("id", id));
         setFormats(id, r.formats());
         return get(id);
     }
@@ -115,7 +115,8 @@ public class TournamentController {
     private MapSqlParameterSource params(TournamentRequest r) {
         Long asset = r.logoUrl() == null || r.logoUrl().isBlank() ? null : assets.registerExternalUrl(r.logoUrl()).getId();
         return new MapSqlParameterSource().addValue("n", r.name().trim()).addValue("u", r.challongeUrl())
-                .addValue("o", r.organizer()).addValue("r", r.rules()).addValue("a", asset).addValue("d", r.heldOn());
+                .addValue("o", r.organizer()).addValue("r", r.rules()).addValue("a", asset).addValue("d", r.heldOn())
+                .addValue("e", r.heldOn() != null && Boolean.TRUE.equals(r.heldOnEstimated()));
     }
 
     private void checkFormats(List<String> formats) {
@@ -142,6 +143,7 @@ public class TournamentController {
         return new TournamentDto(rs.getLong("id"), rs.getString("name"),
                 f.isEmpty() ? List.of() : List.of(f.split(",")), rs.getString("challonge_url"),
                 rs.getString("organizer"), rs.getString("rules"),
-                assets.urlFor(a == null ? null : ((Number) a).longValue()), rs.getObject("held_on", LocalDate.class));
+                assets.urlFor(a == null ? null : ((Number) a).longValue()), rs.getObject("held_on", LocalDate.class),
+                rs.getBoolean("held_on_estimated"));
     }
 }

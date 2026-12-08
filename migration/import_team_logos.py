@@ -113,12 +113,14 @@ def main():
             skipped_files.append(f"{fname} (already attached as {kind})")
             continue
         if is_former and renamed_on:
-            cur.execute("UPDATE team_logos SET valid_from = %s WHERE team_id = %s AND kind_code = %s AND valid_from IS NULL "
-                        "AND valid_to IS NULL AND asset_id <> %s", (renamed_on, tid, kind, aid))
-            cur.execute("INSERT INTO team_logos (team_id, kind_code, asset_id, description, valid_to) VALUES (%s,%s,%s,%s,%s)",
+            cur.execute("UPDATE team_logos SET valid_from = %s, dates_estimated = TRUE WHERE team_id = %s AND kind_code = %s "
+                        "AND valid_from IS NULL AND valid_to IS NULL AND asset_id <> %s", (renamed_on, tid, kind, aid))
+            cur.execute("INSERT INTO team_logos (team_id, kind_code, asset_id, description, valid_to, dates_estimated) "
+                        "VALUES (%s,%s,%s,%s,%s,TRUE)",
                         (tid, kind, aid, fname, renamed_on))
         elif renamed_on and have and all(r[2] is not None for r in have):
-            cur.execute("INSERT INTO team_logos (team_id, kind_code, asset_id, description, valid_from) VALUES (%s,%s,%s,%s,%s)",
+            cur.execute("INSERT INTO team_logos (team_id, kind_code, asset_id, description, valid_from, dates_estimated) "
+                        "VALUES (%s,%s,%s,%s,%s,TRUE)",
                         (tid, kind, aid, fname, renamed_on))
         elif have and (alias_hit or not is_former) and not kind.endswith("_ALT"):
             alt_kind = kind + "_ALT"

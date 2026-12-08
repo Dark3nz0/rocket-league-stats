@@ -65,4 +65,4 @@ Restored for analysis only (see `legacy/README.md`). Tables: `Player` (8544 rows
 
 ## Side tournaments and player logos
 - `legacy/data/tournaments.json` (git-ignored, from the table you pasted) holds 25 side tournaments; `migration/seed_tournaments.py` loads them with the 26 logo files of the Drive folder (two files belong to Gol de Oro Demolicion Cero). They track no stats and have no dates yet (BR-TOURNAMENT).
-- The player logo folder has 12 files: `<Player>` is the logo, `<Player> Bio` the alternate. Pp is Pepe and Vic is Vict0r03. Pepe already had a logo (from the PP Bots team files), so `Pp.jpeg` was stored as his old logo with the placeholder end date 2025-01-01.
+- The player logo folder has 12 files: `<Player>` is the logo, `<Player> Bio` the alternate. Pp is Pepe and Vic is Vict0r03. Pepe already had a logo (from the PP Bots team files), so `Pp.jpeg` was stored as his old logo with an estimated end date (a reproducible random day inside his playing range, flagged `dates_estimated`).

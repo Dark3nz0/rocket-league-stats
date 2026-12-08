@@ -66,3 +66,17 @@ Feature: Side tournaments
       {"placements": [{"place": 4, "playerId": 1}]}
       """
     Then the response status is 400
+
+  Scenario: A date nobody tracked can be flagged as estimated and replaced by the real one
+    Given I send POST to "/api/v1/tournaments" with JSON
+      """
+      {"name": "{{uid}} Guess", "formats": ["TEAMS"], "heldOn": "2025-03-06", "heldOnEstimated": true}
+      """
+    And I remember the JSON at "$.id" as "tid"
+    Then the JSON at "$.heldOnEstimated" equals true
+    When I send PUT to "/api/v1/tournaments/{{tid}}" with JSON
+      """
+      {"name": "{{uid}} Guess", "formats": ["TEAMS"], "heldOn": "2025-03-13"}
+      """
+    Then the JSON at "$.heldOn" equals "2025-03-13"
+    And the JSON at "$.heldOnEstimated" equals false
