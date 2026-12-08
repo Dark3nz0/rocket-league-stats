@@ -74,7 +74,7 @@ The real file has been profiled and loaded (see REAL-DATA-FINDINGS.md). The lega
 `db/migrations` (schema), `spec/openapi.json` (REST contract) and `conformance/` (BDD) define the system independently of Java/React; see BLUEPRINT.md and ADRs 0001-0002. The first run of the suite found three defects in the reference implementation, fixed in the same change: a draw returned `winner: null` (contract: `"DRAW"`), a crowned team came back with its old label, and listing matches by date range returned 500 (null date parameters).
 
 ## Not yet done / risks
-- Renamed squads are linked through former names (placeholder dates) but there is still no merge helper for two teams (task A-14); five names taken by two teams each are listed in TASKS (DQ-1).
+- Renamed squads are linked through former names (placeholder dates) and `migration/merge_teams.py` merges duplicate teams from the hint file; there is still no API to merge two teams (task A-14).
 - `blue_led / orange_led` are unknown (NULL) for all legacy matches, so historic mazapans cannot be computed.
 - S3 provider is a stub; Drive "view" links cannot be copied to LOCAL (direct-download links can).
 - The conformance suite and OpenAPI check were run locally against the reference implementation (72 scenarios green). The GitHub workflow runs them on every PR and passes; making it a required check is task BP-2. No unit tests (Testcontainers needs Docker).

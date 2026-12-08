@@ -160,14 +160,14 @@ Existing: matches, players, teams (names, logos, members, logo gaps), stats and 
 | TN-4 | Side-tournament podiums: table `tournament_placements`, `PUT/GET /tournaments/{id}/placements`, records Cruz Azul and Tournament Champion | DONE |
 | TN-5 | Enter the podium (1st and 2nd place players) of each side tournament by hand | TODO (you) |
 | TN-3 | Fill `held_on` (date) of each side tournament by hand (`PUT /tournaments/{id}`) | TODO (you) |
-| DQ-1 | ANSWERED for 5 names: Fragiles = Ozz/Rafa/Vic (the Ozz/Vic team stays unnamed), Aguadores = Hugo/Krane/Ozz, Los Miserables = Hugo/Krane/Vic (names already on those teams), Tilin mazapán merged into Tilin Mazapan (`migration/merge_teams.py`, hint `team_merges`). Still open: what to do with the unnamed roster variants (teams 154, 141, 171) | ASK |
+| DQ-1 | DONE: Fragiles = Ozz/Rafa/Vic, Aguadores = Hugo/Krane/Ozz, Los Miserables = Hugo/Krane/Vic, Tilin mazapán merged into Tilin Mazapan (`migration/merge_teams.py`, hint `team_merges`). The other rosters that played under those names in the backup (teams 154, 141, 171) stay as separate unnamed teams | DONE |
 | DQ-2 | 234 legacy screenshot paths (`/uploads/...`) are not URLs: kept as LOCAL assets until the files are provided | ASK |
-| DQ-3 | 12 duplicate-player conflicts, 4 matches without player stats, 1 match with two MVPs: review `etl_issues.csv` | ASK |
+| DQ-3 | DONE: the three mixed-up 2025-06-12 matches that broke their score are corrected (`migration/fix_known_data_issues.py`, run by `load_all.sh`; goals add up, one MVP). The 4 matches without player stats have no rows in either source (accepted, score only). The 2 matches with a generic Bot on both sides keep one bot row (the schema allows one row per player per match; accepted limitation) | DONE |
 | DQ-4 | Real dates for the former team names and old player logos (placeholders today, Q23) | ASK |
 | DOC-1 | V1 is frozen after the merge of PR #8/#9: every schema change is a `V2__` file | DONE |
 
 ## 8. Suggested order for the next steps (the first sprint of the plan is done)
-1. You: review DQ-1, DQ-3, DQ-4, fill TN-3 and TN-5.
+1. You: review DQ-4, fill TN-3 and TN-5.
 2. Parallel: P0-5 and P0-7 (CI), BP-2 (required check), P1-6 (ETL unit tests), A-2 (test base).
 3. Then A-1 (OpenAPI in CI) and SRC-4 (stored procedures as endpoints).
 4. After A-1 lands, frontend work can fork off independently.
