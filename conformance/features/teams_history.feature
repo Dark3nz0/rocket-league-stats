@@ -173,3 +173,67 @@ Feature: Teams, names and logos over time
       {"validFrom": "2009-03-01", "validTo": "2009-02-01"}
       """
     Then the response status is 400
+
+  Scenario: The name changes on the effective day, not the day before
+    Given I send POST to "/api/v1/matches" with JSON
+      """
+      {"playedOn": "2013-01-31", "blueTeamName": "{{uid}}-Bd1", "orangeTeamName": "{{uid}}-Bdo", "blueScore": 1, "orangeScore": 0,
+       "players": [{"playerName": "{{uid}}-bd1", "side": "BLUE"}, {"playerName": "{{uid}}-bd2", "side": "ORANGE"}]}
+      """
+    And I remember the JSON at "$.id" as "before"
+    And I send GET to "/api/v1/teams"
+    And I remember the JSON at "$[?(@.name=='{{uid}}-Bd1')].id" as "teamId"
+    And I send POST to "/api/v1/teams/{{teamId}}/rename" with JSON
+      """
+      {"name": "{{uid}}-Bd2", "effectiveFrom": "2013-02-01"}
+      """
+    When I send POST to "/api/v1/matches" with JSON
+      """
+      {"playedOn": "2013-02-01", "blueTeamName": "{{uid}}-Bd2", "orangeTeamName": "{{uid}}-Bdo", "blueScore": 1, "orangeScore": 0,
+       "players": [{"playerName": "{{uid}}-bd1", "side": "BLUE"}, {"playerName": "{{uid}}-bd2", "side": "ORANGE"}]}
+      """
+    Then the JSON at "$.blueTeam" equals "{{uid}}-Bd2"
+    When I send GET to "/api/v1/matches/{{before}}"
+    Then the JSON at "$.blueTeam" equals "{{uid}}-Bd1"
+
+  Scenario: Moving one name's end date into the next name's period is rejected
+    Given I send POST to "/api/v1/matches" with JSON
+      """
+      {"playedOn": "2013-03-01", "blueTeamName": "{{uid}}-Ov1", "orangeTeamName": "{{uid}}-Ovo", "blueScore": 1, "orangeScore": 0,
+       "players": [{"playerName": "{{uid}}-ov1", "side": "BLUE"}, {"playerName": "{{uid}}-ov2", "side": "ORANGE"}]}
+      """
+    And I send GET to "/api/v1/teams"
+    And I remember the JSON at "$[?(@.name=='{{uid}}-Ov1')].id" as "teamId"
+    And I send POST to "/api/v1/teams/{{teamId}}/rename" with JSON
+      """
+      {"name": "{{uid}}-Ov2", "effectiveFrom": "2013-04-01"}
+      """
+    And I send GET to "/api/v1/teams/{{teamId}}/names"
+    And I remember the JSON at "$[0].id" as "firstName"
+    When I send PUT to "/api/v1/teams/{{teamId}}/names/{{firstName}}" with JSON
+      """
+      {"validTo": "2013-05-01"}
+      """
+    Then the response status is 409
+    When I send GET to "/api/v1/teams/{{teamId}}/names"
+    Then the JSON at "$[0].validTo" equals "2013-04-01"
+
+  Scenario: A rename before the first name's start is rejected
+    Given I send POST to "/api/v1/matches" with JSON
+      """
+      {"playedOn": "2013-06-01", "blueTeamName": "{{uid}}-Rb1", "orangeTeamName": "{{uid}}-Rbo", "blueScore": 1, "orangeScore": 0,
+       "players": [{"playerName": "{{uid}}-rb1", "side": "BLUE"}, {"playerName": "{{uid}}-rb2", "side": "ORANGE"}]}
+      """
+    And I send GET to "/api/v1/teams"
+    And I remember the JSON at "$[?(@.name=='{{uid}}-Rb1')].id" as "teamId"
+    And I send POST to "/api/v1/teams/{{teamId}}/rename" with JSON
+      """
+      {"name": "{{uid}}-Rb2", "effectiveFrom": "2013-07-01"}
+      """
+    When I send POST to "/api/v1/teams/{{teamId}}/rename" with JSON
+      """
+      {"name": "{{uid}}-Rb3", "effectiveFrom": "2013-06-15"}
+      """
+    Then the response status is 409
+    When I send GET to "/api/v1/teams/{{teamId}}/names"
+    Then the JSON at "$" has 2 items

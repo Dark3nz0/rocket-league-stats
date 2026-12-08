@@ -35,9 +35,16 @@ def send_json(context, method, path):
     _send(context, method, path, json.loads(subst(context, context.text)))
 
 
+@step('I set the request header "{name}" to "{value}"')
+def set_header(context, name, value):
+    """Applies to every following request of this scenario."""
+    context.headers[name] = subst(context, value)
+
+
 def _send(context, method, path, body):
     context.response = context.http.request(
-        method, context.base_url + subst(context, path), json=body, allow_redirects=False)
+        method, context.base_url + subst(context, path), json=body, allow_redirects=False,
+        headers=context.headers)
     try:
         context.json = context.response.json()
     except ValueError:
