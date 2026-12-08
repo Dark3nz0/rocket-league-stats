@@ -74,6 +74,22 @@
         },
         "type": "object"
       },
+      "ChampionDto": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "teamId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "titles": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "ClaimDto": {
         "properties": {
           "achievedOn": {
@@ -231,6 +247,84 @@
           "validTo": {
             "format": "date",
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "HeadToHeadDto": {
+        "properties": {
+          "draws": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "firstGoals": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "firstId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "firstRoscas": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "firstWins": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "matches": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "mostFrequentScore": {
+            "$ref": "#/components/schemas/ScoreDto"
+          },
+          "secondGoals": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "secondId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "secondRoscas": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "secondWins": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "HighlightDto": {
+        "properties": {
+          "losses": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "mvps": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "partners": {
+            "items": {
+              "$ref": "#/components/schemas/PartnerDto"
+            },
+            "type": "array"
+          },
+          "playerId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "wins": {
+            "format": "int32",
+            "type": "integer"
           }
         },
         "type": "object"
@@ -576,6 +670,22 @@
         },
         "type": "object"
       },
+      "PartnerDto": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "playerId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "sharedWins": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "PlacementDto": {
         "properties": {
           "place": {
@@ -803,6 +913,69 @@
           "validTo": {
             "format": "date",
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "PlayerNightDto": {
+        "properties": {
+          "assists": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "bot": {
+            "type": "boolean"
+          },
+          "draws": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "goals": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "losses": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "matches": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "mvps": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "ownGoals": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "playerId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "points": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "roscas": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "saves": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "shots": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "wins": {
+            "format": "int32",
+            "type": "integer"
           }
         },
         "type": "object"
@@ -1055,6 +1228,76 @@
         },
         "type": "object"
       },
+      "ScoreDto": {
+        "properties": {
+          "score": {
+            "type": "string"
+          },
+          "times": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "SessionDetailDto": {
+        "properties": {
+          "best": {
+            "$ref": "#/components/schemas/HighlightDto"
+          },
+          "champion": {
+            "$ref": "#/components/schemas/ChampionDto"
+          },
+          "players": {
+            "items": {
+              "$ref": "#/components/schemas/PlayerNightDto"
+            },
+            "type": "array"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/SessionDto"
+          },
+          "teams": {
+            "items": {
+              "$ref": "#/components/schemas/TeamNightDto"
+            },
+            "type": "array"
+          },
+          "worst": {
+            "$ref": "#/components/schemas/HighlightDto"
+          }
+        },
+        "type": "object"
+      },
+      "SessionDto": {
+        "properties": {
+          "date": {
+            "format": "date",
+            "type": "string"
+          },
+          "finals": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "matches": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "players": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "roscas": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "teams": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "SetMembersRequest": {
         "properties": {
           "playerIds": {
@@ -1104,6 +1347,30 @@
         },
         "type": "object"
       },
+      "StreakDto": {
+        "properties": {
+          "currentLossStreak": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "currentWinStreak": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "lastWeek": {
+            "format": "date",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "playerId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "TeamDto": {
         "properties": {
           "hasName": {
@@ -1121,6 +1388,46 @@
           },
           "sceneUrl": {
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "TeamNightDto": {
+        "properties": {
+          "draws": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "goalsAgainst": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "goalsFor": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "losses": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "matches": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "roscas": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "teamId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "wins": {
+            "format": "int32",
+            "type": "integer"
           }
         },
         "type": "object"
@@ -1260,7 +1567,7 @@
     },
     "/api/v1/admin/bots": {
       "get": {
-        "operationId": "list_4",
+        "operationId": "list_5",
         "responses": {
           "200": {
             "content": {
@@ -1464,7 +1771,7 @@
     },
     "/api/v1/matches": {
       "get": {
-        "operationId": "list_3",
+        "operationId": "list_4",
         "parameters": [
           {
             "in": "query",
@@ -1592,7 +1899,7 @@
     },
     "/api/v1/players": {
       "get": {
-        "operationId": "list_2",
+        "operationId": "list_3",
         "responses": {
           "200": {
             "content": {
@@ -1891,6 +2198,89 @@
         ]
       }
     },
+    "/api/v1/sessions": {
+      "get": {
+        "operationId": "list_2",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SessionDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "session-controller"
+        ]
+      }
+    },
+    "/api/v1/sessions/{date}": {
+      "get": {
+        "operationId": "detail",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "date",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "bots",
+            "required": false,
+            "schema": {
+              "default": "EXCLUDE",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionDetailDto"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "session-controller"
+        ]
+      }
+    },
     "/api/v1/skills": {
       "get": {
         "operationId": "skills",
@@ -2059,6 +2449,104 @@
         ]
       }
     },
+    "/api/v1/stats/head-to-head/players": {
+      "get": {
+        "operationId": "players_1",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "player1",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "player2",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/HeadToHeadDto"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "head-to-head-controller"
+        ]
+      }
+    },
+    "/api/v1/stats/head-to-head/teams": {
+      "get": {
+        "operationId": "teams_1",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "team1",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "team2",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/HeadToHeadDto"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "head-to-head-controller"
+        ]
+      }
+    },
     "/api/v1/stats/players": {
       "get": {
         "operationId": "players",
@@ -2163,6 +2651,40 @@
         },
         "tags": [
           "stats-controller"
+        ]
+      }
+    },
+    "/api/v1/stats/players/streaks": {
+      "get": {
+        "operationId": "streaks",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "bots",
+            "required": false,
+            "schema": {
+              "default": "EXCLUDE",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/StreakDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "head-to-head-controller"
         ]
       }
     },

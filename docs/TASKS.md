@@ -20,11 +20,11 @@ Status legend: DONE = already in the repo (scaffold PR), TODO = open, ASK = bloc
 
 | ID | Task | Deps | AC | Status |
 |---|---|---|---|---|
-| BP-1 | Shared migrations folder, OpenAPI export + drift check, conformance suite (now 77 scenarios), CI workflow | - | suite green locally on the reference implementation | DONE |
+| BP-1 | Shared migrations folder, OpenAPI export + drift check, conformance suite (now 82 scenarios), CI workflow | - | suite green locally on the reference implementation | DONE |
 | BP-2 | Verify `.github/workflows/conformance.yml` on a real PR and make it a required check | P0-6 | red when a scenario or the contract breaks | Workflow runs on PRs and passes; making it a required check TODO |
 | BP-3 | Close the "Gap" lines in BLUEPRINT.md with scenarios (pagination, ingestion source, one final per date, asset upload/migrate with a writable provider) | - | no Gap left | TODO |
 | BP-4 | Typed response schemas for `/stats/*` (A-16), then regenerate `openapi.json` | A-16 | no generic objects in the contract | TODO |
-| BP-5 | Decide ADR 0003: keep rules in application code, or move use cases into SQL functions (`fn_ingest_match`) | - | ADR merged | ASK |
+| BP-5 | ADR 0003: no stored procedures or functions in the database; views plus application code (see `docs/adr/0003-no-logic-in-the-database.md`) | - | ADR merged | DONE |
 | BP-6 | Rename env vars to implementation-neutral names (`DB_URL`...) with the old ones as aliases | - | compose and docs updated | TODO |
 | BP-7 | Second reference implementation spike (FastAPI or .NET minimal) that passes the suite, to prove portability | BP-3 | suite green against it in CI | TODO |
 | BP-8 | Frontend client generated from `spec/openapi.json` (no imports from backend code) | F-1 | | TODO |
@@ -57,7 +57,7 @@ Existing: matches, players, teams (names, logos, members, logo gaps), stats and 
 | A-6 | Teams endpoints: list, detail, `GET /stats/teams` (replaces historical_teams_*) | A-2 | numbers equal legacy table after migration | TODO |
 | A-7 | Championships endpoints: list, create (with roster), delete | A-2 | | TODO |
 | A-8 | Stats filters: by mode, championship-only, last N sessions, `GET /stats/players/{id}/head-to-head` | A-2 | | TODO |
-| A-9 | Session view: `GET /sessions` (matches grouped by `played_on`) + session summary | A-2 | Thursday night recap in one call | TODO |
+| A-9 | Session view: `GET /sessions` and `GET /sessions/{date}` (summary, players, teams, champion, best and worst of the night) | DONE |
 | A-10 | Custom "assumption" metrics: extension point `MetricDefinition` (SQL view + name + description) exposed via `GET /stats/metrics` | A-2,Q7 | add a metric without touching controllers | ASK |
 | A-11 | Error model: RFC 7807 everywhere, validation errors list fields | A-2 | | TODO |
 | A-12 | Image upload `POST /matches/{id}/image` (local dir, size/type limits) | A-2 | file stored under `APP_UPLOAD_DIR`, URL saved | TODO |
@@ -126,7 +126,7 @@ Existing: matches, players, teams (names, logos, members, logo gaps), stats and 
 | Q8 | Screenshot reading: paid vision LLM API vs fully local OCR (privacy/cost)? | undecided |
 | Q9 | Who are the contributors and who owns which area (for CODEOWNERS)? | all `@Dark3nz0` |
 | Q10 | Is `rocket_ia.db` safe to commit to a private repo, or keep it out of git (current: ignored, lives in `legacy/data/`)? | ignored |
-| Q16 | Business rules in application code (today) or in the database as functions (BP-5)? Decide before a second implementation | application code |
+| Q16 | ANSWERED: business rules stay in application code; the database keeps tables and views only (ADR 0003) | ADR 0003 |
 | Q17 | ANSWERED: bots are hidden from dashboards by default; they have fixed names (no prefix). The list of names was provided and is seeded by `V2__seed_known_bot_names.sql`. Registry exists (`known_bot_names`, `POST /api/v1/admin/bots`, ETL `--bot-names-file`) | excluded |
 | Q15 | ANSWERED: yes, the flag means the final; titles come from the old table, the champions sheet (within 3 days) and the SQL Server backup, and finals without a title are crowned from the match | `apply_champion_sheet`; the 2025-10-30 and 2026-11-12 titles were decided by hand |
 | Q12 | What exactly is a championship week: one row in `championships` per week, played as one or several flagged matches? Do absent weeks break a streak? | one row per week; absent weeks skipped |
@@ -150,7 +150,8 @@ Existing: matches, players, teams (names, logos, members, logo gaps), stats and 
 | SRC-1 | Restore and analyse the SQL Server backup; save its stored procedures under `legacy/sql` | DONE |
 | SRC-2 | Import team logos from the Drive folder (`import_team_logos.py`) | DONE (173 files) |
 | SRC-3 | Reconcile the SQL Server rows with SQLite and import the missing matches and session | DONE (`import_sqlserver_gap.py`) |
-| SRC-4 | Port the useful stored procedures to API endpoints or views (streak by player, totals by year, duels, comparisons) | TODO |
+| SRC-4 | The 28 SQL Server stored procedures analysed and ported as views plus application code (nothing is ported as a procedure): see `docs/SRC-4-STORED-PROCEDURES.md` | DONE |
+| DB-1 | Remove the remaining database logic listed in ADR 0003 (2 SQL functions, audit and one-side triggers, exclusion constraints) | TODO |
 | SK-5 | Apply the session-day rule (BR-SESSION-1) in screenshot and replay capture | TODO |
 
 ### Side tournaments, player logos and open data items
@@ -171,5 +172,5 @@ Existing: matches, players, teams (names, logos, members, logo gaps), stats and 
 ## 8. Suggested order for the next steps (the first sprint of the plan is done)
 1. You: replace estimated dates (TN-3) and enter podiums (TN-5) when you remember them.
 2. Parallel: P0-5 and P0-7 (CI), BP-2 (required check), P1-6 (ETL unit tests), A-2 (test base).
-3. Then A-1 (OpenAPI in CI) and SRC-4 (stored procedures as endpoints).
+3. Then A-1 (OpenAPI in CI), DB-1 (remove database logic) and the frontend.
 4. After A-1 lands, frontend work can fork off independently.
