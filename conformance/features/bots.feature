@@ -114,3 +114,23 @@ Feature: Bots
       {"names": ["{{run}}-real"]}
       """
     Then the response status is 409
+
+  Scenario: A bot can play for both sides of one match, a human cannot
+    When I send POST to "/api/v1/matches" with JSON
+      """
+      {"playedOn": "2008-03-20", "blueScore": 1, "orangeScore": 0,
+       "players": [{"playerName": "{{run}}-m1", "side": "BLUE"},
+                   {"playerName": "{{run}}-botZ", "side": "BLUE", "bot": true, "goals": 1},
+                   {"playerName": "{{run}}-m2", "side": "ORANGE"},
+                   {"playerName": "{{run}}-botZ", "side": "ORANGE", "bot": true, "saves": 2}]}
+      """
+    Then the response status is 201
+    When I send GET to "/api/v1/stats/players?from=2008-03-20&to=2008-03-20&bots=ONLY"
+    Then the JSON at "$[?(@.name=='{{run}}-botZ')].goals" equals 1
+    And the JSON at "$[?(@.name=='{{run}}-botZ')].saves" equals 2
+    When I send POST to "/api/v1/matches" with JSON
+      """
+      {"playedOn": "2008-03-27", "blueScore": 1, "orangeScore": 0,
+       "players": [{"playerName": "{{run}}-m1", "side": "BLUE"}, {"playerName": "{{run}}-m1", "side": "ORANGE"}]}
+      """
+    Then the response status is 400

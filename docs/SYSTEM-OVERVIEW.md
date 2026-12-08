@@ -186,6 +186,6 @@ Side tournaments: `GET|POST /tournaments`, `GET|PUT /tournaments/{id}`, `GET|PUT
 
 ## 8. Operational notes
 - Local stack: `docker compose up -d` (Postgres, daily `pg_dump` sidecar into `./backups`, backend).
-- Schema changes: new Flyway file, never edit an applied one. V1 is frozen since PRs #8 and #9 were merged (it was edited in place before that); changes go in a new numbered file (`V2` seeds the bot names, `V3` adds tournament podiums and finishes the records).
+- Schema changes: new Flyway file, never edit an applied one. V1 is frozen since PRs #8 and #9 were merged (it was edited in place before that); changes go in a new numbered file (`V2` seeds the bot names, `V3` adds tournament podiums and finishes the records, `V4` lets a bot play for both sides of a match).
 - Legacy import: `migration/profile_sqlite.py`, `migrate_sqlite_to_pg.py --dry-run`, then `migration/load_all.sh` (SQLite ETL, skills and records, SQL Server gap, declared teams, former names, logos, tournaments); issues land in `migration/out/etl_issues.csv`; the audit log records the load as `etl-migration`.
 - Known gaps are tracked in [REVIEW.md](REVIEW.md) "Not yet done / risks".

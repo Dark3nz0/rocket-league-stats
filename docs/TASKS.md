@@ -20,7 +20,7 @@ Status legend: DONE = already in the repo (scaffold PR), TODO = open, ASK = bloc
 
 | ID | Task | Deps | AC | Status |
 |---|---|---|---|---|
-| BP-1 | Shared migrations folder, OpenAPI export + drift check, conformance suite (now 72 scenarios), CI workflow | - | suite green locally on the reference implementation | DONE |
+| BP-1 | Shared migrations folder, OpenAPI export + drift check, conformance suite (now 73 scenarios), CI workflow | - | suite green locally on the reference implementation | DONE |
 | BP-2 | Verify `.github/workflows/conformance.yml` on a real PR and make it a required check | P0-6 | red when a scenario or the contract breaks | Workflow runs on PRs and passes; making it a required check TODO |
 | BP-3 | Close the "Gap" lines in BLUEPRINT.md with scenarios (pagination, ingestion source, one final per date, asset upload/migrate with a writable provider) | - | no Gap left | TODO |
 | BP-4 | Typed response schemas for `/stats/*` (A-16), then regenerate `openapi.json` | A-16 | no generic objects in the contract | TODO |
@@ -162,8 +162,9 @@ Existing: matches, players, teams (names, logos, members, logo gaps), stats and 
 | TN-3 | Fill `held_on` (date) of each side tournament by hand (`PUT /tournaments/{id}`) | TODO (you) |
 | DQ-1 | DONE: Fragiles = Ozz/Rafa/Vic, Aguadores = Hugo/Krane/Ozz, Los Miserables = Hugo/Krane/Vic, Tilin mazapán merged into Tilin Mazapan (`migration/merge_teams.py`, hint `team_merges`). The other rosters that played under those names in the backup (teams 154, 141, 171) stay as separate unnamed teams | DONE |
 | DQ-2 | 234 legacy screenshot paths (`/uploads/...`) are not URLs: kept as LOCAL assets until the files are provided | ASK |
-| DQ-3 | DONE: the three mixed-up 2025-06-12 matches that broke their score are corrected (`migration/fix_known_data_issues.py`, run by `load_all.sh`; goals add up, one MVP). The 4 matches without player stats have no rows in either source (accepted, score only). The 2 matches with a generic Bot on both sides keep one bot row (the schema allows one row per player per match; accepted limitation) | DONE |
+| DQ-3 | DONE: the three mixed-up 2025-06-12 matches that broke their score are corrected (`migration/fix_known_data_issues.py`, run by `load_all.sh`; goals add up, one MVP). The 4 matches without player stats have no rows in either source (accepted, score only). The 2 matches with a generic Bot on both sides are restored: V4 lets a bot play for both sides (key = match, player, side), and the two bots are named Samara (first) and Centice (second) with their stats back | DONE |
 | DQ-4 | Real dates for the former team names and old player logos (placeholders today, Q23) | ASK |
+| BOT-1 | Bots-only dashboard: the API already filters (`bots=ONLY` on `/stats/players`); build a bots page (their wins, goals, MVPs, who they played with) when the frontend starts. Bots stay out of records, awards and rankings | TODO (frontend) |
 | DOC-1 | V1 is frozen after the merge of PR #8/#9: every schema change is a `V2__` file | DONE |
 
 ## 8. Suggested order for the next steps (the first sprint of the plan is done)
