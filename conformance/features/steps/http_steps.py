@@ -35,6 +35,18 @@ def send_json(context, method, path):
     _send(context, method, path, json.loads(subst(context, context.text)))
 
 
+@step('I post the raw body "{body}" to "{path}" as "{ctype}"')
+def send_raw(context, body, path, ctype):
+    """For bodies that are not valid JSON on purpose."""
+    context.response = context.http.post(
+        context.base_url + subst(context, path), data=subst(context, body).encode(),
+        headers={**context.headers, "Content-Type": ctype}, allow_redirects=False)
+    try:
+        context.json = context.response.json()
+    except ValueError:
+        context.json = None
+
+
 @step('I set the request header "{name}" to "{value}"')
 def set_header(context, name, value):
     """Applies to every following request of this scenario."""

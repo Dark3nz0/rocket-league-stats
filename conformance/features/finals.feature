@@ -73,7 +73,7 @@ Feature: La final final
     Then the JSON at "$[?(@.name=='{{run}}-fa')].matchesPlayed" equals 3
 
   Scenario: Finals can be listed on their own
-    When I send GET to "/api/v1/matches?finalsOnly=true&from=1700-01-01&to=1899-12-31"
+    When I send GET to "/api/v1/matches?finalsOnly=true&from=1000-01-01&to=9999-12-31"
     Then the response status is 200
     And the JSON at "$.content[?(@.finalMatch==false)]" does not exist
 

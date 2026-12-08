@@ -55,3 +55,40 @@ Feature: Records
     Then the response status is 201
     When I send GET to "/api/v1/records"
     Then the JSON at "$[?(@.code=='AS')].computed[?(@.player=='{{run}}-ace')].value" equals 99
+
+  Scenario: A tie shares the record
+    Given I send POST to "/api/v1/matches" with JSON
+      """
+      {"playedOn": "{{day}}", "blueScore": 9, "orangeScore": 0,
+       "players": [
+         {"playerName": "{{uid}}-tie1", "side": "BLUE", "goals": 99, "points": 9000},
+         {"playerName": "{{uid}}-tie2", "side": "BLUE", "goals": 99, "points": 9000},
+         {"playerName": "{{uid}}-tie3", "side": "ORANGE"}
+       ]}
+      """
+    When I send GET to "/api/v1/records"
+    Then the JSON at "$[?(@.code=='AS')].computed[?(@.player=='{{uid}}-tie1')].value" equals 99
+    And the JSON at "$[?(@.code=='AS')].computed[?(@.player=='{{uid}}-tie2')].value" equals 99
+    And the JSON at "$[?(@.code=='AS')].computed[?(@.player=='{{uid}}-tie3')]" does not exist
+
+  Scenario: Si si ya te vimos is the lowest number of wins in a night and never zero
+    Given I send POST to "/api/v1/matches" with JSON
+      """
+      {"playedOn": "{{day}}", "blueScore": 1, "orangeScore": 0,
+       "players": [{"playerName": "{{uid}}-w", "side": "BLUE"}, {"playerName": "{{uid}}-l", "side": "ORANGE"}]}
+      """
+    When I send GET to "/api/v1/records"
+    Then the JSON at "$[?(@.code=='SI_SI_YA_TE_VIMOS')].computed[?(@.player=='{{uid}}-w')].value" equals 1
+    And the JSON at "$[?(@.code=='SI_SI_YA_TE_VIMOS')].computed[?(@.player=='{{uid}}-l')]" does not exist
+    And the JSON at "$[?(@.code=='SI_SI_YA_TE_VIMOS')].computed[?(@.value<1)]" does not exist
+
+  Scenario: A claim can be filed under an older name of a record, in any case
+    When I send POST to "/api/v1/records/caliente/claims" with JSON
+      """
+      {"value": 1, "holder": "{{uid}}-old-name"}
+      """
+    Then the response status is 201
+    When I send GET to "/api/v1/records"
+    Then the JSON at "$[?(@.code=='SENOR_ROSCAS')].claims[?(@.holder=='{{uid}}-old-name')].value" equals 1
+    And the JSON at "$[?(@.code=='CALIENTE')]" does not exist
+

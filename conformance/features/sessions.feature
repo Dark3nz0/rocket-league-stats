@@ -64,3 +64,48 @@ Feature: Nightly recap and head to head
   Scenario: Current championship streaks are listed
     When I send GET to "/api/v1/stats/players/streaks"
     Then the response status is 200
+
+  Scenario: A night with one match and an MVP has a best and a worst player
+    Given I send POST to "/api/v1/matches" with JSON
+      """
+      {"playedOn": "{{day}}", "blueScore": 3, "orangeScore": 1,
+       "players": [{"playerName": "{{uid}}-one1", "side": "BLUE", "mvp": true}, {"playerName": "{{uid}}-one2", "side": "ORANGE"}]}
+      """
+    When I send GET to "/api/v1/sessions/{{day}}"
+    Then the response status is 200
+    And the JSON at "$.summary.matches" equals 1
+    And the JSON at "$.summary.players" equals 2
+    And the JSON at "$.best.name" equals "{{uid}}-one1"
+    And the JSON at "$.worst.name" equals "{{uid}}-one2"
+    When I send GET to "/api/v1/sessions?from={{day}}&to={{day}}"
+    Then the JSON at "$" has 1 items
+
+  Scenario: Without an MVP the night has no best player
+    Given I send POST to "/api/v1/matches" with JSON
+      """
+      {"playedOn": "{{day}}", "blueScore": 3, "orangeScore": 1,
+       "players": [{"playerName": "{{uid}}-nm1", "side": "BLUE"}, {"playerName": "{{uid}}-nm2", "side": "ORANGE"}]}
+      """
+    When I send GET to "/api/v1/sessions/{{day}}"
+    Then the response status is 200
+    And the JSON at "$.best" is null
+    And the JSON at "$.worst.name" equals "{{uid}}-nm2"
+
+  Scenario: Players who never faced each other have an empty rivalry
+    Given I send POST to "/api/v1/matches" with JSON
+      """
+      {"playedOn": "{{day}}", "blueScore": 3, "orangeScore": 1,
+       "players": [{"playerName": "{{uid}}-mate1", "side": "BLUE"}, {"playerName": "{{uid}}-mate2", "side": "BLUE"},
+                   {"playerName": "{{uid}}-rival", "side": "ORANGE"}]}
+      """
+    And I send GET to "/api/v1/players"
+    And I remember the JSON at "$[?(@.name=='{{uid}}-mate1')].id" as "m1"
+    And I remember the JSON at "$[?(@.name=='{{uid}}-mate2')].id" as "m2"
+    When I send GET to "/api/v1/stats/head-to-head/players?player1={{m1}}&player2={{m2}}"
+    Then the response status is 200
+    And the JSON at "$.matches" equals 0
+
+  Scenario: A rivalry needs two known players
+    When I send GET to "/api/v1/stats/head-to-head/players?player1=999999999&player2=999999998"
+    Then the response status is 404
+
