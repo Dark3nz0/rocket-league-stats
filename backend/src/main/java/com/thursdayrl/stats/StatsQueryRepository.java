@@ -18,9 +18,10 @@ public class StatsQueryRepository {
                    ROW_NUMBER() OVER (PARTITION BY v.player_id ORDER BY v.played_on, v.match_id)
                  - ROW_NUMBER() OVER (PARTITION BY v.player_id, v.result ORDER BY v.played_on, v.match_id) AS grp
             FROM v_player_match_results v
-            WHERE (CAST(:from AS date) IS NULL OR v.played_on >= CAST(:from AS date))
-              AND (CAST(:to   AS date) IS NULL OR v.played_on <= CAST(:to   AS date))
-              AND (:bots = 'INCLUDE' OR (:bots = 'EXCLUDE' AND NOT v.is_bot) OR (:bots = 'ONLY' AND v.is_bot))
+            LEFT JOIN v_match_results r ON r.id = v.match_id
+            LEFT JOIN game_modes gm ON gm.id = r.game_mode_id
+            WHERE (:bots = 'INCLUDE' OR (:bots = 'EXCLUDE' AND NOT v.is_bot) OR (:bots = 'ONLY' AND v.is_bot))
+              %CONDITIONS%
         ),
         streaks AS (
             SELECT player_id, result, MAX(len) AS best FROM (
@@ -31,8 +32,7 @@ public class StatsQueryRepository {
         champs AS (
             SELECT cr.player_id, COUNT(*) AS n FROM championship_roster cr
             JOIN championships c ON c.id = cr.championship_id
-            WHERE (CAST(:from AS date) IS NULL OR c.won_on >= CAST(:from AS date))
-              AND (CAST(:to   AS date) IS NULL OR c.won_on <= CAST(:to   AS date))
+            WHERE TRUE %CHAMPIONSHIP_CONDITIONS%
             GROUP BY cr.player_id
         )
         SELECT p.id, p.name, p.is_bot,
@@ -67,9 +67,11 @@ public class StatsQueryRepository {
     public StatsQueryRepository(NamedParameterJdbcTemplate jdbc) { this.jdbc = jdbc; }
 
     /** bots: EXCLUDE (default), INCLUDE or ONLY. Bots are individuals; they never count for a team. */
-    public List<PlayerLeaderboardDto> playerLeaderboard(LocalDate from, LocalDate to, String bots) {
-        var params = new MapSqlParameterSource().addValue("from", from).addValue("to", to).addValue("bots", botsMode(bots));
-        return jdbc.query(SQL, params, (rs, i) -> {
+    public List<PlayerLeaderboardDto> playerLeaderboard(StatsFilter filter, String bots) {
+        var params = filter.params().addValue("bots", botsMode(bots));
+        String sql = SQL.replace("%CONDITIONS%", StatsFilter.CONDITIONS)
+                .replace("%CHAMPIONSHIP_CONDITIONS%", StatsFilter.CHAMPIONSHIP_CONDITIONS);
+        return jdbc.query(sql, params, (rs, i) -> {
             long played = rs.getLong("matches_played"), wins = rs.getLong("wins"), mvp = rs.getLong("mvp"),
                  roscas = rs.getLong("roscas"), goals = rs.getLong("goals"), points = rs.getLong("points"),
                  assists = rs.getLong("assists"), saves = rs.getLong("saves"), shots = rs.getLong("shots");
@@ -96,8 +98,32 @@ public class StatsQueryRepository {
             ORDER BY d.period_start DESC, p.name""", Map.of("type", period(type), "bots", botsMode(bots)));
     }
 
-    public List<Map<String, Object>> teamTotals() {
-        return jdbc.queryForList("SELECT * FROM v_team_totals ORDER BY wins DESC, name", Map.of());
+    /** No filter: the plain view. With filters: the same columns computed from the matches that pass them. */
+    public List<Map<String, Object>> teamTotals(StatsFilter filter) {
+        if (filter.isEmpty()) return jdbc.queryForList("SELECT * FROM v_team_totals ORDER BY wins DESC, name", Map.of());
+        String sql = ("""
+            SELECT v.team_id, @LABEL@ AS name,
+                   EXISTS (SELECT 1 FROM team_names n WHERE n.team_id = v.team_id) AS has_name,
+                   COUNT(*) AS matches_played,
+                   COUNT(*) FILTER (WHERE v.result = 'WIN')  AS wins,
+                   COUNT(*) FILTER (WHERE v.result = 'LOSS') AS losses,
+                   COUNT(*) FILTER (WHERE v.result = 'DRAW') AS draws,
+                   SUM(v.goals_for) AS goals_for, SUM(v.goals_against) AS goals_against,
+                   SUM(v.points) AS points, SUM(v.assists) AS assists, SUM(v.saves) AS saves, SUM(v.shots) AS shots,
+                   SUM(v.own_goals) AS own_goals,
+                   COUNT(*) FILTER (WHERE v.rosca) AS roscas, COUNT(*) FILTER (WHERE v.super_rosca) AS super_roscas,
+                   COUNT(*) FILTER (WHERE v.mazapan) AS mazapans, COUNT(*) FILTER (WHERE v.comeback_win) AS comeback_wins,
+                   (SELECT COUNT(*) FROM championships c WHERE c.team_id = v.team_id %CHAMPIONSHIP_CONDITIONS%) AS championships
+            FROM v_team_match_results v
+            LEFT JOIN v_match_results r ON r.id = v.match_id
+            LEFT JOIN game_modes gm ON gm.id = r.game_mode_id
+            WHERE TRUE %CONDITIONS%
+            GROUP BY v.team_id
+            ORDER BY wins DESC, name""")
+                .replace("%CONDITIONS%", StatsFilter.CONDITIONS)
+                .replace("%CHAMPIONSHIP_CONDITIONS%", StatsFilter.CHAMPIONSHIP_CONDITIONS)
+                .replace("@LABEL@", com.thursdayrl.teams.TeamLabelSql.of("v.team_id", "CURRENT_DATE"));
+        return jdbc.queryForList(sql, filter.params());
     }
 
     public List<Map<String, Object>> teamPeriods(String type) {
