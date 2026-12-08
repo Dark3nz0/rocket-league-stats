@@ -1,0 +1,68 @@
+# Timeline and milestones
+
+## Phases
+```mermaid
+timeline
+    title Rocket League stats: from spreadsheet to normalized system
+    2026-11-27 : Repository created : CODEOWNERS and ruleset experiments
+    2026-12-03 : Planning docs merged : CI notifier (PR 3, 4)
+    2026-12-04 morning : One prompt asks for a plan : Backend scaffold, 3NF PostgreSQL schema, SQLite ETL (PR 5)
+    2026-12-04 midday : Rules clarified (finals, rosca, skills) : Conventions and Docker setup (PR 7, 8)
+    2026-12-04 afternoon : Real data loaded and reconciled : Records, logos, SQL Server gap (PR 8)
+    2026-12-04 evening : Side tournaments and player logos (PR 9) : Docs reviewed against the DB (PR 10, 11)
+    2026-12-07 : ER diagram generated from SQL (PR 12) : Remote Control and projects explained
+    2026-12-08 : Pending decisions answered : Bots, records, podiums, data fixes, estimated dates (PR 13 to 17)
+```
+
+## The conversation loop (repeated all along)
+```mermaid
+flowchart LR
+    A[User states a goal or a rule] --> B{Clear enough?}
+    B -- no --> C[Claude lists options plus a recommendation]
+    C --> D[User answers in short batches]
+    D --> B
+    B -- yes --> E[Claude edits code, SQL and docs on a branch]
+    E --> F[Run checks: conformance suite, DB counts, OpenAPI drift]
+    F -- fails --> E
+    F -- passes --> G[Commit and PR with a summary]
+    G --> H[CI: conformance]
+    H --> I[User says merge]
+    I --> J[Task list and docs updated]
+    J --> A
+```
+
+## Where the work flowed
+```mermaid
+flowchart TD
+    P[Plan: TASKS, ROADMAP, BLUEPRINT] --> S[Schema V1: 3NF, views, audit triggers]
+    S --> E[ETL: SQLite to PostgreSQL]
+    E --> R[Real data: backup gap, skills, records, logos]
+    R --> T[Tournaments and player logos]
+    T --> D1[Docs checked against the database]
+    D1 --> V[Schema V2 to V5: bot names, podiums, bots on both sides, estimated dates]
+    V --> F[Data fixes and decisions DQ-1 to DQ-4]
+    F --> N[Next: stored procedures to views, frontend]
+```
+
+## Milestones and what was asked
+| Date | Ask (short) | What Claude did | PR |
+|---|---|---|---|
+| 12-03 | Planning notes and a CI notifier | merged docs and a workflow that posts PRs to Discord | 3, 4 |
+| 12-04 | "Turn the spreadsheet into a normalized DB and a phased system; give me a plan and ask what I forgot" | task plan, ADRs, Spring Boot scaffold, 3NF schema with views and audit, SQLite ETL, OpenAPI export, behave conformance suite | 5 |
+| 12-04 | Commit message conventions, Docker/Colima setup, code owners | docs, compose stack (Postgres, backup sidecar, backend), repo rules | 7, 8 |
+| 12-04 | Clarify rules: finals, rosca, skills, teams without names | fixed the rosca definition in SQL and tests, new skills model, unnamed teams identified by roster | 8 |
+| 12-04 | Load the real data; fill gaps from a SQL Server backup | ETL runs, reconciliation, 1,320 matches and 97 championships loaded, issue list kept | 8 |
+| 12-04 | Side tournaments (no stats) and player logos from Drive | tournaments schema, API, importers, tests | 9 |
+| 12-04 | "Double check all docs reflect the current state" | read-only review, then fixes; counts recounted against the DB | 10, 11 |
+| 12-07 | "Do we have an ER diagram?" | script that builds a Mermaid ER diagram from the migrations | 12 |
+| 12-08 | "List the pending items with options" | decision table; user answered; bot names seeded | 13 |
+| 12-08 | Define the unclear records | tournament podiums, record aliases, lowest-wins record, team merge script | 14 |
+| 12-08 | Fix duplicate and corrupt rows | hand corrections with a script, DQ-1 and DQ-3 closed | 15 |
+| 12-08 | "Bring back the lost bot stats; bots get their own dashboard later" | bot on both sides (V4), Samara and Centice restored | 16 |
+| 12-08 | "Assume a random past date for unknown dates" | estimated-date flags (V5) and reproducible random dates | 17 |
+| 12-08 | "Document how this went; document the contract" | this folder and `docs/API.md` | this PR |
+
+## What the numbers looked like at the end of the second week
+- 17 pull requests, 5 Flyway migrations, 74 conformance scenarios, about 1,320 matches loaded.
+- Open on purpose: porting SQL Server stored procedures (SRC-4), screenshot files (DQ-2), real dates and podiums for side
+  tournaments (entered by hand later), frontend.
