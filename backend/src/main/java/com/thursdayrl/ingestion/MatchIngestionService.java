@@ -224,10 +224,17 @@ public class MatchIngestionService implements MatchIngestionPort {
         return null;
     }
 
+    /** Player whose alias is this name (a typo, nickname or merged duplicate), or null. */
+    private Player aliasOwner(String name) {
+        var ids = jdbc.queryForList("SELECT player_id FROM player_aliases WHERE lower(alias) = lower(:n)",
+                Map.of("n", name), Long.class);
+        return ids.isEmpty() ? null : players.findById(ids.get(0)).orElse(null);
+    }
+
     /** The stored flag wins for known players; claiming a human is a bot (or the reverse name clash) is rejected. */
     private Player player(String name, boolean bot) {
         String clean = name.trim().replaceAll("\\s+", " ");
-        Player found = players.findByNameIgnoreCase(clean).orElse(null);
+        Player found = players.findByNameIgnoreCase(clean).orElseGet(() -> aliasOwner(clean));
         if (found == null) return players.save(new Player(clean, bot || knownBots.existsByNameIgnoreCase(clean)));
         if (bot && !found.isBot()) {
             throw new IllegalArgumentException("'" + clean + "' is a human player, not a bot");
