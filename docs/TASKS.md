@@ -72,6 +72,19 @@ Existing: matches, players, teams (names, logos, members, logo gaps), stats and 
 | AS-3 | Implement `S3AssetStorage` (AWS SDK v2, works with MinIO/R2), then flip `writable()` | A-2 | upload + migrate LOCAL -> S3 tested with MinIO in compose | TODO |
 | A-13 | Actuator health + readiness for compose and future Pi/cloud | P0-4 | `/actuator/health` used by compose | TODO |
 
+## 3b. Security backlog (review of the app-audit change; not a priority: about 8 trusted users on a LAN)
+| ID | Finding | Severity | Plan | Status |
+|---|---|---|---|---|
+| SEC-1 | `app.auth.enabled=false` by default: every read and write endpoint is open to anyone who can reach port 8080 | Medium (LAN only) | turn auth on before any exposure outside the LAN; JWT login task | TODO |
+| SEC-2 | `X-Actor` header is client supplied, so `audit_log.changed_by` can be forged | Low | when auth is on, take the actor from the authenticated user and ignore the header | TODO |
+| SEC-3 | `changed_from` (IP, X-Forwarded-For, user agent) is recorded unverified; behind a proxy the IP is the proxy's and XFF is spoofable | Low | configure trusted proxy (`server.forward-headers-strategy`) when a reverse proxy is added | TODO |
+| SEC-4 | `/swagger-ui`, `/v3/api-docs` and write endpoints are open when auth is off; CSRF is disabled (fine for header/basic auth, revisit if cookies are ever used) | Low | restrict docs in prod profile | TODO |
+| SEC-5 | External asset URLs are stored as given (`registerExternalUrl`); safe while the backend never fetches them | Low | if a fetch/copy feature is added (AssetMigrationService, A-12), allow only http(s) hosts on a list, block private ranges, validate type/size | TODO |
+| SEC-6 | `audit_log` has no retention and no read endpoint (A-15) | Low | add ADMIN-only endpoint and a retention rule | TODO |
+| SEC-7 | Python ETL writes are not audited (they bypass the app) | Low | log run id and counts to `audit_log` at the end of each load, or accept | TODO |
+
+Trail added now: every non-GET request (and any error) is logged on logger `access` with method, path, status, actor, client IP, forwarded IP and user agent; the same origin is stored in `audit_log.changed_from` (V9).
+
 ## 4. Phase 2 - Web dashboards (starts after A-1 so types can be generated)
 
 | ID | Task | Deps | Status |

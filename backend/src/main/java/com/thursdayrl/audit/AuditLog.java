@@ -56,10 +56,10 @@ public class AuditLog {
 
     public void log(String table, String rowPk, String action, Map<String, Object> oldData, Map<String, Object> newData) {
         jdbc.update("""
-            INSERT INTO audit_log (table_name, row_pk, action, changed_by, old_data, new_data)
-            VALUES (:t, :k, :a, :by, CAST(:o AS jsonb), CAST(:n AS jsonb))""",
+            INSERT INTO audit_log (table_name, row_pk, action, changed_by, changed_from, old_data, new_data)
+            VALUES (:t, :k, :a, :by, :from, CAST(:o AS jsonb), CAST(:n AS jsonb))""",
             new MapSqlParameterSource().addValue("t", table).addValue("k", rowPk).addValue("a", action)
-                .addValue("by", Actor.get()).addValue("o", write(oldData)).addValue("n", write(newData)));
+                .addValue("by", Actor.get()).addValue("from", Actor.origin()).addValue("o", write(oldData)).addValue("n", write(newData)));
     }
 
     private String write(Map<String, Object> m) {
