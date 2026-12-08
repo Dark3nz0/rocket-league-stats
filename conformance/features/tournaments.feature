@@ -33,3 +33,36 @@ Feature: Side tournaments
       {"name": "{{uid}} Bad", "formats": ["SOLO"]}
       """
     Then the response status is 400
+
+  Scenario: The podium of a tournament is entered by hand
+    Given I send POST to "/api/v1/players" with JSON
+      """
+      {"name": "{{uid}}-Ana"}
+      """
+    And I remember the JSON at "$.id" as "ana"
+    And I send POST to "/api/v1/tournaments" with JSON
+      """
+      {"name": "{{uid}} Podium", "formats": ["INDIVIDUAL"]}
+      """
+    And I remember the JSON at "$.id" as "tid"
+    When I send PUT to "/api/v1/tournaments/{{tid}}/placements" with JSON
+      """
+      {"placements": [{"place": 1, "playerId": {{ana}}}, {"place": 2, "playerId": {{ana}}, "teamName": "x"}]}
+      """
+    Then the response status is 200
+    And the JSON at "$" has 2 items
+    When I send GET to "/api/v1/tournaments/{{tid}}/placements"
+    Then the response status is 200
+    And the JSON at "$[0].place" equals 1
+
+  Scenario: A podium place must be 1, 2 or 3
+    Given I send POST to "/api/v1/tournaments" with JSON
+      """
+      {"name": "{{uid}} BadPlace"}
+      """
+    And I remember the JSON at "$.id" as "tid"
+    When I send PUT to "/api/v1/tournaments/{{tid}}/placements" with JSON
+      """
+      {"placements": [{"place": 4, "playerId": 1}]}
+      """
+    Then the response status is 400

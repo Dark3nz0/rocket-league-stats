@@ -39,7 +39,7 @@ The optional alias/bot hint file `legacy/data/names_hint.json` (git-ignored, `--
 - **Lineup labels** ("Rafa Marino Hugo") used as team names are imported as unnamed teams (Q18 answered): 183 teams in total, 94 with a name in the first dry run (190 and 104 after the full load).
 - **2025-10-30:** crowned Aerial Power (Marino and Mayin, which beat the other side 3-0); added to the champions list by hand.
 - **2026-11-12:** confirmed as a final; Cirujanos AC (Pepe, Marino, Mayin, Ozz) beat Los Miserables 3-0 and is crowned, its first title (added by hand with the session date, the sheet had no entry).
-- **Record sheet:** the computed holders differ from the old sheet for every derived record because the sheet is older (new data broke most records) and for Cruz Azul and Tournament Champion because the meaning differs (Q19).
+- **Record sheet:** the computed holders differ from the old sheet for every derived record because the sheet is older (new data broke most records) and Cruz Azul / Tournament Champion are empty until side-tournament podiums are entered (Q19, TN-5).
 
 ## Third source: SQL Server backup `backuptournament20261204` (another project, up to 2026-12-03)
 Restored for analysis only (see `legacy/README.md`). Tables: `Player` (8544 rows: per player per match with win, loss, MVP, donut, goals, assists, saves, own goals, no shots or score), `Team` (2636 rows), `Champions` (95), `TeamCat` (202 teams), `TeamMembers`, `PlayerCat` (15 players, two of them bots). 27 stored procedures (dashboards: streaks, totals by year, duels, comparisons) are saved in `legacy/sql/tournament_stored_procedures.sql`.

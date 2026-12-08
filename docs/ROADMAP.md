@@ -13,7 +13,7 @@ Guiding rules
 Normalized schema, views for every metric, REST API, finals and crowning, unnamed teams, bots, team name and logo history, asset storage abstraction, audit log, OpenAPI contract, 69 BDD conformance scenarios, CI workflow. The real history is imported from three sources (SQLite, champions sheet, SQL Server backup) with skills, records, player and team logos, former team names and side tournaments (no stats).
 
 Still open from this horizon
-- Review the data decisions left for you: ambiguous records [Q19], 4v4 goals rule [Q20], taken team names, screenshot paths, ETL issues (TASKS section 7, DQ-1 to DQ-4)
+- Review the data decisions left for you: taken team names, screenshot paths, ETL issues (TASKS section 7, DQ-1 to DQ-4)
 - Make the CI conformance check required and protect `main` [P0-6, BP-2]
 - Fill the known bot names (list to be provided; see "Bots" below) [Q17]
 - Port the useful SQL Server stored procedures to endpoints or views [SRC-4]

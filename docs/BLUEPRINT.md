@@ -124,12 +124,14 @@ A frontend only depends on `spec/openapi.json`: generate its API client from tha
 - BR-TOURNAMENT-1 One-day fun tournaments live in the same database but do NOT track stats (formats vary: 1v1, pairs, free for all). They never link to matches.
 - BR-TOURNAMENT-2 A tournament has a unique name (case-insensitive), one or more formats (INDIVIDUAL, PAIRS, TEAMS), optional Challonge URL, optional organizer (extra name column), free-text rules, optional logo and optional date.
 - BR-TOURNAMENT-3 Unknown formats are rejected (400); duplicate names are rejected (409).
+- BR-TOURNAMENT-4 The podium of a side tournament is entered by hand (`PUT /api/v1/tournaments/{id}/placements`, `GET` the same path): one row per player with place 1, 2 or 3 (a pair or team is listed as its members) and an optional team name. The PUT replaces the whole podium; a place outside 1-3 or an unknown player is rejected (400).
 
 ### Records `@BR-RECORDS`
 - BR-RECORDS-1 Every record has a source: `DERIVED` (computed from match data), `NEEDS_DEFINITION` (data exists, the rule is ambiguous) or `NEEDS_DATA` (not captured today: collisions, demolitions, ping, match length, goal speed).
 - BR-RECORDS-2 A derived record lists its current holders (ties give several) over humans only; bots never hold records.
 - BR-RECORDS-3 Hand-entered claims can be added to any record and are kept as history. For derived records they are the old claim to compare with; for the other two sources they are the only value.
-- BR-RECORDS-4 "In a session" means per session day (BR-SESSION-1). "Goles 2x2/3x3/4x4" are total goals of both teams in one match of that mode.
+- BR-RECORDS-4 "In a session" means per session day (BR-SESSION-1). "Goles 2x2/3x3/4x4" are total goals of both teams in one match of that mode (the per-team scores stay stored; the total is derived).
+- BR-RECORDS-5 "Si si ya te vimos" is the LOWEST number of wins (at least 1) a player had in one session day, awarded to the player whatever the team; ties give several holders (the record is `lowest_wins`: the smallest value ranks first). "Caliente" is the older name of "Señor de las roscas": a record can have several names (`record_aliases`, returned as `aliases`), and claims can be posted under any of them. "Cruz Azul" (most second places) and "Tournament Champion" (most first places) are counted from side-tournament podiums (BR-TOURNAMENT-4), not from match stats, so they stay empty until podiums are entered.
 
 ### Team members and history `@BR-TEAM-MEMBERS`
 - BR-TEAM-MEMBERS-1 Rosters normally derive from matches. A team known only from outside the match data (a sheet) declares its members with `PUT /teams/{id}/members`; bots cannot be members (400).

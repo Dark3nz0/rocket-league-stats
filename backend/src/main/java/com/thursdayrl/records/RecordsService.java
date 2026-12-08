@@ -19,7 +19,7 @@ public class RecordsService {
     public record HolderDto(Long playerId, String player, Long matchId, BigDecimal value, LocalDate achievedOn) {}
     public record ClaimDto(Long id, BigDecimal value, String text, String holder, Long playerId, LocalDate achievedOn, String notes) {}
     public record RecordDto(String code, String name, String description, String unit, String source,
-                            List<HolderDto> computed, List<ClaimDto> claims) {}
+                            List<String> aliases, List<HolderDto> computed, List<ClaimDto> claims) {}
 
     private final NamedParameterJdbcTemplate jdbc;
 
@@ -42,18 +42,27 @@ public class RecordsService {
                     rs.getLong(2), rs.getBigDecimal(3), rs.getString(4), rs.getString(5), (Long) rs.getObject(6),
                     rs.getObject(7, LocalDate.class), rs.getString(8)));
         });
+        Map<String, List<String>> aliases = new LinkedHashMap<>();
+        jdbc.query("SELECT record_code, alias FROM record_aliases ORDER BY alias", Map.of(), rs -> {
+            aliases.computeIfAbsent(rs.getString(1), k -> new ArrayList<>()).add(rs.getString(2));
+        });
         return jdbc.query("SELECT code, name, description, unit, source FROM record_definitions "
                         + "WHERE (CAST(:s AS VARCHAR) IS NULL OR source = CAST(:s AS VARCHAR)) ORDER BY sort_order",
                 new MapSqlParameterSource("s", source),
                 (rs, i) -> new RecordDto(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
-                        rs.getString(5), computed.getOrDefault(rs.getString(1), List.of()),
+                        rs.getString(5), aliases.getOrDefault(rs.getString(1), List.of()), computed.getOrDefault(rs.getString(1), List.of()),
                         claims.getOrDefault(rs.getString(1), List.of())));
     }
 
-    public void addClaim(String code, BigDecimal value, String text, String holder, Long playerId,
+    public void addClaim(String codeOrAlias, BigDecimal value, String text, String holder, Long playerId,
                          LocalDate achievedOn, String notes) {
-        Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM record_definitions WHERE code = :c", Map.of("c", code), Integer.class);
-        if (n == null || n == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "record " + code);
+        // the code, or one of its other names (e.g. Caliente for Señor de las roscas)
+        List<String> found = jdbc.queryForList("""
+                SELECT code FROM record_definitions WHERE upper(code) = upper(:c)
+                UNION SELECT record_code FROM record_aliases WHERE lower(alias) = lower(:c)""",
+                Map.of("c", codeOrAlias), String.class);
+        if (found.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "record " + codeOrAlias);
+        String code = found.get(0);
         if (value == null && (text == null || text.isBlank()))
             throw new IllegalArgumentException("value or text is required");
         jdbc.update("""

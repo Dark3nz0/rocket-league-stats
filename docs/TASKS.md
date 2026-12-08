@@ -20,7 +20,7 @@ Status legend: DONE = already in the repo (scaffold PR), TODO = open, ASK = bloc
 
 | ID | Task | Deps | AC | Status |
 |---|---|---|---|---|
-| BP-1 | Shared migrations folder, OpenAPI export + drift check, conformance suite (now 69 scenarios), CI workflow | - | suite green locally on the reference implementation | DONE |
+| BP-1 | Shared migrations folder, OpenAPI export + drift check, conformance suite (now 72 scenarios), CI workflow | - | suite green locally on the reference implementation | DONE |
 | BP-2 | Verify `.github/workflows/conformance.yml` on a real PR and make it a required check | P0-6 | red when a scenario or the contract breaks | Workflow runs on PRs and passes; making it a required check TODO |
 | BP-3 | Close the "Gap" lines in BLUEPRINT.md with scenarios (pagination, ingestion source, one final per date, asset upload/migrate with a writable provider) | - | no Gap left | TODO |
 | BP-4 | Typed response schemas for `/stats/*` (A-16), then regenerate `openapi.json` | A-16 | no generic objects in the contract | TODO |
@@ -133,11 +133,11 @@ Existing: matches, players, teams (names, logos, members, logo gaps), stats and 
 | Q14 | Week starts Monday (ISO). OK, and are quarters calendar quarters? | yes / yes |
 | Q11 | Backup target: iCloud/Drive folder, NAS, or cloud bucket? | local `./backups` |
 | Q18 | ANSWERED: legacy team names that are only a lineup ("Rafa Marino Hugo") are treated as unnamed teams, identified by roster | importer `is_lineup_label`; 593 team sides are roster-identified |
-| Q19 | Define the ambiguous records: Si si ya te vimos (fewest wins in a session? minimum matches?), Caliente (streak or per session?), Cruz Azul and Tournament Champion (what counts as a runner-up / a tournament?) | records marked NEEDS_DEFINITION |
+| Q19 | ANSWERED: Si si ya te vimos = fewest wins (min. 1) in one night, to the player (any team), ties share it; Caliente = older name of Señor de las roscas (`record_aliases`); Cruz Azul / Tournament Champion = 2nd / 1st places in side tournaments, counted from `tournament_placements` | `V3__tournament_placements_and_records.sql`, BR-RECORDS-5 |
 | Q21 | ANSWERED: fill the gaps from the SQL Server backup as lightweight matches (source LEGACY_SQLSERVER: sides by order, points and shots 0) and import the missing session | `migration/import_sqlserver_gap.py` |
 | Q22 | ANSWERED: the 44 unmatched logo files were mapped (aliases, former names, teams that exist on paper); all 173 files are attached | `import_team_logos.py`, `team_logo_aliases` hint |
 | Q23 | ANSWERED: rename dates are unknown, so a pseudo-random past date inside each team's match range is used (placeholder, reproducible seed) | `migration/apply_former_names.py`; give real dates to replace them |
-| Q20 | Todo terreno: total goals of both teams in a 4v4, or one team's goals? | record rule BR-RECORDS-4 assumes total |
+| Q20 | ANSWERED: per-team scores stay stored, the 4v4 total (Todo terreno) is derived | BR-RECORDS-4 |
 
 ### Skills, logos and records tasks
 | ID | Task | Status |
@@ -157,15 +157,17 @@ Existing: matches, players, teams (names, logos, members, logo gaps), stats and 
 |---|---|---|
 | TN-1 | Side tournaments: schema, API, conformance, importer (`seed_tournaments.py`), BR-TOURNAMENT | DONE |
 | TN-2 | Player logos from the Drive folder (`import_player_logos.py`): file is LOGO, `Bio` file is LOGO_ALT, extra files become old logos with a placeholder date | DONE |
+| TN-4 | Side-tournament podiums: table `tournament_placements`, `PUT/GET /tournaments/{id}/placements`, records Cruz Azul and Tournament Champion | DONE |
+| TN-5 | Enter the podium (1st and 2nd place players) of each side tournament by hand | TODO (you) |
 | TN-3 | Fill `held_on` (date) of each side tournament by hand (`PUT /tournaments/{id}`) | TODO (you) |
-| DQ-1 | 5 teams whose name the backup also uses for another roster (Fragiles, Aguadores, Los Miserables, Los Mosqueteros, Tilin Mazapan): merge or keep apart | ASK |
+| DQ-1 | ANSWERED for 5 names: Fragiles = Ozz/Rafa/Vic (the Ozz/Vic team stays unnamed), Aguadores = Hugo/Krane/Ozz, Los Miserables = Hugo/Krane/Vic (names already on those teams), Tilin mazapán merged into Tilin Mazapan (`migration/merge_teams.py`, hint `team_merges`). Still open: what to do with the unnamed roster variants (teams 154, 141, 171) | ASK |
 | DQ-2 | 234 legacy screenshot paths (`/uploads/...`) are not URLs: kept as LOCAL assets until the files are provided | ASK |
 | DQ-3 | 12 duplicate-player conflicts, 4 matches without player stats, 1 match with two MVPs: review `etl_issues.csv` | ASK |
 | DQ-4 | Real dates for the former team names and old player logos (placeholders today, Q23) | ASK |
 | DOC-1 | V1 is frozen after the merge of PR #8/#9: every schema change is a `V2__` file | DONE |
 
 ## 8. Suggested order for the next steps (the first sprint of the plan is done)
-1. You: answer Q19 and Q20, review DQ-1 to DQ-4, fill TN-3.
+1. You: review DQ-1, DQ-3, DQ-4, fill TN-3 and TN-5.
 2. Parallel: P0-5 and P0-7 (CI), BP-2 (required check), P1-6 (ETL unit tests), A-2 (test base).
 3. Then A-1 (OpenAPI in CI) and SRC-4 (stored procedures as endpoints).
 4. After A-1 lands, frontend work can fork off independently.

@@ -23,6 +23,10 @@ public class TournamentController {
     public record TournamentRequest(@NotBlank String name, List<String> formats, String challongeUrl, String organizer,
                                     String rules, String logoUrl, LocalDate heldOn) {}
 
+    public record PlacementDto(int place, long playerId, String playerName, String teamName) {}
+    public record PlacementRequest(int place, long playerId, String teamName) {}
+    public record PlacementsRequest(@jakarta.validation.constraints.NotNull List<PlacementRequest> placements) {}
+
     private static final String SELECT = """
         SELECT t.id, t.name, t.challonge_url, t.organizer, t.rules, t.logo_asset_id, t.held_on,
                COALESCE((SELECT array_to_string(array_agg(l.format_code ORDER BY l.format_code), ',')
@@ -75,6 +79,37 @@ public class TournamentController {
                    logo_asset_id = :a, held_on = :d WHERE id = :id""", params(r).addValue("id", id));
         setFormats(id, r.formats());
         return get(id);
+    }
+
+    /** Podium of a tournament, one row per player (a pair or team is listed as its members). */
+    @GetMapping("/{id}/placements")
+    public List<PlacementDto> placements(@PathVariable long id) {
+        get(id);
+        return jdbc.query("""
+            SELECT tp.place, tp.player_id, p.name, tp.team_name FROM tournament_placements tp
+            JOIN players p ON p.id = tp.player_id WHERE tp.tournament_id = :id ORDER BY tp.place, p.name""",
+            Map.of("id", id), (rs, i) -> new PlacementDto(rs.getInt("place"), rs.getLong("player_id"),
+                    rs.getString("name"), rs.getString("team_name")));
+    }
+
+    /** Replaces the whole podium. Feeds the Cruz Azul (place 2) and Tournament Champion (place 1) records. */
+    @PutMapping("/{id}/placements")
+    @Transactional
+    public List<PlacementDto> setPlacements(@PathVariable long id, @Valid @RequestBody PlacementsRequest r) {
+        get(id);
+        for (PlacementRequest pr : r.placements()) {
+            if (pr.place() < 1 || pr.place() > 3) throw new IllegalArgumentException("place must be 1, 2 or 3");
+            Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM players WHERE id = :p", Map.of("p", pr.playerId()), Integer.class);
+            if (n == null || n == 0) throw new IllegalArgumentException("unknown player " + pr.playerId());
+        }
+        jdbc.update("DELETE FROM tournament_placements WHERE tournament_id = :t", Map.of("t", id));
+        for (PlacementRequest pr : r.placements()) {
+            jdbc.update("""
+                INSERT INTO tournament_placements (tournament_id, place, player_id, team_name) VALUES (:t, :pl, :p, :n)
+                ON CONFLICT DO NOTHING""", new MapSqlParameterSource().addValue("t", id).addValue("pl", pr.place())
+                    .addValue("p", pr.playerId()).addValue("n", pr.teamName()));
+        }
+        return placements(id);
     }
 
     private MapSqlParameterSource params(TournamentRequest r) {
