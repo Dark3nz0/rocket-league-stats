@@ -102,8 +102,8 @@ public class StatsQueryRepository {
 
     public List<Map<String, Object>> teamPeriods(String type) {
         return jdbc.queryForList("""
-            SELECT team_label(d.team_id, d.period_start) AS name, d.* FROM v_team_period_diff d
-            WHERE d.period_type = :type ORDER BY d.period_start DESC, name""", Map.of("type", period(type)));
+            SELECT %s AS name, d.* FROM v_team_period_diff d
+            WHERE d.period_type = :type ORDER BY d.period_start DESC, name""".formatted(com.thursdayrl.teams.TeamLabelSql.of("d.team_id", "d.period_start")), Map.of("type", period(type)));
     }
 
     private static String botsMode(String bots) {
@@ -127,8 +127,8 @@ public class StatsQueryRepository {
 
     /** Finals only: how many each team reached, won, lost... Date filters optional. */
     public List<Map<String, Object>> finalsByTeam(LocalDate from, LocalDate to) {
-        return jdbc.queryForList("""
-            SELECT v.team_id, team_label(v.team_id, CURRENT_DATE) AS name,
+        return jdbc.queryForList(("""
+            SELECT v.team_id, @LABEL@ AS name,
                    COUNT(*) AS finals_played,
                    COUNT(*) FILTER (WHERE v.result = 'WIN')  AS finals_won,
                    COUNT(*) FILTER (WHERE v.result = 'LOSS') AS finals_lost,
@@ -139,7 +139,7 @@ public class StatsQueryRepository {
                    COUNT(*) FILTER (WHERE v.comeback_win) AS comeback_wins,
                    MIN(v.played_on) AS first_final_on, MAX(v.played_on) AS last_final_on
             FROM v_team_match_results v """ + "\n" + FINALS_FILTER + "\n" + """
-            GROUP BY v.team_id ORDER BY finals_won DESC, finals_played DESC, name""", range(from, to));
+            GROUP BY v.team_id ORDER BY finals_won DESC, finals_played DESC, name""").replace("@LABEL@", com.thursdayrl.teams.TeamLabelSql.of("v.team_id", "CURRENT_DATE")), range(from, to));
     }
 
     public List<Map<String, Object>> finalsByPlayer(LocalDate from, LocalDate to, String bots) {

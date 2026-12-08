@@ -51,7 +51,7 @@ Goal: entering a night of matches takes minutes.
 
 ## Portability track (runs in parallel, low priority until the product is stable)
 - Prove the blueprint: a second minimal implementation (e.g. FastAPI or .NET) that passes the whole conformance suite in CI [BP-7]
-- Decide whether business rules move into SQL functions to shrink what a rewrite must reimplement [BP-5, Q16]
+- Decided (ADR 0003): no stored procedures or functions in the database; views plus application code. Remove the few left [DB-1]
 - Frontend client always generated from `spec/openapi.json`, never from backend code [BP-8]
 
 ## Data needed for the records the system cannot compute yet
