@@ -99,7 +99,7 @@ Existing: matches, players, teams (names, logos, members, logo gaps), stats and 
 | ID | Task | Deps | Status |
 |---|---|---|---|
 | L-6 | (version 10) Replay-file stats: `match_player_replay_stats` side table + replay adapter via the ingestion port. Not needed before | L-1 | LATER |
-| L-8 | Load the fixed Rocket League bot names into `known_bot_names` once the list is available (seed migration) | Q17 | ASK |
+| L-8 | Load the fixed Rocket League bot names into `known_bot_names` (seed migration `V2__seed_known_bot_names.sql`, 54 names + `Bot`) | Q17 | DONE |
 | L-7 | Bot handling in capture: mark bots in the entry form and in screenshot extraction (bots show a name but no platform) | F-4,C-2 | TODO |
 
 
@@ -126,7 +126,7 @@ Existing: matches, players, teams (names, logos, members, logo gaps), stats and 
 | Q9 | Who are the contributors and who owns which area (for CODEOWNERS)? | all `@Dark3nz0` |
 | Q10 | Is `rocket_ia.db` safe to commit to a private repo, or keep it out of git (current: ignored, lives in `legacy/data/`)? | ignored |
 | Q16 | Business rules in application code (today) or in the database as functions (BP-5)? Decide before a second implementation | application code |
-| Q17 | ANSWERED: bots are hidden from dashboards by default; they have fixed names (no prefix). Pending: the list of names (user to provide; none found online). Registry exists (`known_bot_names`, `POST /api/v1/admin/bots`, ETL `--bot-names-file`) | excluded |
+| Q17 | ANSWERED: bots are hidden from dashboards by default; they have fixed names (no prefix). The list of names was provided and is seeded by `V2__seed_known_bot_names.sql`. Registry exists (`known_bot_names`, `POST /api/v1/admin/bots`, ETL `--bot-names-file`) | excluded |
 | Q15 | ANSWERED: yes, the flag means the final; titles come from the old table, the champions sheet (within 3 days) and the SQL Server backup, and finals without a title are crowned from the match | `apply_champion_sheet`; the 2025-10-30 and 2026-11-12 titles were decided by hand |
 | Q12 | What exactly is a championship week: one row in `championships` per week, played as one or several flagged matches? Do absent weeks break a streak? | one row per week; absent weeks skipped |
 | Q13 | How is "led at some point" captured: ask on the entry form (checkbox), read from screenshot, or later from replay data? | form checkbox |
