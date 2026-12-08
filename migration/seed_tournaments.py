@@ -8,12 +8,17 @@ organizer, rules, images[file names, first one that exists wins]}]. Re-running u
 import argparse
 import json
 import os
+import random
 import unicodedata
+from datetime import date, timedelta
 
 import psycopg2
 
 from import_team_logos import list_folder
 from migrate_sqlite_to_pg import DEFAULT_DSN, DEFAULT_SQLITE
+
+
+FIRST_DAY = date(2024, 12, 29)   # first match of the backup; side tournaments are placed between then and today
 
 
 def norm(s):
@@ -59,6 +64,12 @@ def main():
                         (t["name"], t["url"], t.get("organizer"), t["rules"], aid))
             tid = cur.fetchone()[0]
             created += 1
+        # nobody tracked the day: a reproducible random past date, flagged so the real one can replace it later
+        cur.execute("SELECT held_on FROM tournaments WHERE id = %s", (tid,))
+        if cur.fetchone()[0] is None:
+            day = FIRST_DAY + timedelta(days=random.Random(f"tournament:{t['name'].lower()}").randint(
+                0, (date.today() - FIRST_DAY).days - 1))
+            cur.execute("UPDATE tournaments SET held_on = %s, held_on_estimated = TRUE WHERE id = %s", (day, tid))
         cur.execute("DELETE FROM tournament_format_links WHERE tournament_id = %s", (tid,))
         for f in t["formats"]:
             cur.execute("INSERT INTO tournament_format_links VALUES (%s,%s)", (tid, f))

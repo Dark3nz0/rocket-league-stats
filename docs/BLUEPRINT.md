@@ -119,13 +119,14 @@ A frontend only depends on `spec/openapi.json`: generate its API client from tha
 
 ### Player logos `@BR-PLAYER-LOGO`
 - BR-PLAYER-LOGO-1 A player has a representative logo that changes over time. Adding a logo of the same kind closes the open one on that day; the old one stays in the history. Periods of one kind never overlap. Image source rules are the same as team logos (asset or link).
-- BR-PLAYER-LOGO-2 Import convention for the player logo folder: `<Player>.<ext>` is kind LOGO, `<Player> Bio.<ext>` is LOGO_ALT (confirmed). If a player already has a logo of that kind, the imported file is stored as the older one, ending on a placeholder date (2025-01-01).
+- BR-PLAYER-LOGO-2 Import convention for the player logo folder: `<Player>.<ext>` is kind LOGO, `<Player> Bio.<ext>` is LOGO_ALT (confirmed). If a player already has a logo of that kind, the imported file is stored as the older one, ending on an estimated date (random past day in the player's playing range, `dates_estimated`).
 
 ### Side tournaments `@BR-TOURNAMENT`
 - BR-TOURNAMENT-1 One-day fun tournaments live in the same database but do NOT track stats (formats vary: 1v1, pairs, free for all). They never link to matches.
 - BR-TOURNAMENT-2 A tournament has a unique name (case-insensitive), one or more formats (INDIVIDUAL, PAIRS, TEAMS), optional Challonge URL, optional organizer (extra name column), free-text rules, optional logo and optional date.
 - BR-TOURNAMENT-3 Unknown formats are rejected (400); duplicate names are rejected (409).
 - BR-TOURNAMENT-4 The podium of a side tournament is entered by hand (`PUT /api/v1/tournaments/{id}/placements`, `GET` the same path): one row per player with place 1, 2 or 3 (a pair or team is listed as its members) and an optional team name. The PUT replaces the whole podium; a place outside 1-3 or an unknown player is rejected (400).
+- BR-TOURNAMENT-5 `heldOn` may be an estimate: `heldOnEstimated` is true when the date is a placeholder and false (the default) when someone supplied it; saving a tournament without the flag marks the date as real.
 
 ### Records `@BR-RECORDS`
 - BR-RECORDS-1 Every record has a source: `DERIVED` (computed from match data), `NEEDS_DEFINITION` (data exists, the rule is ambiguous) or `NEEDS_DATA` (not captured today: collisions, demolitions, ping, match length, goal speed).

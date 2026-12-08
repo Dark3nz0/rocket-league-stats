@@ -61,8 +61,8 @@ def main():
             cur.execute("UPDATE championships SET team_id = %s WHERE team_id = %s", (team_id, old_team))
             cur.execute("UPDATE team_logos SET team_id = %s WHERE team_id = %s", (team_id, old_team))
             cur.execute("DELETE FROM teams WHERE id = %s", (old_team,))
-            cur.execute("UPDATE team_names SET valid_from = %s WHERE id = %s", (when, cur_row[1]))
-            cur.execute("INSERT INTO team_names (team_id, name, valid_to) VALUES (%s,%s,%s)", (team_id, old_row[2], when))
+            cur.execute("UPDATE team_names SET valid_from = %s, dates_estimated = TRUE WHERE id = %s", (when, cur_row[1]))
+            cur.execute("INSERT INTO team_names (team_id, name, valid_to, dates_estimated) VALUES (%s,%s,%s,TRUE)", (team_id, old_row[2], when))
             print(f"{old!r} merged into {cur_row[2]!r}: renamed on {when} (day after its last match)")
             continue
         team_id = (cur_row or old_row)[0]
@@ -71,12 +71,12 @@ def main():
         last = max(last or date.today(), first)
         if old_row:                                    # only the former name exists: add the new one
             when = last + timedelta(days=rng.randint(1, max((date.today() - last).days, 1)))   # renamed after its last known match
-            cur.execute("UPDATE team_names SET valid_to = %s WHERE id = %s", (when, old_row[1]))
-            cur.execute("INSERT INTO team_names (team_id, name, valid_from) VALUES (%s,%s,%s)", (team_id, current, when))
+            cur.execute("UPDATE team_names SET valid_to = %s, dates_estimated = TRUE WHERE id = %s", (when, old_row[1]))
+            cur.execute("INSERT INTO team_names (team_id, name, valid_from, dates_estimated) VALUES (%s,%s,%s,TRUE)", (team_id, current, when))
         else:                                          # only the current name exists: add the former one
             when = first + timedelta(days=rng.randint(0, max((last - first).days, 0)))
-            cur.execute("UPDATE team_names SET valid_from = %s WHERE id = %s", (when, cur_row[1]))
-            cur.execute("INSERT INTO team_names (team_id, name, valid_to) VALUES (%s,%s,%s)", (team_id, old, when))
+            cur.execute("UPDATE team_names SET valid_from = %s, dates_estimated = TRUE WHERE id = %s", (when, cur_row[1]))
+            cur.execute("INSERT INTO team_names (team_id, name, valid_to, dates_estimated) VALUES (%s,%s,%s,TRUE)", (team_id, old, when))
         print(f"{old!r} -> {current!r}: renamed on {when} (placeholder date)")
     if args.dry_run:
         pg.rollback()
