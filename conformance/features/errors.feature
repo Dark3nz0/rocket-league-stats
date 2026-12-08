@@ -13,6 +13,7 @@ Feature: Bad requests get a clear status
       | /api/v1/players/999999999         | 404    |
       | /api/v1/matches?from=notadate     | 400    |
       | /api/v1/matches?size=0            | 400    |
+      | /api/v1/matches?from=2020-01-01&to=2019-01-01 | 400 |
       | /api/v1/matches?page=-1           | 400    |
       | /api/v1/stats/players?year=abc    | 400    |
       | /api/v1/sessions/2014-99-99       | 400    |
@@ -56,3 +57,9 @@ Feature: Bad requests get a clear status
     Then the response status is 400
     When I send GET to "/api/v1/players"
     Then the JSON at "$[?(@.name=='{{uid}}-ok')]" does not exist
+
+  Scenario: The page size is capped at 100
+    When I send GET to "/api/v1/matches?size=100000"
+    Then the response status is 200
+    And the JSON at "$.size" equals 100
+
