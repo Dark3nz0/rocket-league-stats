@@ -31,7 +31,7 @@ Goal: stop using the spreadsheet.
 Goal: entering a night of matches takes minutes.
 - Screenshot queue: upload end-of-match screens, extract names and stats, one-click approval into the same ingestion rules [C-1 to C-5]
   - Done: persistent drafts and a configurable reader strategy (no vendor lock-in; `CLAUDE_VISION` is the first engine, others plug in as another `ScreenshotReader`) [C-1, C-2]
-  - Next: try the reader on real screenshots and build an accuracy test set [C-3, C-5]; Discord bot for the multi-console group [C-6]; phone-first mobile page [C-7]; bot credential [C-8]
+  - Next: try the reader on real screenshots and build an accuracy test set [C-3, C-5]; Discord bot for the multi-console group [C-6]; phone-first mobile page with easy roster changes for people who arrive late or leave early [C-7, C-10]; bot credential [C-8]
   - The player who owns the first system is not on a PC, so BakkesMod and replay tools are out for now; screenshot capture from the console plus chat or phone entry is the path
 - Custom "assumption" metrics the group wants (definitions to be provided; implemented as SQL views, no schema churn) [A-10, Q7]
 - Richer dashboards on the data already stored: head-to-head records, rivalry of the month, most dramatic match, season and quarter reports
