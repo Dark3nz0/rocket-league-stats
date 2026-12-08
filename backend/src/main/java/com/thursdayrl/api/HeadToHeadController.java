@@ -24,6 +24,7 @@ public class HeadToHeadController {
     /** All matches between two teams; date limits it to one night. The score reads first team - second team. */
     @GetMapping("/head-to-head/teams")
     public HeadToHeadDto teams(@RequestParam long team1, @RequestParam long team2, @RequestParam(required = false) LocalDate date) {
+        requireBoth("teams", team1, team2);
         return headToHead("v_team_head_to_head", "team_id", team1, team2, date,
                 "goals_for", "goals_against", "rosca", "opponent_rosca");
     }
@@ -31,8 +32,17 @@ public class HeadToHeadController {
     /** All matches in which two players were on opposite sides. The score is the match score from the first player's side. */
     @GetMapping("/head-to-head/players")
     public HeadToHeadDto players(@RequestParam long player1, @RequestParam long player2, @RequestParam(required = false) LocalDate date) {
+        requireBoth("players", player1, player2);
         return headToHead("v_player_head_to_head", "player_id", player1, player2, date,
                 "team_goals", "opponent_goals", "rosca", "opponent_rosca");
+    }
+
+    private void requireBoth(String table, long a, long b) {
+        Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM " + table + " WHERE id IN (:a, :b)",
+                Map.of("a", a, "b", b), Integer.class);
+        long expected = a == b ? 1 : 2;
+        if (n == null || n < expected) throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.NOT_FOUND, "unknown " + table.substring(0, table.length() - 1));
     }
 
     /** Current weekly-championship streaks per player (humans only unless bots=INCLUDE), longest win streak first. */

@@ -36,6 +36,7 @@ public class TeamService {
     }
 
     public List<NameDto> names(long teamId) {
+        requireTeamOr404(teamId);
         return jdbc.query("SELECT id, name, valid_from, valid_to, dates_estimated FROM team_names WHERE team_id = :t ORDER BY valid_from NULLS FIRST",
                 Map.of("t", teamId),
                 (rs, i) -> new NameDto(rs.getLong("id"), rs.getString("name"),
@@ -65,6 +66,7 @@ public class TeamService {
     }
 
     public List<LogoDto> logos(long teamId) {
+        requireTeamOr404(teamId);
         return jdbc.query("""
             SELECT id, kind_code, asset_id, description, valid_from, valid_to, dates_estimated FROM team_logos
             WHERE team_id = :t ORDER BY kind_code, valid_from NULLS FIRST""", Map.of("t", teamId),
@@ -120,6 +122,12 @@ public class TeamService {
     public List<LogoGapDto> logoGaps() {
         return jdbc.query("SELECT team_id, name, missing_kind FROM v_team_logo_gaps ORDER BY name, missing_kind",
                 (rs, i) -> new LogoGapDto(rs.getLong("team_id"), rs.getString("name"), rs.getString("missing_kind")));
+    }
+
+    private void requireTeamOr404(long teamId) {
+        Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM teams WHERE id = :t", Map.of("t", teamId), Integer.class);
+        if (n == null || n == 0) throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.NOT_FOUND, "team " + teamId);
     }
 
     private void requireTeam(long teamId) {
