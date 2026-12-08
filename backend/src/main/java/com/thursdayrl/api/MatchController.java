@@ -39,6 +39,26 @@ public class MatchController {
                 .body(MatchDto.from(saved, assets.urlFor(saved.getImageAssetId()), result.crowning()));
     }
 
+    /** Replaces the whole match (fixing a typo). Same body and rules as POST; a final is crowned again. */
+    @PutMapping("/{id}")
+    @Transactional
+    public MatchDto replace(@PathVariable long id, @Valid @RequestBody IngestMatchCommand cmd) {
+        IngestResult result = ingestion.replace(id, cmd);
+        return MatchDto.from(result.match(), assets.urlFor(result.match().getImageAssetId()), result.crowning());
+    }
+
+    /** Soft delete: gone from lists and statistics, kept in the database; undo with POST /{id}/restore. */
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable long id) { ingestion.delete(id); }
+
+    @PostMapping("/{id}/restore")
+    @Transactional
+    public MatchDto restore(@PathVariable long id) {
+        IngestResult result = ingestion.restore(id);
+        return MatchDto.from(result.match(), assets.urlFor(result.match().getImageAssetId()), result.crowning());
+    }
+
     @GetMapping
     @Transactional(readOnly = true)
     public Page<MatchDto> list(@RequestParam(required = false) LocalDate from,

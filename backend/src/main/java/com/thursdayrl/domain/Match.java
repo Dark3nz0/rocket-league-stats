@@ -9,6 +9,7 @@ import java.util.List;
 
 @Entity
 @Table(name = "matches")
+@org.hibernate.annotations.SQLRestriction("deleted_at IS NULL")
 public class Match {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -62,6 +63,17 @@ public class Match {
         this.blueLed = blueLed; this.orangeLed = orangeLed; this.wentOvertime = wentOvertime;
         this.notes = notes; this.imageAssetId = imageAssetId;
         this.ingestionSource = ingestionSource; this.externalMatchId = externalMatchId;
+    }
+
+    /** Replaces every editable field (fixing a typo); the stats are replaced separately. */
+    public void replaceWith(LocalDate playedOn, OffsetDateTime playedAt, GameMode gameMode, Team blue, Team orange,
+                            int blueScore, int orangeScore, Boolean blueLed, Boolean orangeLed, Boolean wentOvertime,
+                            boolean finalMatch, String notes, Long imageAssetId, String externalMatchId) {
+        this.playedOn = playedOn; this.playedAt = playedAt; this.gameMode = gameMode;
+        this.blueTeam = blue; this.orangeTeam = orange; this.blueScore = blueScore; this.orangeScore = orangeScore;
+        this.blueLed = blueLed; this.orangeLed = orangeLed; this.wentOvertime = wentOvertime;
+        this.finalMatch = finalMatch; this.notes = notes; this.imageAssetId = imageAssetId;
+        this.externalMatchId = externalMatchId;
     }
 
     public void addStat(MatchPlayerStat s) { stats.add(s); s.attachTo(this); }

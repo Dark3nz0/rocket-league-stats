@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
 public interface MatchRepository extends JpaRepository<Match, Long>, JpaSpecificationExecutor<Match> {
     boolean existsByExternalMatchId(String externalMatchId);
+    java.util.Optional<com.thursdayrl.domain.Match> findByExternalMatchId(String externalMatchId);
 
     /** All filters optional. */
     static Specification<Match> filter(LocalDate from, LocalDate to, boolean finalsOnly) {

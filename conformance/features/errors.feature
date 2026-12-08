@@ -24,7 +24,7 @@ Feature: Bad requests get a clear status
       | /api/v1/does-not-exist            | 404    |
 
   Scenario: Methods that do not exist
-    When I send DELETE to "/api/v1/matches/1"
+    When I send PATCH to "/api/v1/matches/1"
     Then the response status is 405
     And the response is a problem document
 

@@ -33,12 +33,13 @@ public class MatchIngestionService implements MatchIngestionPort {
     private final NamedParameterJdbcTemplate jdbc;
     private final EntityManager em;
     private final KnownBotNameRepository knownBots;
+    private final com.thursdayrl.audit.AuditLog audit;
 
     public MatchIngestionService(MatchRepository matches, PlayerRepository players, TeamRepository teams,
                                  GameModeRepository modes, TeamNameRepository teamNames, AssetService assets,
                                  ChampionshipService championships, NamedParameterJdbcTemplate jdbc, EntityManager em,
-                                 KnownBotNameRepository knownBots) {
-        this.knownBots = knownBots;
+                                 KnownBotNameRepository knownBots, com.thursdayrl.audit.AuditLog audit) {
+        this.knownBots = knownBots; this.audit = audit;
         this.matches = matches; this.players = players; this.teams = teams; this.modes = modes;
         this.teamNames = teamNames; this.assets = assets; this.championships = championships;
         this.jdbc = jdbc; this.em = em;
@@ -89,7 +90,102 @@ public class MatchIngestionService implements MatchIngestionPort {
         return new IngestResult(saved, crowning);
     }
 
-    private void validate(IngestMatchCommand cmd) {
+    @Override
+    @Transactional
+    public IngestResult replace(long matchId, IngestMatchCommand cmd) {
+        Match match = matches.findById(matchId).orElseThrow(() -> notFound(matchId));
+        if (cmd.externalMatchId() != null && matches.findByExternalMatchId(cmd.externalMatchId())
+                .filter(o -> !o.getId().equals(matchId)).isPresent()) {
+            throw new DuplicateMatchException(cmd.externalMatchId());
+        }
+        validate(cmd, matchId);
+        championships.uncrown(matchId);
+        match.getStats().clear();
+        em.flush();   // delete the old stat rows before inserting new ones that may share a key
+
+        String modeCode = cmd.mode() == null || cmd.mode().isBlank() ? "UNKNOWN" : cmd.mode().trim().toUpperCase(Locale.ROOT);
+        GameMode mode = modes.findByCode(modeCode).orElseGet(() -> modes.save(new GameMode(modeCode)));
+        Map<IngestMatchCommand.PlayerStatInput, Player> resolved = new LinkedHashMap<>();
+        Map<Side, List<Long>> rosters = new java.util.EnumMap<>(Side.class);
+        for (var p : cmd.players()) {
+            Player player = player(p.playerName(), p.bot());
+            resolved.put(p, player);
+            if (!player.isBot()) rosters.computeIfAbsent(p.side(), k -> new ArrayList<>()).add(player.getId());
+        }
+        Team blue = team(cmd.blueTeamName(), cmd.playedOn(), rosters.get(Side.BLUE));
+        Team orange = team(cmd.orangeTeamName(), cmd.playedOn(), rosters.get(Side.ORANGE));
+        match.replaceWith(cmd.playedOn(), cmd.playedAt(), mode, blue, orange, cmd.blueScore(), cmd.orangeScore(),
+                cmd.blueLed(), cmd.orangeLed(), cmd.wentOvertime(), cmd.finalMatch(), cmd.notes(), imageAssetId(cmd),
+                cmd.externalMatchId());
+        resolved.forEach((p, player) -> match.addStat(new MatchPlayerStat(player, p.side(), p.points(), p.goals(),
+                p.assists(), p.saves(), p.shots(), p.ownGoals(), p.mvp())));
+        Match saved = matches.saveAndFlush(match);
+        em.refresh(saved);
+
+        CrownResult crowning = null;
+        if (saved.isFinalMatch()) {
+            Side winner = saved.winner();
+            crowning = championships.crown(saved.getId(), (winner == Side.BLUE ? blue : orange).getId(),
+                    saved.getPlayedOn(), rosters.get(winner), cmd.crowning());
+            em.refresh(saved);
+        }
+        return new IngestResult(saved, crowning);
+    }
+
+    @Override
+    @Transactional
+    public void delete(long matchId) {
+        matches.findById(matchId).orElseThrow(() -> notFound(matchId));
+        championships.uncrown(matchId);
+        audit.track("matches", List.of("id"), "id = :id", Map.of("id", matchId), () ->
+                jdbc.update("UPDATE matches SET deleted_at = NOW() WHERE id = :id", Map.of("id", matchId)));
+        em.clear();
+    }
+
+    @Override
+    @Transactional
+    public IngestResult restore(long matchId) {
+        Map<String, Object> row;
+        try {
+            row = jdbc.queryForMap("SELECT is_final, played_on FROM matches WHERE id = :id AND deleted_at IS NOT NULL",
+                    Map.of("id", matchId));
+        } catch (org.springframework.dao.EmptyResultDataAccessException e) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.NOT_FOUND, "no deleted match " + matchId);
+        }
+        boolean isFinal = Boolean.TRUE.equals(row.get("is_final"));
+        if (isFinal) {
+            Integer sameDay = jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM matches WHERE is_final AND played_on = :d AND deleted_at IS NULL",
+                    Map.of("d", row.get("played_on")), Integer.class);
+            if (sameDay != null && sameDay > 0) {
+                throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,
+                        "There is already a final on that date; delete it first");
+            }
+        }
+        audit.track("matches", List.of("id"), "id = :id", Map.of("id", matchId), () ->
+                jdbc.update("UPDATE matches SET deleted_at = NULL WHERE id = :id", Map.of("id", matchId)));
+        em.clear();
+        Match match = matches.findById(matchId).orElseThrow(() -> notFound(matchId));
+        CrownResult crowning = null;
+        if (match.isFinalMatch() && match.winner() != null) {
+            Side winner = match.winner();
+            List<Long> winners = match.getStats().stream().filter(st -> st.getSide() == winner)
+                    .map(MatchPlayerStat::getPlayer).filter(pl -> !pl.isBot()).map(Player::getId).toList();
+            Team champion = winner == Side.BLUE ? match.getBlueTeam() : match.getOrangeTeam();
+            crowning = championships.crown(matchId, champion.getId(), match.getPlayedOn(), winners, null);
+            em.refresh(match);
+        }
+        return new IngestResult(match, crowning);
+    }
+
+    private static org.springframework.web.server.ResponseStatusException notFound(long id) {
+        return new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "match " + id);
+    }
+
+    private void validate(IngestMatchCommand cmd) { validate(cmd, null); }
+
+    private void validate(IngestMatchCommand cmd, Long selfId) {
         Set<String> seen = new HashSet<>();
         for (var p : cmd.players()) {
             String name = p.playerName().trim().toLowerCase(Locale.ROOT);
@@ -113,8 +209,8 @@ public class MatchIngestionService implements MatchIngestionPort {
             if (cmd.players().stream().noneMatch(p -> p.side() == winner && !p.bot())) {
                 throw new IllegalArgumentException("A final needs human players on the winning side");
             }
-            Integer sameDay = jdbc.queryForObject("SELECT COUNT(*) FROM matches WHERE is_final AND played_on = :d",
-                    java.util.Map.of("d", cmd.playedOn()), Integer.class);
+            Integer sameDay = jdbc.queryForObject("SELECT COUNT(*) FROM matches WHERE is_final AND played_on = :d AND deleted_at IS NULL AND id <> :self",
+                    java.util.Map.of("d", cmd.playedOn(), "self", selfId == null ? -1L : selfId), Integer.class);
             if (sameDay != null && sameDay > 0) {
                 throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,
                         "There is already a final on " + cmd.playedOn() + " (one final per session)");

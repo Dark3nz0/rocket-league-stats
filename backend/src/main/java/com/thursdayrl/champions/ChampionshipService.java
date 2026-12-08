@@ -72,6 +72,19 @@ public class ChampionshipService {
                 rs.getBoolean("needs_name"), rs.getBoolean("needs_logo"), rs.getBoolean("needs_scene")));
     }
 
+    /** Removes the crowning of a match (the final was edited or deleted). */
+    @Transactional
+    public void uncrown(long matchId) {
+        var ids = jdbc.queryForList("SELECT id FROM championships WHERE match_id = :m", Map.of("m", matchId), Long.class);
+        for (Long id : ids) {
+            audit.track("championship_roster", java.util.List.of("championship_id", "player_id"),
+                    "championship_id = :c", Map.of("c", id),
+                    () -> jdbc.update("DELETE FROM championship_roster WHERE championship_id = :c", Map.of("c", id)));
+        }
+        audit.track("championships", java.util.List.of("id"), "match_id = :m", Map.of("m", matchId),
+                () -> jdbc.update("DELETE FROM championships WHERE match_id = :m", Map.of("m", matchId)));
+    }
+
     /** Champions whose team still lacks a name, logo or scene. */
     public List<Map<String, Object>> incomplete() {
         return jdbc.queryForList("SELECT * FROM v_champions_incomplete ORDER BY won_on DESC", Map.of());
