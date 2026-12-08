@@ -90,7 +90,7 @@ A frontend only depends on `spec/openapi.json`: generate its API client from tha
 - BR-FINALS-3 `crowning.teamName`, logo and scene apply only if the team has none yet; they never replace existing ones.
 - BR-FINALS-4 The response reports what is missing (`needsName`, `needsLogo`, `needsScene`); `GET /stats/finals/crowning-todo` lists all incomplete champions.
 - BR-FINALS-5 `/stats/finals/*` count final matches only. `GET /matches?finalsOnly=true` lists them.
-- Gap: one final per session date is not enforced (task A-18).
+- BR-FINALS-6 At most one final per session date: a second final on the same date is rejected with 409. A session may have no final.
 
 ### Periods `@BR-PERIODS`
 - BR-PERIODS-1 Weeks start Monday; quarters and years are calendar. `*_delta` compares with the previous period in which the entity played, not the previous calendar period.

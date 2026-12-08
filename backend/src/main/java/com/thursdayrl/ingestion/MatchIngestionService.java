@@ -113,6 +113,12 @@ public class MatchIngestionService implements MatchIngestionPort {
             if (cmd.players().stream().noneMatch(p -> p.side() == winner && !p.bot())) {
                 throw new IllegalArgumentException("A final needs human players on the winning side");
             }
+            Integer sameDay = jdbc.queryForObject("SELECT COUNT(*) FROM matches WHERE is_final AND played_on = :d",
+                    java.util.Map.of("d", cmd.playedOn()), Integer.class);
+            if (sameDay != null && sameDay > 0) {
+                throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,
+                        "There is already a final on " + cmd.playedOn() + " (one final per session)");
+            }
         }
     }
 

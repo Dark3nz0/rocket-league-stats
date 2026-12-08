@@ -81,7 +81,7 @@ Feature: Bots
   Scenario: A bot cannot be the only winner of a final, and never gets a title
     When I send POST to "/api/v1/matches" with JSON
       """
-      {"playedOn": "2008-05-01", "finalMatch": true, "blueScore": 3, "orangeScore": 0,
+      {"playedOn": "{{day}}", "finalMatch": true, "blueScore": 3, "orangeScore": 0,
        "players": [{"playerName": "{{run}}-botQ", "side": "BLUE", "bot": true}, {"playerName": "{{run}}-q1", "side": "ORANGE"}]}
       """
     Then the response status is 400
