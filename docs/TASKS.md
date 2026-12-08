@@ -20,7 +20,7 @@ Status legend: DONE = already in the repo (scaffold PR), TODO = open, ASK = bloc
 
 | ID | Task | Deps | AC | Status |
 |---|---|---|---|---|
-| BP-1 | Shared migrations folder, OpenAPI export + drift check, conformance suite (now 91 scenarios), CI workflow | - | suite green locally on the reference implementation | DONE |
+| BP-1 | Shared migrations folder, OpenAPI export + drift check, conformance suite (now 93 scenarios), CI workflow | - | suite green locally on the reference implementation | DONE |
 | BP-2 | Verify `.github/workflows/conformance.yml` on a real PR and make it a required check | P0-6 | red when a scenario or the contract breaks | Workflow runs on PRs and passes; making it a required check TODO |
 | BP-3 | Close the "Gap" lines in BLUEPRINT.md with scenarios (pagination, ingestion source, one final per date, asset upload/migrate with a writable provider) | - | no Gap left | TODO |
 | BP-4 | Typed response schemas for `/stats/*` (A-16), then regenerate `openapi.json` | A-16 | no generic objects in the contract | TODO |
@@ -61,7 +61,7 @@ Existing: matches, players, teams (names, logos, members, logo gaps), stats and 
 | A-10 | Custom "assumption" metrics: extension point `MetricDefinition` (SQL view + name + description) exposed via `GET /stats/metrics` | A-2,Q7 | add a metric without touching controllers | ASK |
 | A-11 | Error model: RFC 7807 everywhere, validation errors list fields | A-2 | | TODO |
 | A-12 | Image upload `POST /matches/{id}/image` (local dir, size/type limits) | A-2 | file stored under `APP_UPLOAD_DIR`, URL saved | TODO |
-| A-18 | Ingest rules for finals: at most one final per session date (warn), edit a final re-evaluates the champion; crowning edge cases | A-2 | | TODO |
+| A-18 | Finals: one final per session date (409), sessions may have none. Done. Left for when match editing exists: editing a final re-evaluates the champion | A-2 | | PARTIAL |
 | A-19 | Estimated dates: `datesEstimated` in names and logos, `PUT` to replace their dates, `GET /estimated-dates` worklist | DONE |
 | A-14 | Team merge + rename helper: merge two teams (legacy name variants) re-pointing matches/championships, and keep names as history | A-2 | no match loses its team; audit rows written | TODO |
 | A-15 | `GET /api/v1/admin/audit` change history (filters table, rowPk, changedBy, limit; ADMIN when auth is on), covered by `audit.feature` | A-2 | | DONE |

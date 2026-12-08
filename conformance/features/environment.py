@@ -2,7 +2,9 @@
 
     BASE_URL=http://localhost:8080 behave conformance/features
 """
+import datetime
 import os
+import random
 import uuid
 
 import requests
@@ -21,6 +23,11 @@ def before_all(context):
 def before_scenario(context, scenario):
     # run = same for the whole run; uid = new for every scenario (use it with Background so each scenario gets fresh data)
     context.vars = {"run": context.run_id, "uid": uuid.uuid4().hex[:8]}
+    # day, day2, day3: random distinct dates in 1700-1899, so scenarios that need a free session date (one final per date) never collide
+    base = datetime.date(1700, 1, 1)
+    context.vars["year"] = random.randrange(1700, 1900)   # a whole year to itself, for scenarios that filter by year
+    for name in ("day", "day2", "day3"):
+        context.vars[name] = (base + datetime.timedelta(days=random.randrange(73000))).isoformat()
     context.response = None
     context.headers = {}
     context.json = None
