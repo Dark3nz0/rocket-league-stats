@@ -170,7 +170,9 @@ To change a definition, change the view in a new migration (`V2__...`) and the n
 | Bots | `GET/POST /admin/bots` (registry of known bot names) |
 | Assets | `POST /assets` (upload), `POST /assets/url`, `GET /assets/{id}`, `GET /assets/{id}/content`, `POST /admin/assets/migrate` |
 
-Errors are RFC 7807 problem responses; overlapping dates or duplicates return 409.
+Errors are RFC 9457 problem documents (`application/problem+json`); overlapping dates, duplicates or a second final on a date return 409. `GET /matches` caps `size` at 100 and rejects `from` after `to` with 400.
+
+Editing and history: `PUT /matches/{id}` (fix typos, may change the player list), `DELETE /matches/{id}` (soft delete, `matches.deleted_at`; matches are never hard-deleted), `POST /matches/{id}/restore`; `PUT /players/{id}` (rename, bot flag), `POST /players/{id}/merge` (old names kept in `player_aliases`); `GET /championships`; `GET /admin/audit` (audit trail with actor and origin). Stats filters: game mode, championship only, last N sessions, quarter, team colour. Screenshots: files never go in the DB; storage provider is configurable (local, S3, Drive link) and `app.screenshots.mode` is `STORE_ONLY` or `READ_AND_STORE`; size and type limits in `app.assets.*`; orphan cleanup via `AssetCleanupController`.
 
 Added endpoints: `GET /skills`, `GET|PUT /players/{id}/skills[?history=true]`, `GET|POST /players/{id}/logos`, `GET /records[?source=]`, `POST /records/{code}/claims`. Rules: BR-SKILLS, BR-PLAYER-LOGO, BR-RECORDS, BR-SESSION in [BLUEPRINT](BLUEPRINT.md).
 Nights and rivalries: `GET /sessions`, `GET /sessions/{date}`, `GET /stats/head-to-head/teams|players`, `GET /stats/players/streaks` (BR-SESSIONS, BR-H2H, BR-STREAK). Estimated dates: `GET /estimated-dates` (worklist), `PUT /teams/{id}/names/{nameId}`, `PUT /teams/{id}/logos/{logoId}`, `PUT /players/{id}/logos/{logoId}` (BR-DATES). Side tournaments: `GET|POST /tournaments`, `GET|PUT /tournaments/{id}`, `GET|PUT /tournaments/{id}/placements` (BR-TOURNAMENT). Loaded by `migration/seed_tournaments.py`; player logos by `migration/import_player_logos.py`.

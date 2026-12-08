@@ -12,6 +12,7 @@ timeline
     2026-12-04 evening : Side tournaments and player logos (PR 9) : Docs reviewed against the DB (PR 10, 11)
     2026-12-07 : ER diagram generated from SQL (PR 12) : Remote Control and projects explained
     2026-12-08 : Pending decisions answered : Bots, records, podiums, data fixes, estimated dates (PR 13 to 17)
+    2026-12-08 late : No logic in the DB, app audit, RFC 9457, soft delete, aliases, filters, screenshots config : Migrations V7 to V11 (PR 19 to 28)
 ```
 
 ## The conversation loop (repeated all along)
@@ -34,12 +35,12 @@ flowchart LR
 ## Where the work flowed
 ```mermaid
 flowchart TD
-    P[Plan: TASKS, ROADMAP, BLUEPRINT] --> S[Schema V1: 3NF, views, audit triggers]
+    P[Plan: TASKS, ROADMAP, BLUEPRINT] --> S[Schema V1: 3NF, views, audit log]
     S --> E[ETL: SQLite to PostgreSQL]
     E --> R[Real data: backup gap, skills, records, logos]
     R --> T[Tournaments and player logos]
     T --> D1[Docs checked against the database]
-    D1 --> V[Schema V2 to V5: bot names, podiums, bots on both sides, estimated dates]
+    D1 --> V[Schema V2 to V11: bot names, podiums, estimated dates, no DB logic, app audit, soft delete, aliases]
     V --> F[Data fixes and decisions DQ-1 to DQ-4]
     F --> N[Next: stored procedures to views, frontend]
 ```
@@ -62,9 +63,12 @@ flowchart TD
 | 12-08 | "Assume a random past date for unknown dates" | estimated-date flags (V5) and reproducible random dates | 17 |
 | 12-08 | "Document how this went; document the contract" | this folder and `docs/API.md` | 18 |
 | 12-08 | "Port the stored procedures; no logic in the database, no lock-in" | ADR 0003, 28 procedures mapped, session recap, head to head, current streaks as views plus code | 20 |
+| 12-08 | "Audit written by the app, trails of where calls come from, security review" | V8/V9, `X-Actor`, `GET /admin/audit`, SEC-1..7 pending list | 24 |
+| 12-08 | "Errors should follow the standard; cap page size" | RFC 9457, `size` max 100, from>to is 400 | 26-27 |
+| 12-08 | "Finish API items: no hard deletes, aliases, filters, screenshot storage" | V10 soft delete, V11 aliases, match edit/restore, filters, asset config | 28 |
 | 12-08 | "How are estimated dates managed?" (found a gap) | `datesEstimated` on names and logos, PUT endpoints, `/estimated-dates` worklist | 19 |
 
 ## What the numbers looked like at the end of the second week
-- 23 pull requests, 9 Flyway migrations, 127 conformance scenarios, about 1,320 matches loaded.
-- Open on purpose: porting SQL Server stored procedures (SRC-4), screenshot files (DQ-2), real dates and podiums for side
+- 28 pull requests, 11 Flyway migrations, 168 conformance scenarios, about 1,320 matches loaded.
+- Open on purpose: porting SQL Server stored procedures (SRC-4), screenshot files (DQ-2, now configurable storage), real dates and podiums for side
   tournaments (entered by hand later), frontend.

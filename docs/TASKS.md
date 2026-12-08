@@ -12,17 +12,17 @@ Status legend: DONE = already in the repo (scaffold PR), TODO = open, ASK = bloc
 | P0-2 | V1 normalized schema | - | applies clean on PG16; views queryable | DONE |
 | P0-3 | Spring skeleton: entities, repos, ingestion port, controllers, stats query | P0-2 | `mvn package` passes; app boots, Flyway + Hibernate validate OK | DONE |
 | P0-4 | Run `docker compose up` on a Mac and fix whatever breaks (healthcheck, backend startup order, ports) | P0-1,3 | stack up from clean clone using README only | DONE (Colima, conformance 69/69) |
-| P0-5 | CI: `mvn verify` on PR (GitHub Actions) + Python lint for migration | P0-3 | required check on `main` | conformance workflow DONE; `mvn verify` and Python lint TODO |
-| P0-6 | Branch protection + CODEOWNERS review per folder (`backend/`, `migration/`, `frontend/`) | - | rules active | CODEOWNERS DONE (all `@Dark3nz0`); branch protection TODO |
+| P0-5 | CI: conformance workflow on PR (build, API up, OpenAPI check, behave) | P0-3 | required check on `main` | DONE for conformance; `mvn verify` and Python lint TODO |
+| P0-6 | Branch protection + CODEOWNERS review per folder | - | rules active | DONE (rulesets `pull-request-rule` and `require-conformance`; CODEOWNERS all `@Dark3nz0`) |
 | P0-7 | CI check of commit messages and PR title (commitlint or a small script): `type: Subject`, 50-character subject, no trailing period | P0-5 | bad message fails the check | TODO |
 
 ## 1b. Blueprint and portability (see [BLUEPRINT.md](BLUEPRINT.md))
 
 | ID | Task | Deps | AC | Status |
 |---|---|---|---|---|
-| BP-1 | Shared migrations folder, OpenAPI export + drift check, conformance suite (now 127 scenarios), CI workflow | - | suite green locally on the reference implementation | DONE |
-| BP-2 | Verify `.github/workflows/conformance.yml` on a real PR and make it a required check | P0-6 | red when a scenario or the contract breaks | Workflow runs on PRs and passes; making it a required check TODO |
-| BP-3 | Close the "Gap" lines in BLUEPRINT.md with scenarios (pagination, ingestion source, one final per date, asset upload/migrate with a writable provider) | - | no Gap left | TODO |
+| BP-1 | Shared migrations folder, OpenAPI export + drift check, conformance suite (now 168 scenarios), CI workflow | - | suite green locally on the reference implementation | DONE |
+| BP-2 | `.github/workflows/conformance.yml` as a required check | P0-6 | red when a scenario or the contract breaks | DONE (ruleset `require-conformance`) |
+| BP-3 | Close the "Gap" lines in BLUEPRINT.md with scenarios (pagination, ingestion source, asset migrate with a writable provider). One final per date is done | - | no Gap left | PARTIAL |
 | BP-4 | Typed response schemas for `/stats/*` (A-16), then regenerate `openapi.json` | A-16 | no generic objects in the contract | TODO |
 | BP-5 | ADR 0003: no stored procedures or functions in the database; views plus application code (see `docs/adr/0003-no-logic-in-the-database.md`) | - | ADR merged | DONE |
 | BP-6 | Rename env vars to implementation-neutral names (`DB_URL`...) with the old ones as aliases | - | compose and docs updated | TODO |
@@ -49,26 +49,26 @@ Existing: matches, players, teams (names, logos, members, logo gaps), stats and 
 
 | ID | Task | Deps | AC | Status |
 |---|---|---|---|---|
-| A-1 | Export `openapi.yaml` to `docs/api/` and add CI diff check (contract drift) | P0-5 | PR fails when contract changes unannounced | TODO |
-| A-2 | Testcontainers integration test base class (Postgres 16) | P0-5 | one test boots context + Flyway | TODO |
-| A-3 | `PUT /matches/{id}`, `DELETE /matches/{id}` | A-2 | tests incl. 404, stats recompute | TODO |
-| A-4 | `GET /players/{id}` profile + per-match history (paged) | A-2 | | TODO |
-| A-5 | `PUT /players/{id}` (rename, deactivate) with merge-duplicate-player helper | A-2 | merge moves all stats, no data loss | TODO |
-| A-6 | Teams endpoints: list, detail, `GET /stats/teams` (replaces historical_teams_*) | A-2 | numbers equal legacy table after migration | TODO |
-| A-7 | Championships endpoints: list, create (with roster), delete | A-2 | | TODO |
-| A-8 | Stats filters: by mode, championship-only, last N sessions, `GET /stats/players/{id}/head-to-head` | A-2 | | TODO |
+| A-1 | `spec/openapi.json` export and drift check (`spec/tools/openapi.py` export and check), run by the conformance workflow on every PR | P0-5 | PR fails when the contract changes unannounced | DONE |
+| A-2 | Testcontainers integration tests | - | replaced by the conformance suite, which runs the real API against a real Postgres in CI | CLOSED (replaced) |
+| A-3 | `PUT /matches/{id}` replaces a match (fix typos, players included; a final is crowned again), `DELETE` is a soft delete (`deleted_at`, V10), `POST /matches/{id}/restore` undoes it | A-2 | `matches_edit.feature`; deleted matches leave every list and statistic | DONE |
+| A-4 | `GET /players/{id}` profile (aliases, match count, first and last night) and `GET /players/{id}/matches` paged history | A-2 | `players_edit.feature` | DONE |
+| A-5 | `PUT /players/{id}` (rename, deactivate), aliases (`player_aliases`, V11) and `POST /players/{id}/merge` | A-2 | merge moves stats, championships, logos, ratings, placements; the old name stays as an alias and resolves in new matches | DONE |
+| A-6 | Teams endpoints: list, names, logos, members, `GET /stats/teams` with the leaderboard filters | A-2 | covered by teams_history and stats_filters features | DONE |
+| A-7 | `GET /championships` list with roster (from/to/year, limit). Creating or deleting by hand is not offered: a final creates the champion, editing or deleting the final fixes it | A-2 | `championships.feature` | DONE |
+| A-8 | Leaderboard filters on `/stats/players` and `/stats/teams`: `mode` (2V2, 3V3, 4V4), `finalsOnly`, `side` (team colour), `quarter` (1-4), `lastSessions` (N) besides from/to/year | A-2 | `stats_filters.feature` | DONE |
 | A-9 | Session view: `GET /sessions` and `GET /sessions/{date}` (summary, players, teams, champion, best and worst of the night) | DONE |
 | A-10 | Custom "assumption" metrics: extension point `MetricDefinition` (SQL view + name + description) exposed via `GET /stats/metrics` | A-2,Q7 | add a metric without touching controllers | ASK |
 | A-11 | Error model: every error is RFC 9457 `application/problem+json` (type, title, status, detail, instance); validation failures add `errors: [{field, message}]`; unexpected errors are a generic 500 with the detail only in the log | A-2 | conformance step `the response is a problem document` on every error scenario | DONE |
-| A-12 | Image upload `POST /matches/{id}/image` (local dir, size/type limits) | A-2 | file stored under `APP_UPLOAD_DIR`, URL saved | TODO |
-| A-18 | Finals: one final per session date (409), sessions may have none. Done. Left for when match editing exists: editing a final re-evaluates the champion | A-2 | | PARTIAL |
+| A-12 | `POST /matches/screenshot` stores a screenshot (mode STORE_ONLY, or READ_AND_STORE to also get a draft), `POST /matches/{id}/image` attaches one to a match. Limits and provider are configuration | A-2 | `screenshots.feature`, `assets.feature` | DONE |
+| A-18 | Finals: one final per session date (409, also when editing or restoring); sessions may have none; editing or deleting a final re-evaluates the champion | A-2 | `finals.feature`, `matches_edit.feature` | DONE |
 | A-19 | Estimated dates: `datesEstimated` in names and logos, `PUT` to replace their dates, `GET /estimated-dates` worklist | DONE |
-| A-14 | Team merge + rename helper: merge two teams (legacy name variants) re-pointing matches/championships, and keep names as history | A-2 | no match loses its team; audit rows written | TODO |
+| A-14 | Team merge endpoint | A-2 | not needed: every duplicate found while loading the data was merged by `migration/merge_teams.py` (DQ-1); the unnamed roster variants are intentional | CLOSED |
 | A-15 | `GET /api/v1/admin/audit` change history (filters table, rowPk, changedBy, limit; ADMIN when auth is on), covered by `audit.feature` | A-2 | | DONE |
-| A-16 | Capture `blue_led / orange_led / went_overtime` in match create and edit; typed DTOs for `/stats/*/periods` (currently generic maps) | A-2 | OpenAPI shows real schema | TODO |
+| A-16 | `blue_led / orange_led / went_overtime` on match create and edit: DONE. Typed DTOs for `/stats/*/periods` and the team leaderboard (currently generic maps) | A-2 | OpenAPI shows real schema | PARTIAL |
 | A-17 | Weekly championship definition check with real data (see Q12) | P1-5 | streaks match what the group remembers | ASK |
-| AS-1 | Asset upload size/type hardening, orphan asset cleanup job | A-2 | | TODO |
-| AS-2 | Drive helper: convert a Drive share link to a direct-download link before `URL -> LOCAL` migration | A-2 | | TODO |
+| AS-1 | Upload limits (`app.assets.max-size-bytes`, `allowed-types`, file signature check) and orphan assets: `GET /admin/assets/orphans` reports, `DELETE ...?confirm=true` removes (older than 24 h) | A-2 | `assets.feature`, `screenshots.feature` | DONE |
+| AS-2 | Google Drive share links are stored as direct links (`DriveLinks`) | A-2 | `assets.feature` | DONE |
 | AS-3 | Implement `S3AssetStorage` (AWS SDK v2, works with MinIO/R2), then flip `writable()` | A-2 | upload + migrate LOCAL -> S3 tested with MinIO in compose | TODO |
 | A-13 | Actuator health + readiness for compose and future Pi/cloud | P0-4 | `/actuator/health` used by compose | TODO |
 
@@ -85,7 +85,7 @@ Existing: matches, players, teams (names, logos, members, logo gaps), stats and 
 
 Trail added now: every non-GET request (and any error) is logged on logger `access` with method, path, status, actor, client IP, forwarded IP and user agent; the same origin is stored in `audit_log.changed_from` (V9).
 
-## 4. Phase 2 - Web dashboards (starts after A-1 so types can be generated)
+## 4. Phase 2 - Web dashboards (A-1 is done, so the client can be generated from `spec/openapi.json`)
 
 | ID | Task | Deps | Status |
 |---|---|---|---|
@@ -102,8 +102,8 @@ Trail added now: every non-GET request (and any error) is logged on logger `acce
 
 | ID | Task | Deps | Status |
 |---|---|---|---|
-| C-1 | `POST /uploads/pending`, list, discard (table already exists) | A-12 | TODO |
-| C-2 | `ScoreboardExtractor` interface + fake implementation for tests | C-1 | TODO |
+| C-1 | `POST /uploads/pending`, list, discard (table already exists). The screenshot store and the reader port (`ScreenshotReader`, setting `app.screenshots`) already exist | A-12 | TODO |
+| C-2 | A real `ScreenshotReader` plus a fake one for tests (the interface and the `NONE` reader exist) | C-1 | TODO |
 | C-3 | First real extractor (vision LLM or local OCR) - choose via Q8 | C-2 | ASK |
 | C-4 | Side-by-side verify/approve UI -> `MatchIngestionPort` | C-1,F-1 | TODO |
 | C-5 | Extraction accuracy test set (20 real screenshots with expected JSON) | C-2 | TODO |
@@ -151,6 +151,9 @@ Trail added now: every non-GET request (and any error) is logged on logger `acce
 | Q21 | ANSWERED: fill the gaps from the SQL Server backup as lightweight matches (source LEGACY_SQLSERVER: sides by order, points and shots 0) and import the missing session | `migration/import_sqlserver_gap.py` |
 | Q22 | ANSWERED: the 44 unmatched logo files were mapped (aliases, former names, teams that exist on paper); all 173 files are attached | `import_team_logos.py`, `team_logo_aliases` hint |
 | Q23 | ANSWERED: rename dates are unknown, so a pseudo-random past date inside each team's match range is used (placeholder, reproducible seed) | `migration/apply_former_names.py`; give real dates to replace them |
+| Q24 | ANSWERED: matches are never hard deleted: delete is soft (`deleted_at`) and can be restored; mistakes are fixed by editing the whole match, players included | A-3 |
+| Q25 | ANSWERED: screenshots are never stored in the database; the provider (local, S3, a Drive link) and the behaviour (store only, or read and store) are configuration | `app.assets`, `app.screenshots` |
+| Q26 | ANSWERED: merging two players keeps the old name as an alias so typing it again finds the same player | A-5 |
 | Q20 | ANSWERED: per-team scores stay stored, the 4v4 total (Todo terreno) is derived | BR-RECORDS-4 |
 
 ### Skills, logos and records tasks
@@ -182,8 +185,9 @@ Trail added now: every non-GET request (and any error) is logged on logger `acce
 | BOT-1 | Bots-only dashboard: the API already filters (`bots=ONLY` on `/stats/players`); build a bots page (their wins, goals, MVPs, who they played with) when the frontend starts. Bots stay out of records, awards and rankings | TODO (frontend) |
 | DOC-1 | V1 is frozen after the merge of PR #8/#9: every schema change is a `V2__` file | DONE |
 
-## 8. Suggested order for the next steps (the first sprint of the plan is done)
+## 8. Suggested order for the next steps
 1. You: replace estimated dates (TN-3) and enter podiums (TN-5) when you remember them.
-2. Parallel: P0-5 and P0-7 (CI), BP-2 (required check), P1-6 (ETL unit tests), A-2 (test base).
-3. Then A-1 (OpenAPI in CI), DB-1 (remove database logic) and the frontend.
-4. After A-1 lands, frontend work can fork off independently.
+2. Small engineering items: A-16 typed responses, A-13 health check, P0-5 `mvn verify` and Python lint, P0-7 commit check, P1-6 ETL unit tests.
+3. Frontend (F-1 onward, bots dashboard BOT-1), generated client from `spec/openapi.json`.
+4. Capture: C-1, C-2 (a real reader needs your decision Q8), then replay and external sources (L-1).
+5. Security backlog (section 3b) before anything is exposed outside the LAN.

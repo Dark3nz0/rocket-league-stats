@@ -50,12 +50,16 @@ A frontend only depends on `spec/openapi.json`: generate its API client from tha
 - BR-BOTS-3 Team stat sums exclude bots; `super_rosca` looks at everyone on that side of the end screen, bots included.
 - BR-BOTS-4 Player rankings exclude bots by default: `bots=EXCLUDE|INCLUDE|ONLY` on `/stats/players`, `/stats/players/periods`, `/stats/finals/players`.
 - BR-BOTS-6 Bot names are fixed: registered names (`POST /api/v1/admin/bots`, table `known_bot_names`) make a newly created player a bot automatically; a name already used by a human cannot be registered (409).
-- BR-BOTS-7 A bot may play for both sides of one match (the stat key is match + player + side); a human may not (400 on ingestion, rejected by the database). Bots keep full individual stats so they can have their own dashboard (`bots=ONLY`), but never hold records, awards or rankings.
+- BR-BOTS-7 A bot may play for both sides of one match (the stat key is match + player + side); a human may not (400 on ingestion; the rule lives in the application, ADR 0003). Bots keep full individual stats so they can have their own dashboard (`bots=ONLY`), but never hold records, awards or rankings.
 - BR-BOTS-5 A known human cannot be recorded as a bot (400). A final needs a human on the winning side (400). Bots never receive titles.
 
 ### Players `@BR-PLAYER`
 - BR-PLAYER-1 Names are unique ignoring case and outer spaces; creating a duplicate is 409.
 - BR-PLAYER-2 Blank name is 400.
+- BR-PLAYER-3 `GET /players/{id}` returns the profile (aliases, number of matches, first and last night); `GET /players/{id}/matches?page&size` the match history, newest first. Unknown id is 404.
+- BR-PLAYER-4 `PUT /players/{id}` renames and/or (de)activates. The old name stays as an alias. A name already used by another player or alias is 409.
+- BR-PLAYER-5 Aliases (`POST /players/{id}/aliases`, `DELETE /players/{id}/aliases/{alias}`): a typed name that matches an alias resolves to that player, in matches and everywhere else a name is looked up. Names and aliases share one case-insensitive namespace.
+- BR-PLAYER-6 `POST /players/{id}/merge {intoPlayerId}` moves match stats, championships, team members, ratings, logos, record entries and podium places to the other player, keeps the merged name and its aliases as aliases of the target and removes the merged player. 409 when both were in the same match on the same side, 400 for itself or a bot with a human, 404 for an unknown player.
 
 ### Recording a match `@BR-INGEST`
 - BR-INGEST-1 Required: `playedOn`, scores >= 0, at least one player, side is `BLUE` or `ORANGE`. Violations are 400.
@@ -65,7 +69,17 @@ A frontend only depends on `spec/openapi.json`: generate its API client from tha
 - BR-INGEST-5 `externalMatchId` is imported once; a second time is 409 (idempotent capture from tools).
 - BR-INGEST-6 Success is 201 with `Location`, body is the full match including derived fields (`winner`, `roscaSide`, `mazapanSide`).
 - BR-INGEST-7 `imageUrl` becomes an asset (see assets).
-- Gap: pagination limits, unknown `ingestionSource` value handling.
+- BR-INGEST-9 `PUT /matches/{id}` replaces the whole match with the same body and rules as POST (a typo in a name, a score, the players on a side). The champion of a final is re-evaluated; a second final on the date is 409. Unknown id is 404 and a rejected edit changes nothing.
+- BR-INGEST-10 `DELETE /matches/{id}` is a soft delete (204): the match leaves every list, statistic, record and champion list but stays in the database. `POST /matches/{id}/restore` undoes it (a final needs its night to be free). Deleting twice or restoring a match that is not deleted is 404. Matches are never removed for good.
+- BR-INGEST-11 `GET /matches`: `from` after `to` is 400; page size is capped at 100.
+- Gap: unknown `ingestionSource` value handling.
+
+### Leaderboard filters `@BR-STATS-FILTERS`
+- BR-FILTER-1 `/stats/players` and `/stats/teams` accept, besides `from`, `to` and `year`: `mode` (2V2, 3V3, 4V4, UNKNOWN, any case), `finalsOnly` (championship matches only), `side` (BLUE or ORANGE: the team colour), `quarter` (1-4) and `lastSessions` (the last N nights that have matches). Filters combine.
+- BR-FILTER-2 A bad value is 400. The championship count of a leaderboard follows the date, quarter and lastSessions filters.
+
+### Championships `@BR-CHAMPIONSHIPS`
+- BR-CHAMP-1 `GET /championships` lists who won each night, newest first, with the roster (`from`, `to`, `year`, `limit`). A night without a final has no champion. Champions are created by recording a final and fixed by editing or deleting it.
 
 ### Derived metrics `@BR-METRICS`
 - BR-METRICS-1 `winner` is `BLUE`, `ORANGE` or `DRAW`, from the scores only.
@@ -101,11 +115,17 @@ A frontend only depends on `spec/openapi.json`: generate its API client from tha
 - BR-ASSETS-2 The same external link is the same asset. Only http(s) links are accepted (400).
 - BR-ASSETS-3 `GET /assets/{id}/content` streams local files and redirects (302) for links and object storage.
 - BR-ASSETS-4 `POST /admin/assets/migrate` moves assets between providers without touching other tables. Source files are not deleted.
-- Gap: upload and migration need a writable provider; covered by unit tests of the reference implementation only.
+- BR-ASSETS-5 Uploads are limited by configuration (`APP_ASSETS_MAX_BYTES`, default 10 MB, 413; types png, jpeg and webp, 415) and the file content must match its type (400). Google Drive share links are stored as direct links.
+- BR-ASSETS-6 `GET /admin/assets/orphans` lists assets nothing points to (older than 24 h); `DELETE` with `confirm=true` removes them.
+- Gap: migration needs a writable provider other than LOCAL; covered by unit tests of the reference implementation only.
+
+### Screenshots `@BR-SCREENSHOTS`
+- BR-SHOT-1 `POST /matches/screenshot` stores the image through the default asset provider and returns the asset, the `mode` and a `readerStatus`. With `APP_SCREENSHOT_MODE=STORE_ONLY` (default) nothing is read. With `READ_AND_STORE` and an installed reader (`APP_SCREENSHOT_READER`) the response carries a `draft` match to check; it is never saved by itself. No reader installed gives `NOT_CONFIGURED`.
+- BR-SHOT-2 `POST /matches/{id}/image` attaches a screenshot to an existing match (404 unknown). The match body of POST and PUT can also carry `imageAssetId` or `imageUrl`.
 
 ### Cross-cutting
-- BR-ERR-1 Errors are RFC 7807 problem objects: 400 invalid input, 404 unknown id, 409 conflict (duplicates, overlapping periods).
-- BR-AUDIT-1 Every insert/update/delete on core tables is recorded in `audit_log` by the application (table, row key, action, old/new row as JSON, `changed_by`). The actor is the request header `X-Actor` when present. Bulk ETL loads are not audited. Not exposed over REST yet (task A-15).
+- BR-ERR-1 Errors are RFC 9457 problem documents: 400 invalid input, 404 unknown id, 409 conflict (duplicates, overlapping periods). See BR-ERRORS-1.
+- BR-AUDIT-1 Every insert/update/delete on core tables is recorded in `audit_log` by the application (table, row key, action, old/new row as JSON, `changed_by`). The actor is the request header `X-Actor` when present. Bulk ETL loads are not audited. Read with `GET /api/v1/admin/audit` (filters table, rowPk, changedBy, limit).
 - BR-AUTH-1 Auth is dormant (`APP_AUTH_ENABLED=false`). When enabled: reads need a role in VIEWER/EDITOR/ADMIN, writes EDITOR/ADMIN, `/api/v1/admin/**` ADMIN. Roles live in `user_roles`.
 - Gap: response shapes of `/stats/*/periods`, `/stats/teams` and `/stats/finals/*` are generic JSON objects in the contract (snake_case keys from the views). Typed schemas are task A-16; until then the keys in the scenarios are the contract.
 
@@ -160,6 +180,9 @@ Any implementation reads the same environment variables so deployment files stay
 | `APP_ASSETS_PROVIDER` | provider for new uploads: `LOCAL` or `S3` |
 | `APP_UPLOAD_DIR` | folder for the `LOCAL` provider |
 | `APP_ASSETS_S3_BUCKET`, `APP_ASSETS_S3_BASE_URL` | enable and link the `S3` provider |
+| `APP_ASSETS_MAX_BYTES` | largest accepted upload (default 10485760) |
+| `APP_SCREENSHOT_MODE` | `STORE_ONLY` (default) or `READ_AND_STORE` |
+| `APP_SCREENSHOT_READER` | engine for `READ_AND_STORE` (`NONE` until one is installed) |
 
 Port 8080, base path `/api/v1`, OpenAPI document at `/v3/api-docs`.
 
