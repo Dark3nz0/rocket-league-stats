@@ -34,3 +34,31 @@ Feature: Player logos
       {"validFrom": "2026-01-01"}
       """
     Then the response status is 400
+
+  Scenario: An estimated logo date can be replaced by the real one
+    Given I send POST to "/api/v1/players" with JSON
+      """
+      {"name": "{{uid}}-Dated"}
+      """
+    And I remember the JSON at "$.id" as "pid"
+    And I send POST to "/api/v1/players/{{pid}}/logos" with JSON
+      """
+      {"imageUrl": "https://example.com/{{uid}}-d.png", "validFrom": "2026-01-01"}
+      """
+    And I send GET to "/api/v1/players/{{pid}}/logos"
+    And I remember the JSON at "$[0].id" as "lid"
+    When I send PUT to "/api/v1/players/{{pid}}/logos/{{lid}}" with JSON
+      """
+      {"validFrom": "2026-01-01", "datesEstimated": true}
+      """
+    Then the response status is 204
+    When I send GET to "/api/v1/estimated-dates"
+    Then the JSON at "$[?(@.type=='PLAYER_LOGO' & @.ownerId=={{pid}})]" exists
+    When I send PUT to "/api/v1/players/{{pid}}/logos/{{lid}}" with JSON
+      """
+      {"validFrom": "2026-02-14"}
+      """
+    Then the response status is 204
+    When I send GET to "/api/v1/players/{{pid}}/logos"
+    Then the JSON at "$[0].validFrom" equals "2026-02-14"
+    And the JSON at "$[0].datesEstimated" equals false

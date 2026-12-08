@@ -20,7 +20,7 @@ Status legend: DONE = already in the repo (scaffold PR), TODO = open, ASK = bloc
 
 | ID | Task | Deps | AC | Status |
 |---|---|---|---|---|
-| BP-1 | Shared migrations folder, OpenAPI export + drift check, conformance suite (now 74 scenarios), CI workflow | - | suite green locally on the reference implementation | DONE |
+| BP-1 | Shared migrations folder, OpenAPI export + drift check, conformance suite (now 77 scenarios), CI workflow | - | suite green locally on the reference implementation | DONE |
 | BP-2 | Verify `.github/workflows/conformance.yml` on a real PR and make it a required check | P0-6 | red when a scenario or the contract breaks | Workflow runs on PRs and passes; making it a required check TODO |
 | BP-3 | Close the "Gap" lines in BLUEPRINT.md with scenarios (pagination, ingestion source, one final per date, asset upload/migrate with a writable provider) | - | no Gap left | TODO |
 | BP-4 | Typed response schemas for `/stats/*` (A-16), then regenerate `openapi.json` | A-16 | no generic objects in the contract | TODO |
@@ -62,6 +62,7 @@ Existing: matches, players, teams (names, logos, members, logo gaps), stats and 
 | A-11 | Error model: RFC 7807 everywhere, validation errors list fields | A-2 | | TODO |
 | A-12 | Image upload `POST /matches/{id}/image` (local dir, size/type limits) | A-2 | file stored under `APP_UPLOAD_DIR`, URL saved | TODO |
 | A-18 | Ingest rules for finals: at most one final per session date (warn), edit a final re-evaluates the champion; crowning edge cases | A-2 | | TODO |
+| A-19 | Estimated dates: `datesEstimated` in names and logos, `PUT` to replace their dates, `GET /estimated-dates` worklist | DONE |
 | A-14 | Team merge + rename helper: merge two teams (legacy name variants) re-pointing matches/championships, and keep names as history | A-2 | no match loses its team; audit rows written | TODO |
 | A-15 | `GET /audit?table=&rowPk=` change history endpoint (ADMIN) | A-2 | | TODO |
 | A-16 | Capture `blue_led / orange_led / went_overtime` in match create and edit; typed DTOs for `/stats/*/periods` (currently generic maps) | A-2 | OpenAPI shows real schema | TODO |
@@ -159,7 +160,7 @@ Existing: matches, players, teams (names, logos, members, logo gaps), stats and 
 | TN-2 | Player logos from the Drive folder (`import_player_logos.py`): file is LOGO, `Bio` file is LOGO_ALT, extra files become old logos with a placeholder date | DONE |
 | TN-4 | Side-tournament podiums: table `tournament_placements`, `PUT/GET /tournaments/{id}/placements`, records Cruz Azul and Tournament Champion | DONE |
 | TN-5 | Enter the podium (1st and 2nd place players) of each side tournament by hand | TODO (you) |
-| TN-3 | Replace the estimated `held_on` of each side tournament with the real date (`PUT /tournaments/{id}` without `heldOnEstimated`); the 25 loaded ones carry a random past date | TODO (you) |
+| TN-3 | Replace the estimates with real dates when known (`GET /estimated-dates` lists 71: 25 tournaments, 24 team names, 20 team logos, 2 player logos; use the PUT endpoints in BR-DATES-1 / BR-TOURNAMENT-5) | TODO (you) |
 | DQ-1 | DONE: Fragiles = Ozz/Rafa/Vic, Aguadores = Hugo/Krane/Ozz, Los Miserables = Hugo/Krane/Vic, Tilin mazapán merged into Tilin Mazapan (`migration/merge_teams.py`, hint `team_merges`). The other rosters that played under those names in the backup (teams 154, 141, 171) stay as separate unnamed teams | DONE |
 | DQ-2 | 234 legacy screenshot paths (`/uploads/...`) are not URLs: kept as LOCAL assets until the files are provided | ASK |
 | DQ-3 | DONE: the three mixed-up 2025-06-12 matches that broke their score are corrected (`migration/fix_known_data_issues.py`, run by `load_all.sh`; goals add up, one MVP). The 4 matches without player stats have no rows in either source (accepted, score only). The 2 matches with a generic Bot on both sides are restored: V4 lets a bot play for both sides (key = match, player, side), and the two bots are named Samara (first) and Centice (second) with their stats back | DONE |

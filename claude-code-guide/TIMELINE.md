@@ -60,9 +60,10 @@ flowchart TD
 | 12-08 | Fix duplicate and corrupt rows | hand corrections with a script, DQ-1 and DQ-3 closed | 15 |
 | 12-08 | "Bring back the lost bot stats; bots get their own dashboard later" | bot on both sides (V4), Samara and Centice restored | 16 |
 | 12-08 | "Assume a random past date for unknown dates" | estimated-date flags (V5) and reproducible random dates | 17 |
-| 12-08 | "Document how this went; document the contract" | this folder and `docs/API.md` | this PR |
+| 12-08 | "Document how this went; document the contract" | this folder and `docs/API.md` | 18 |
+| 12-08 | "How are estimated dates managed?" (found a gap) | `datesEstimated` on names and logos, PUT endpoints, `/estimated-dates` worklist | 19 |
 
 ## What the numbers looked like at the end of the second week
-- 17 pull requests, 5 Flyway migrations, 74 conformance scenarios, about 1,320 matches loaded.
+- 19 pull requests, 5 Flyway migrations, 77 conformance scenarios, about 1,320 matches loaded.
 - Open on purpose: porting SQL Server stored procedures (SRC-4), screenshot files (DQ-2), real dates and podiums for side
   tournaments (entered by hand later), frontend.

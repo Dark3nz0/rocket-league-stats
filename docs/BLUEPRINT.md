@@ -126,6 +126,8 @@ A frontend only depends on `spec/openapi.json`: generate its API client from tha
 - BR-TOURNAMENT-2 A tournament has a unique name (case-insensitive), one or more formats (INDIVIDUAL, PAIRS, TEAMS), optional Challonge URL, optional organizer (extra name column), free-text rules, optional logo and optional date.
 - BR-TOURNAMENT-3 Unknown formats are rejected (400); duplicate names are rejected (409).
 - BR-TOURNAMENT-4 The podium of a side tournament is entered by hand (`PUT /api/v1/tournaments/{id}/placements`, `GET` the same path): one row per player with place 1, 2 or 3 (a pair or team is listed as its members) and an optional team name. The PUT replaces the whole podium; a place outside 1-3 or an unknown player is rejected (400).
+- BR-DATES-1 Every name or logo date nobody tracked is an estimate and says so (`datesEstimated`). `PUT /api/v1/teams/{id}/names/{nameId}`, `PUT /api/v1/teams/{id}/logos/{logoId}` and `PUT /api/v1/players/{id}/logos/{logoId}` replace `validFrom`/`validTo`; dates sent without `datesEstimated: true` are stored as real. `validTo` must be after `validFrom` (400), an unknown row is 404, overlapping dates are 409.
+- BR-DATES-2 `GET /api/v1/estimated-dates` lists every estimate left (team names, team logos, player logos, tournaments) so they can be worked through.
 - BR-TOURNAMENT-5 `heldOn` may be an estimate: `heldOnEstimated` is true when the date is a placeholder and false (the default) when someone supplied it; saving a tournament without the flag marks the date as real.
 
 ### Records `@BR-RECORDS`
