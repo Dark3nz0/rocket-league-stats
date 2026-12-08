@@ -5,7 +5,10 @@ import com.thursdayrl.assets.AssetService;
 import com.thursdayrl.audit.AuditLog;
 import com.thursdayrl.ingestion.IngestMatchCommand;
 import com.thursdayrl.screenshots.ScreenshotProperties;
-import com.thursdayrl.screenshots.ScreenshotReader;
+import com.thursdayrl.screenshots.ReaderChain;
+import com.thursdayrl.audit.Actor;
+import java.time.LocalDate;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
@@ -22,32 +25,79 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/v1/matches")
 public class ScreenshotController {
 
-    /** readerStatus: STORED_ONLY | NOT_CONFIGURED | NOTHING_READ | DRAFT. draft is a body you can POST to /matches after checking it. */
-    public record ScreenshotResultDto(AssetController.AssetDto asset, String mode, String readerStatus, IngestMatchCommand draft) {}
+    /**
+     * readerStatus: STORED_ONLY | NOT_CONFIGURED | NOTHING_READ | DRAFT. draft is a body you can POST to /matches after checking it.
+     * draftId is the persistent draft (see /matches/drafts); duplicate is true when the same externalRef was already stored,
+     * in which case nothing new was saved and the existing draft is returned. reader is the engine that read the image.
+     */
+    public record ScreenshotResultDto(AssetController.AssetDto asset, String mode, String readerStatus, IngestMatchCommand draft,
+                                      Long draftId, boolean duplicate, String reader) {}
 
     private final AssetService assets;
     private final ScreenshotProperties props;
-    private final Map<String, ScreenshotReader> readers;
+    private final ReaderChain readers;
+    private final DraftController drafts;
+    private final com.fasterxml.jackson.databind.ObjectMapper mapper;
     private final NamedParameterJdbcTemplate jdbc;
     private final AuditLog audit;
 
-    public ScreenshotController(AssetService assets, ScreenshotProperties props, List<ScreenshotReader> readers,
-                                NamedParameterJdbcTemplate jdbc, AuditLog audit) {
+    public ScreenshotController(AssetService assets, ScreenshotProperties props, ReaderChain readers, DraftController drafts,
+                                com.fasterxml.jackson.databind.ObjectMapper mapper, NamedParameterJdbcTemplate jdbc, AuditLog audit) {
         this.assets = assets; this.props = props; this.jdbc = jdbc; this.audit = audit;
-        this.readers = readers.stream().collect(java.util.stream.Collectors.toMap(ScreenshotReader::code, r -> r));
+        this.readers = readers; this.drafts = drafts; this.mapper = mapper;
     }
 
-    /** Store a screenshot; in READ_AND_STORE mode also return a draft read from it. Attach it with imageAssetId when posting the match. */
+    /**
+     * Store a screenshot and keep it as a persistent draft; in READ_AND_STORE mode also return a draft read from it.
+     * externalRef (for example "discord:123") makes the call idempotent. source is the capture channel (SCREENSHOT, DISCORD, MOBILE_APP).
+     * playedOn is the day to use when the image does not say it (default: today).
+     */
     @PostMapping(path = "/screenshot", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ScreenshotResultDto screenshot(@RequestParam("file") MultipartFile file) throws IOException {
+    @Transactional
+    public ScreenshotResultDto screenshot(@RequestParam("file") MultipartFile file,
+                                          @RequestParam(required = false) String externalRef,
+                                          @RequestParam(required = false, defaultValue = "SCREENSHOT") String source,
+                                          @RequestParam(required = false) LocalDate playedOn) throws IOException {
+        String ref = externalRef == null || externalRef.isBlank() ? null : externalRef.trim();
+        if (ref != null) {
+            var prior = jdbc.queryForList("SELECT id FROM pending_match_uploads WHERE external_ref = :r", Map.of("r", ref), Long.class);
+            if (!prior.isEmpty()) return existing(prior.get(0));
+        }
+        String src = source.trim().toUpperCase();
+        Integer known = jdbc.queryForObject("SELECT COUNT(*) FROM ingestion_sources WHERE code = :c", Map.of("c", src), Integer.class);
+        if (known == null || known == 0) throw new IllegalArgumentException("unknown source " + source);
         byte[] bytes = file.getBytes();
         Asset asset = assets.upload(bytes, file.getOriginalFilename(), file.getContentType());
         var dto = dto(asset);
-        if (!props.mode().equals("READ_AND_STORE")) return new ScreenshotResultDto(dto, props.mode(), "STORED_ONLY", null);
-        ScreenshotReader reader = readers.get(props.reader());
-        if (reader == null || reader.code().equals("NONE")) return new ScreenshotResultDto(dto, props.mode(), "NOT_CONFIGURED", null);
-        var draft = reader.read(bytes, file.getContentType());
-        return new ScreenshotResultDto(dto, props.mode(), draft.isPresent() ? "DRAFT" : "NOTHING_READ", draft.orElse(null));
+        String status = "STORED_ONLY", reader = null;
+        IngestMatchCommand draft = null;
+        if (props.mode().equals("READ_AND_STORE")) {
+            var out = readers.read(bytes, file.getContentType());
+            status = out.status(); reader = out.reader(); draft = out.draft();
+        }
+        LocalDate day = playedOn != null ? playedOn : draft != null && draft.playedOn() != null ? draft.playedOn() : LocalDate.now();
+        String payload = draft == null ? null : mapper.writeValueAsString(draft);
+        final String readerCode = reader;
+        final boolean hasDraft = draft != null;
+        Long draftId = audit.track("pending_match_uploads", List.of("id"), "image_asset_id = :a", Map.of("a", asset.getId()), () ->
+                jdbc.queryForObject("""
+                    INSERT INTO pending_match_uploads (match_date, image_asset_id, status, extracted_payload, external_ref, source,
+                                                       reader_code, requested_by)
+                    VALUES (:d, :a, :s, CAST(:p AS jsonb), :r, :src, :rc, :by) RETURNING id""",
+                        new MapSqlParameterSource().addValue("d", day).addValue("a", asset.getId())
+                                .addValue("s", hasDraft ? "OCR_READY" : "PENDING").addValue("p", payload).addValue("r", ref)
+                                .addValue("src", src).addValue("rc", readerCode).addValue("by", Actor.get()), Long.class));
+        return new ScreenshotResultDto(dto, props.mode(), status, draft, draftId, false, reader);
+    }
+
+    private ScreenshotResultDto existing(long draftId) {
+        var d = drafts.get(draftId);
+        IngestMatchCommand draft = null;
+        if (d.payload() != null) {
+            try { draft = mapper.treeToValue(d.payload(), IngestMatchCommand.class); } catch (com.fasterxml.jackson.core.JsonProcessingException ignored) { }
+        }
+        var dto = dto(assets.get(d.imageAssetId()));
+        return new ScreenshotResultDto(dto, props.mode(), draft != null ? "DRAFT" : "STORED_ONLY", draft, draftId, true, d.reader());
     }
 
     /** Attach (or replace) the screenshot of an existing match. */
