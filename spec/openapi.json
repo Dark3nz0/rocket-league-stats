@@ -524,6 +524,55 @@
         },
         "type": "object"
       },
+      "PlacementDto": {
+        "properties": {
+          "place": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "playerId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "playerName": {
+            "type": "string"
+          },
+          "teamName": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "PlacementRequest": {
+        "properties": {
+          "place": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "playerId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "teamName": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "PlacementsRequest": {
+        "properties": {
+          "placements": {
+            "items": {
+              "$ref": "#/components/schemas/PlacementRequest"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "placements"
+        ],
+        "type": "object"
+      },
       "PlayerDto": {
         "properties": {
           "active": {
@@ -845,6 +894,12 @@
       },
       "RecordDto": {
         "properties": {
+          "aliases": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "claims": {
             "items": {
               "$ref": "#/components/schemas/ClaimDto"
@@ -2409,6 +2464,82 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/TournamentDto"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "tournament-controller"
+        ]
+      }
+    },
+    "/api/v1/tournaments/{id}/placements": {
+      "get": {
+        "operationId": "placements",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PlacementDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "tournament-controller"
+        ]
+      },
+      "put": {
+        "operationId": "setPlacements",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlacementsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PlacementDto"
+                  },
+                  "type": "array"
                 }
               }
             },

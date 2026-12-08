@@ -44,6 +44,9 @@ erDiagram
     assets ||--o{ tournaments : "logo_asset_id"
     tournaments ||--o{ tournament_format_links : "tournament_id"
     tournament_formats ||--o{ tournament_format_links : "format_code"
+    record_definitions ||--o{ record_aliases : "record_code"
+    tournaments ||--o{ tournament_placements : "tournament_id"
+    players ||--o{ tournament_placements : "player_id"
     game_modes {
         smallserial id PK
         varchar code
@@ -249,5 +252,16 @@ erDiagram
     tournament_format_links {
         bigint tournament_id PK,FK
         varchar format_code PK,FK
+    }
+    record_aliases {
+        varchar record_code PK,FK
+        varchar alias PK
+    }
+    tournament_placements {
+        bigserial id PK
+        bigint tournament_id FK
+        smallint place
+        bigint player_id FK
+        varchar team_name
     }
 ```

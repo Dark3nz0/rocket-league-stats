@@ -58,6 +58,8 @@ erDiagram
     teams ||--o{ team_members : declared
     players ||--o{ team_members : member
     tournaments ||--o{ tournament_format_links : formats
+    tournaments ||--o{ tournament_placements : podium
+    players ||--o{ tournament_placements : placed
     tournament_formats ||--o{ tournament_format_links : format
     assets ||--o{ tournaments : logo
     record_definitions ||--o{ record_entries : claims
@@ -113,7 +115,9 @@ A bot is a `players` row with `is_bot`. It keeps individual stats, but team iden
 | `team_logos` kinds | `LOGO`, `SCENE` and the alternates `LOGO_ALT`, `SCENE_ALT` (a team's second logo / scene) |
 | `player_logos` | representative image of a player over time (same asset and no-overlap rules as team logos) |
 | `tournaments`, `tournament_formats`, `tournament_format_links` | side tournaments (no stats): name, formats, Challonge link, organizer, rules, logo |
-| `record_definitions` | the record catalogue with its `source`: DERIVED, NEEDS_DEFINITION, NEEDS_DATA |
+| `tournament_placements` | podium (place 1-3, one row per player) entered by hand; feeds Cruz Azul and Tournament Champion |
+| `record_definitions` | the record catalogue with its `source`: DERIVED, NEEDS_DEFINITION, NEEDS_DATA (`lowest_wins` for records where the smallest value holds it) |
+| `record_aliases` | other names of a record (Caliente = Señor de las roscas) |
 | `record_entries` | hand-entered claims (old record sheet and records the system cannot compute) |
 | `v_record_candidates`, `v_record_current` | every candidate value per derived record and the current holder(s) |
 
@@ -169,7 +173,7 @@ To change a definition, change the view in a new migration (`V2__...`) and the n
 Errors are RFC 7807 problem responses; overlapping dates or duplicates return 409.
 
 Added endpoints: `GET /skills`, `GET|PUT /players/{id}/skills[?history=true]`, `GET|POST /players/{id}/logos`, `GET /records[?source=]`, `POST /records/{code}/claims`. Rules: BR-SKILLS, BR-PLAYER-LOGO, BR-RECORDS, BR-SESSION in [BLUEPRINT](BLUEPRINT.md).
-Side tournaments: `GET|POST /tournaments`, `GET|PUT /tournaments/{id}` (BR-TOURNAMENT). Loaded by `migration/seed_tournaments.py`; player logos by `migration/import_player_logos.py`.
+Side tournaments: `GET|POST /tournaments`, `GET|PUT /tournaments/{id}`, `GET|PUT /tournaments/{id}/placements` (BR-TOURNAMENT). Loaded by `migration/seed_tournaments.py`; player logos by `migration/import_player_logos.py`.
 
 ## 7. Extension points
 | To add | Do |
@@ -182,6 +186,6 @@ Side tournaments: `GET|POST /tournaments`, `GET|PUT /tournaments/{id}` (BR-TOURN
 
 ## 8. Operational notes
 - Local stack: `docker compose up -d` (Postgres, daily `pg_dump` sidecar into `./backups`, backend).
-- Schema changes: new Flyway file, never edit an applied one. V1 is frozen since PRs #8 and #9 were merged (it was edited in place before that); changes go in `V2__...`.
+- Schema changes: new Flyway file, never edit an applied one. V1 is frozen since PRs #8 and #9 were merged (it was edited in place before that); changes go in a new numbered file (`V2` seeds the bot names, `V3` adds tournament podiums and finishes the records).
 - Legacy import: `migration/profile_sqlite.py`, `migrate_sqlite_to_pg.py --dry-run`, then `migration/load_all.sh` (SQLite ETL, skills and records, SQL Server gap, declared teams, former names, logos, tournaments); issues land in `migration/out/etl_issues.csv`; the audit log records the load as `etl-migration`.
 - Known gaps are tracked in [REVIEW.md](REVIEW.md) "Not yet done / risks".

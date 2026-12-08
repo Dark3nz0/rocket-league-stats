@@ -8,7 +8,12 @@ Feature: Records
     Then the response status is 200
     And the JSON at "$[?(@.code=='AS')].source" equals "DERIVED"
     And the JSON at "$[?(@.code=='PRECOZ')].source" equals "NEEDS_DATA"
-    And the JSON at "$[?(@.code=='CALIENTE')].source" equals "NEEDS_DEFINITION"
+    And the JSON at "$[?(@.code=='SI_SI_YA_TE_VIMOS')].source" equals "DERIVED"
+    And the JSON at "$[?(@.code=='CALIENTE')]" does not exist
+
+  Scenario: A record can have several names
+    When I send GET to "/api/v1/records"
+    Then the JSON at "$[?(@.code=='SENOR_ROSCAS')].aliases" contains "Caliente"
 
   Scenario: The filter returns one source only
     When I send GET to "/api/v1/records?source=NEEDS_DATA"

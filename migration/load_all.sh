@@ -8,6 +8,7 @@ python migrate_sqlite_to_pg.py --me "$ME" || [ $? -eq 2 ]   # exit 2 only means 
 python seed_profile_data.py                            # skill grades, old record sheet
 python import_sqlserver_gap.py                         # matches/players the SQL Server backup has, names, 2026-12-03
 python create_declared_teams.py                        # teams that exist only on paper, with their members
+python merge_teams.py                                  # same squad entered twice (hint team_merges)
 python apply_former_names.py                           # former team names (placeholder dates)
 python import_team_logos.py --folder-id "$FOLDER"      # logos and scenes from the Drive folder
 python import_player_logos.py --folder-id "${3:-1hKFDUdYHPr29vbmsU4oN9522kYXC2UcB}"   # representative player logos
