@@ -22,9 +22,10 @@ public class ProfileService {
 
     private final NamedParameterJdbcTemplate jdbc;
     private final AssetService assets;
+    private final com.thursdayrl.audit.AuditLog audit;
 
-    public ProfileService(NamedParameterJdbcTemplate jdbc, AssetService assets) {
-        this.jdbc = jdbc; this.assets = assets;
+    public ProfileService(NamedParameterJdbcTemplate jdbc, AssetService assets, com.thursdayrl.audit.AuditLog audit) {
+        this.jdbc = jdbc; this.assets = assets; this.audit = audit;
     }
 
     public List<SkillDto> skills() {
@@ -59,12 +60,15 @@ public class ProfileService {
             if (exists == null || exists == 0) throw new IllegalArgumentException("unknown skill " + e.getKey());
             if (e.getValue() == null || e.getValue() < 0 || e.getValue() > 5)
                 throw new IllegalArgumentException("rating for " + e.getKey() + " must be 0..5");
+            audit.track("player_skill_ratings", List.of("player_id", "skill_code", "rated_on"),
+                    "player_id = :p AND skill_code = :s AND rated_on = :d",
+                    Map.of("p", playerId, "s", e.getKey(), "d", ratedOn), () ->
             jdbc.update("""
                     INSERT INTO player_skill_ratings (player_id, skill_code, rating, rated_on)
                     VALUES (:p, :s, :r, :d)
                     ON CONFLICT (player_id, skill_code, rated_on) DO UPDATE SET rating = EXCLUDED.rating""",
                     new MapSqlParameterSource("p", playerId).addValue("s", e.getKey())
-                            .addValue("r", e.getValue()).addValue("d", ratedOn));
+                            .addValue("r", e.getValue()).addValue("d", ratedOn)));
         }
     }
 
@@ -80,8 +84,8 @@ public class ProfileService {
     @Transactional
     public void setLogoDates(long playerId, long logoId, LocalDate from, LocalDate to, boolean estimated) {
         requirePlayer(playerId);
-        int n = jdbc.update("UPDATE player_logos SET valid_from = :f, valid_to = :t, dates_estimated = :e WHERE id = :id AND player_id = :p",
-                new MapSqlParameterSource("f", from).addValue("t", to).addValue("e", estimated).addValue("id", logoId).addValue("p", playerId));
+        int n = audit.track("player_logos", List.of("id"), "id = :id", Map.of("id", logoId), () -> jdbc.update("UPDATE player_logos SET valid_from = :f, valid_to = :t, dates_estimated = :e WHERE id = :id AND player_id = :p",
+                new MapSqlParameterSource("f", from).addValue("t", to).addValue("e", estimated).addValue("id", logoId).addValue("p", playerId)));
         if (n == 0) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "logo " + logoId + " of player " + playerId);
     }
 
@@ -90,12 +94,14 @@ public class ProfileService {
     public void addLogo(long playerId, String kind, Long assetId, String imageUrl, String description, LocalDate validFrom) {
         requirePlayer(playerId);
         long asset = assetId != null ? assets.get(assetId).getId() : assets.registerExternalUrl(imageUrl).getId();
-        jdbc.update("UPDATE player_logos SET valid_to = :d WHERE player_id = :p AND kind_code = :k "
-                        + "AND valid_to IS NULL AND (valid_from IS NULL OR valid_from < :d)",
-                new MapSqlParameterSource("d", validFrom).addValue("p", playerId).addValue("k", kind));
-        jdbc.update("INSERT INTO player_logos (player_id, kind_code, asset_id, description, valid_from) "
-                        + "VALUES (:p, :k, :a, :de, :d)",
-                new MapSqlParameterSource("p", playerId).addValue("k", kind).addValue("a", asset)
-                        .addValue("de", description).addValue("d", validFrom));
+        audit.track("player_logos", List.of("id"), "player_id = :p", Map.of("p", playerId), () -> {
+            jdbc.update("UPDATE player_logos SET valid_to = :d WHERE player_id = :p AND kind_code = :k "
+                            + "AND valid_to IS NULL AND (valid_from IS NULL OR valid_from < :d)",
+                    new MapSqlParameterSource("d", validFrom).addValue("p", playerId).addValue("k", kind));
+            jdbc.update("INSERT INTO player_logos (player_id, kind_code, asset_id, description, valid_from) "
+                            + "VALUES (:p, :k, :a, :de, :d)",
+                    new MapSqlParameterSource("p", playerId).addValue("k", kind).addValue("a", asset)
+                            .addValue("de", description).addValue("d", validFrom));
+        });
     }
 }

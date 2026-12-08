@@ -21,9 +21,11 @@ public class TeamService {
 
     private final NamedParameterJdbcTemplate jdbc;
     private final AssetService assets;
+    private final com.thursdayrl.audit.AuditLog audit;
+    private static final java.util.List<String> ID = java.util.List.of("id");
 
-    public TeamService(NamedParameterJdbcTemplate jdbc, AssetService assets) {
-        this.jdbc = jdbc; this.assets = assets;
+    public TeamService(NamedParameterJdbcTemplate jdbc, AssetService assets, com.thursdayrl.audit.AuditLog audit) {
+        this.jdbc = jdbc; this.assets = assets; this.audit = audit;
     }
 
     public List<TeamDto> list() {
@@ -44,8 +46,8 @@ public class TeamService {
     /** Replaces the validity dates of one name (a real date clears the estimate flag). */
     @Transactional
     public void setNameDates(long teamId, long nameId, LocalDate from, LocalDate to, boolean estimated) {
-        int n = jdbc.update("UPDATE team_names SET valid_from = :f, valid_to = :t, dates_estimated = :e WHERE id = :id AND team_id = :team",
-                new MapSqlParameterSource("f", from).addValue("t", to).addValue("e", estimated).addValue("id", nameId).addValue("team", teamId));
+        int n = audit.track("team_names", ID, "id = :id", Map.of("id", nameId), () -> jdbc.update("UPDATE team_names SET valid_from = :f, valid_to = :t, dates_estimated = :e WHERE id = :id AND team_id = :team",
+                new MapSqlParameterSource("f", from).addValue("t", to).addValue("e", estimated).addValue("id", nameId).addValue("team", teamId)));
         if (n == 0) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "name " + nameId + " of team " + teamId);
     }
 
@@ -54,10 +56,12 @@ public class TeamService {
     public void rename(long teamId, String newName, LocalDate effectiveFrom) {
         requireTeam(teamId);
         var p = new MapSqlParameterSource().addValue("t", teamId).addValue("n", newName.trim()).addValue("d", effectiveFrom);
-        jdbc.update("""
-            UPDATE team_names SET valid_to = :d
-            WHERE team_id = :t AND valid_to IS NULL AND (valid_from IS NULL OR valid_from < :d)""", p);
-        jdbc.update("INSERT INTO team_names (team_id, name, valid_from) VALUES (:t, :n, :d)", p);
+        audit.track("team_names", ID, "team_id = :t", Map.of("t", teamId), () -> {
+            jdbc.update("""
+                UPDATE team_names SET valid_to = :d
+                WHERE team_id = :t AND valid_to IS NULL AND (valid_from IS NULL OR valid_from < :d)""", p);
+            jdbc.update("INSERT INTO team_names (team_id, name, valid_from) VALUES (:t, :n, :d)", p);
+        });
     }
 
     public List<LogoDto> logos(long teamId) {
@@ -73,8 +77,8 @@ public class TeamService {
     /** Replaces the validity dates of one logo (a real date clears the estimate flag). */
     @Transactional
     public void setLogoDates(long teamId, long logoId, LocalDate from, LocalDate to, boolean estimated) {
-        int n = jdbc.update("UPDATE team_logos SET valid_from = :f, valid_to = :t, dates_estimated = :e WHERE id = :id AND team_id = :team",
-                new MapSqlParameterSource("f", from).addValue("t", to).addValue("e", estimated).addValue("id", logoId).addValue("team", teamId));
+        int n = audit.track("team_logos", ID, "id = :id", Map.of("id", logoId), () -> jdbc.update("UPDATE team_logos SET valid_from = :f, valid_to = :t, dates_estimated = :e WHERE id = :id AND team_id = :team",
+                new MapSqlParameterSource("f", from).addValue("t", to).addValue("e", estimated).addValue("id", logoId).addValue("team", teamId)));
         if (n == 0) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "logo " + logoId + " of team " + teamId);
     }
 
@@ -85,10 +89,12 @@ public class TeamService {
         long asset = assetId != null ? assets.get(assetId).getId() : assets.registerExternalUrl(imageUrl).getId();
         var p = new MapSqlParameterSource().addValue("t", teamId).addValue("k", kind.toUpperCase())
                 .addValue("a", asset).addValue("desc", description).addValue("d", validFrom);
-        jdbc.update("""
-            UPDATE team_logos SET valid_to = :d
-            WHERE team_id = :t AND kind_code = :k AND valid_to IS NULL AND (valid_from IS NULL OR valid_from < :d)""", p);
-        jdbc.update("INSERT INTO team_logos (team_id, kind_code, asset_id, description, valid_from) VALUES (:t, :k, :a, :desc, :d)", p);
+        audit.track("team_logos", ID, "team_id = :t", Map.of("t", teamId), () -> {
+            jdbc.update("""
+                UPDATE team_logos SET valid_to = :d
+                WHERE team_id = :t AND kind_code = :k AND valid_to IS NULL AND (valid_from IS NULL OR valid_from < :d)""", p);
+            jdbc.update("INSERT INTO team_logos (team_id, kind_code, asset_id, description, valid_from) VALUES (:t, :k, :a, :desc, :d)", p);
+        });
     }
 
     /** First name of an unnamed team (valid from the beginning, so older matches show it too). No-op if named. */
@@ -96,7 +102,8 @@ public class TeamService {
     public boolean nameIfMissing(long teamId, String name) {
         Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM team_names WHERE team_id = :t", Map.of("t", teamId), Integer.class);
         if (n != null && n > 0) return false;
-        jdbc.update("INSERT INTO team_names (team_id, name) VALUES (:t, :n)", Map.of("t", teamId, "n", name.trim()));
+        audit.track("team_names", ID, "team_id = :t", Map.of("t", teamId), () ->
+                jdbc.update("INSERT INTO team_names (team_id, name) VALUES (:t, :n)", Map.of("t", teamId, "n", name.trim())));
         return true;
     }
 

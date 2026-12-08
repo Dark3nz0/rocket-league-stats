@@ -20,7 +20,9 @@ public class TeamMembersController {
 
     private final NamedParameterJdbcTemplate jdbc;
 
-    public TeamMembersController(NamedParameterJdbcTemplate jdbc) { this.jdbc = jdbc; }
+    private final com.thursdayrl.audit.AuditLog audit;
+
+    public TeamMembersController(NamedParameterJdbcTemplate jdbc, com.thursdayrl.audit.AuditLog audit) { this.jdbc = jdbc; this.audit = audit; }
 
     @GetMapping
     public List<MemberDto> members(@PathVariable long id) {
@@ -42,11 +44,13 @@ public class TeamMembersController {
             if (bot == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "player " + pid);
             if (bot) throw new IllegalArgumentException("bots cannot be team members: " + pid);
         }
-        jdbc.update("DELETE FROM team_members WHERE team_id = :t", Map.of("t", id));
-        for (Long pid : req.playerIds()) {
-            jdbc.update("INSERT INTO team_members (team_id, player_id, source) VALUES (:t, :p, 'MANUAL')",
-                    Map.of("t", id, "p", pid));
-        }
+        audit.track("team_members", List.of("team_id", "player_id"), "team_id = :t", Map.of("t", id), () -> {
+            jdbc.update("DELETE FROM team_members WHERE team_id = :t", Map.of("t", id));
+            for (Long pid : req.playerIds()) {
+                jdbc.update("INSERT INTO team_members (team_id, player_id, source) VALUES (:t, :p, 'MANUAL')",
+                        Map.of("t", id, "p", pid));
+            }
+        });
     }
 
     private void requireTeam(long id) {
