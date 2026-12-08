@@ -2,6 +2,7 @@ package com.thursdayrl.api;
 
 import com.thursdayrl.stats.PlayerLeaderboardDto;
 import com.thursdayrl.stats.StatsQueryRepository;
+import com.thursdayrl.stats.StatsFilter;
 import java.time.LocalDate;
 import java.util.List;
 import org.springframework.web.bind.annotation.*;
@@ -22,9 +23,14 @@ public class StatsController {
     public List<PlayerLeaderboardDto> players(@RequestParam(required = false) Integer year,
                                               @RequestParam(required = false) LocalDate from,
                                               @RequestParam(required = false) LocalDate to,
-                                              @RequestParam(defaultValue = "EXCLUDE") String bots) {
+                                              @RequestParam(defaultValue = "EXCLUDE") String bots,
+                                              @RequestParam(required = false) String mode,
+                                              @RequestParam(defaultValue = "false") boolean finalsOnly,
+                                              @RequestParam(required = false) String side,
+                                              @RequestParam(required = false) Integer quarter,
+                                              @RequestParam(required = false) Integer lastSessions) {
         if (year != null) { from = LocalDate.of(year, 1, 1); to = LocalDate.of(year, 12, 31); }
-        return stats.playerLeaderboard(from, to, bots);
+        return stats.playerLeaderboard(StatsFilter.of(from, to, mode, finalsOnly, side, quarter, lastSessions), bots);
     }
 
     /** Per week / quarter / year with change vs previous period. type = WEEK | QUARTER | YEAR */
@@ -35,7 +41,17 @@ public class StatsController {
     }
 
     @GetMapping("/teams")
-    public List<java.util.Map<String, Object>> teams() { return stats.teamTotals(); }
+    public List<java.util.Map<String, Object>> teams(@RequestParam(required = false) Integer year,
+                                                     @RequestParam(required = false) LocalDate from,
+                                                     @RequestParam(required = false) LocalDate to,
+                                                     @RequestParam(required = false) String mode,
+                                                     @RequestParam(defaultValue = "false") boolean finalsOnly,
+                                                     @RequestParam(required = false) String side,
+                                                     @RequestParam(required = false) Integer quarter,
+                                                     @RequestParam(required = false) Integer lastSessions) {
+        if (year != null) { from = LocalDate.of(year, 1, 1); to = LocalDate.of(year, 12, 31); }
+        return stats.teamTotals(StatsFilter.of(from, to, mode, finalsOnly, side, quarter, lastSessions));
+    }
 
     @GetMapping("/teams/periods")
     public List<java.util.Map<String, Object>> teamPeriods(@RequestParam(defaultValue = "WEEK") String type) {

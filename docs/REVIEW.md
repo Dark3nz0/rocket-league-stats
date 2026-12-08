@@ -29,7 +29,7 @@ local PostgreSQL 16 with a synthetic SQLite file (the real `rocket_ia.db` is not
 | R4 | Championship weekly streaks and counts | `v_player_championship_weekly`, `v_player_championship_streaks`; counts in `v_player_totals`, `v_team_totals` |
 | R5 | Teams with several names over time | `teams` (identity) + `team_names` with `valid_from / valid_to`; exclusion constraints stop overlaps; `team_name_on(team, date)` gives the name at match date |
 | R6 | Several logos per team over time, at least LOGO + SCENE | `team_logos` + `logo_kinds` (LOGO, SCENE and the alternates LOGO_ALT, SCENE_ALT); period overlap blocked per kind; `v_team_logo_gaps` lists teams missing LOGO or SCENE |
-| R7 | Track changes | `audit_log` + triggers on all core tables (before/after JSON, `changed_by` from `app.actor`) |
+| R7 | Track changes | `audit_log` written by the application on every core-table write (before/after JSON, `changed_by` from header `X-Actor`, origin in `changed_from`); triggers removed in V8 |
 | R8 | Images not stored in DB; local / Drive now, S3 later | `assets` (provider + key) + `storage_providers`; `AssetStorage` implementations (LOCAL, URL, S3 stub), `AssetMigrationService` and `POST /admin/assets/migrate` move rows between providers |
 | R10 | Final ("la final final"), crowning, unnamed teams, finals-only stats, manual mazapan | `matches.is_final` (renamed from `is_championship`; cannot be a draw); `ChampionshipService` crowns on ingest; teams resolved by roster when unnamed; `team_label()`; `v_team_final_stats`, `v_player_final_stats`, `v_champions_incomplete`; CHECK that the winner's manual `*_led` flag is not false |
 | R11 | Classic stats complete everywhere | points and shots were missing from several rollups, assists and shots from team rollups; added to player/team totals, periods (+delta), finals; leaderboard also returns averages and shooting % |
@@ -77,6 +77,6 @@ The real file has been profiled and loaded (see REAL-DATA-FINDINGS.md). The lega
 - Renamed squads are linked through former names (placeholder dates) and `migration/merge_teams.py` merges duplicate teams from the hint file; there is still no API to merge two teams (task A-14).
 - `blue_led / orange_led` are unknown (NULL) for all legacy matches, so historic mazapans cannot be computed.
 - S3 provider is a stub; Drive "view" links cannot be copied to LOCAL (direct-download links can).
-- The conformance suite and OpenAPI check were run locally against the reference implementation (82 scenarios green). The GitHub workflow runs them on every PR and passes; making it a required check is task BP-2. No unit tests (Testcontainers needs Docker).
+- The conformance suite and OpenAPI check were run locally against the reference implementation (168 scenarios green). The GitHub workflow runs them on every PR and passes; making it a required check is task BP-2. No unit tests (Testcontainers needs Docker).
 - Docker compose was verified on macOS with Colima (db, backup and backend start; conformance green).
 - `JWT` login is a stub (httpBasic placeholder when auth is enabled).

@@ -45,3 +45,31 @@ Feature: Images are referenced, not stored in the database
     Then the response status is 201
     And the JSON at "$.imageUrl" equals "https://example.com/{{run}}/m.png"
     And the JSON at "$.imageAssetId" exists
+
+  Scenario Outline: Uploads are checked for size, type and content
+    When I upload a <kind> file to "/api/v1/assets"
+    Then the response status is <status>
+
+    Examples:
+      | kind     | status |
+      | png      | 200    |
+      | jpeg     | 200    |
+      | webp     | 200    |
+      | fake png | 400    |
+      | empty    | 400    |
+      | text     | 415    |
+      | gif      | 415    |
+      | huge     | 413    |
+
+  Scenario: A Drive share link is stored as a direct link
+    When I send POST to "/api/v1/assets/url" with JSON
+      """
+      {"url": "https://drive.google.com/file/d/{{uid}}abc_-1/view?usp=sharing"}
+      """
+    Then the response status is 200
+    And the JSON at "$.url" equals "https://drive.google.com/uc?export=view&id={{uid}}abc_-1"
+    When I send POST to "/api/v1/assets/url" with JSON
+      """
+      {"url": "https://example.com/{{uid}}/pic.png"}
+      """
+    Then the JSON at "$.url" equals "https://example.com/{{uid}}/pic.png"

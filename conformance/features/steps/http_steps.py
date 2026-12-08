@@ -47,6 +47,31 @@ def send_raw(context, body, path, ctype):
         context.json = None
 
 
+def _sample_file(kind):
+    """(bytes, content type) for the upload scenarios. Real signatures, tiny bodies."""
+    png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
+    if kind == "png": return png, "image/png"
+    if kind == "jpeg": return b"\xff\xd8\xff\xe0" + b"\x00" * 64, "image/jpeg"
+    if kind == "webp": return b"RIFF\x00\x00\x00\x00WEBP" + b"\x00" * 64, "image/webp"
+    if kind == "fake png": return b"this is not an image at all", "image/png"
+    if kind == "text": return b"hello", "text/plain"
+    if kind == "gif": return b"GIF89a" + b"\x00" * 64, "image/gif"
+    if kind == "empty": return b"", "image/png"
+    if kind == "huge": return png + b"\x00" * (11 * 1024 * 1024), "image/png"
+    raise AssertionError(f"unknown sample file {kind!r}")
+
+
+@step('I upload a {kind} file to "{path}"')
+def upload_sample(context, kind, path):
+    data, ctype = _sample_file(kind)
+    context.response = context.http.post(context.base_url + subst(context, path), headers=context.headers,
+                                         files={"file": (f"{context.vars['uid']}.bin", data, ctype)}, allow_redirects=False)
+    try:
+        context.json = context.response.json()
+    except ValueError:
+        context.json = None
+
+
 @step('I set the request header "{name}" to "{value}"')
 def set_header(context, name, value):
     """Applies to every following request of this scenario."""
