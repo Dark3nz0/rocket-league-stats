@@ -156,7 +156,7 @@ To change a definition, change the view in a new migration (`V2__...`) and the n
 
 ## 5. Time dimension rules
 - Every fact has a business date (`played_on`, `won_on`, `valid_from`, `match_date`) or `created_at`.
-- Names and logos are looked up **as of a date**: `team_name_on(team_id, date)`. Old matches keep showing the name the team had then.
+- Names and logos are looked up **as of a date** (inline in views and in `TeamLabelSql`; no DB function). Old matches keep showing the name the team had then.
 - Renaming = close the current row on the effective date and open a new one (`POST /teams/{id}/rename`). Same for logos.
 
 ## 6. API surface (v1, contract-first)

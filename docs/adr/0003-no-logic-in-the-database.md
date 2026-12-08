@@ -19,12 +19,12 @@ instances, not by tuning database code. This closes BP-5 / Q16.
 - PostgreSQL-only features are allowed only where the data would otherwise be unsafe, and each one is listed below so a
   migration to another engine knows what to replace.
 
-## Existing exceptions (to be removed, task DB-1)
+## Existing exceptions (task DB-1; functions and one-side trigger removed in V7)
 | What | Where | Plan |
 |---|---|---|
-| `team_name_on(team, date)`, `team_label(team, date)` SQL functions used by `v_match_results` | V1 | express as a join over `team_names` in the view, no function |
+| `team_name_on(team, date)`, `team_label(team, date)` SQL functions used by `v_match_results` | V1, **removed V7** | express as a join over `team_names` in the view, no function |
 | `audit_row()` trigger function and the `trg_audit_*` triggers | V1, V3, V4 | write the audit log from the application (one place, same rows) |
-| `check_human_one_side()` trigger | V4 | already validated in ingestion; keep the rule in code only |
+| `check_human_one_side()` trigger | V4, **removed V7** | already validated in ingestion; keep the rule in code only |
 | `EXCLUDE USING gist` (non-overlapping dates for names and logos) and `CREATE EXTENSION btree_gist` | V1 | check overlaps in the service (the PUT endpoints already surface 409); keep the constraint only while the engine is PostgreSQL |
 | `date_trunc`, `FILTER (WHERE ...)`, `string_agg` in older views | V1 | rewrite with `CASE` and ANSI date arithmetic when touched |
 

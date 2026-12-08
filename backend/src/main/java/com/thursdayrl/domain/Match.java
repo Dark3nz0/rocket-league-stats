@@ -38,9 +38,9 @@ public class Match {
     private Long imageAssetId;
 
     /** read-only: team name as it was on the match date */
-    @Formula("team_label(blue_team_id, played_on)")
+    @Formula("(SELECT r.blue_team_name FROM v_match_results r WHERE r.id = id)")
     private String blueTeamName;
-    @Formula("team_label(orange_team_id, played_on)")
+    @Formula("(SELECT r.orange_team_name FROM v_match_results r WHERE r.id = id)")
     private String orangeTeamName;
     @Column(name = "ingestion_source", nullable = false)
     private String ingestionSource = "MANUAL";

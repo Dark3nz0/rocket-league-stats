@@ -58,11 +58,11 @@ public class ChampionshipService {
     private CrownResult status(long champId, long teamId, LocalDate on) {
         var p = Map.of("t", teamId, "d", on);
         return jdbc.queryForObject("""
-            SELECT team_label(:t, :d) AS label,
+            SELECT %s AS label,
                    NOT EXISTS (SELECT 1 FROM team_names WHERE team_id = :t) AS needs_name,
                    NOT EXISTS (SELECT 1 FROM team_logos WHERE team_id = :t AND kind_code = 'LOGO') AS needs_logo,
                    NOT EXISTS (SELECT 1 FROM team_logos WHERE team_id = :t AND kind_code = 'SCENE') AS needs_scene
-            """, p, (rs, i) -> new CrownResult(champId, teamId, rs.getString("label"),
+            """.formatted(com.thursdayrl.teams.TeamLabelSql.of(":t", ":d")), p, (rs, i) -> new CrownResult(champId, teamId, rs.getString("label"),
                 rs.getBoolean("needs_name"), rs.getBoolean("needs_logo"), rs.getBoolean("needs_scene")));
     }
 
