@@ -120,3 +120,56 @@ Feature: Teams, names and logos over time
       {"playerIds": [{{pb}}]}
       """
     Then the response status is 400
+
+  Scenario: Estimated dates of a name are listed and a real date clears the flag
+    Given I send POST to "/api/v1/matches" with JSON
+      """
+      {"playedOn": "2009-01-08", "blueTeamName": "{{run}}-Est", "orangeTeamName": "{{run}}-Eso", "blueScore": 1, "orangeScore": 0,
+       "players": [{"playerName": "{{run}}-e1", "side": "BLUE"}, {"playerName": "{{run}}-e2", "side": "ORANGE"}]}
+      """
+    And I send GET to "/api/v1/teams"
+    And I remember the JSON at "$[?(@.name=='{{run}}-Est')].id" as "estId"
+    And I send POST to "/api/v1/teams/{{estId}}/rename" with JSON
+      """
+      {"name": "{{run}}-Est2", "effectiveFrom": "2009-02-01"}
+      """
+    And I send GET to "/api/v1/teams/{{estId}}/names"
+    And I remember the JSON at "$[0].id" as "nameId"
+    And the JSON at "$[0].datesEstimated" equals false
+    When I send PUT to "/api/v1/teams/{{estId}}/names/{{nameId}}" with JSON
+      """
+      {"validTo": "2009-02-01", "datesEstimated": true}
+      """
+    Then the response status is 204
+    When I send GET to "/api/v1/estimated-dates"
+    Then the JSON at "$[?(@.type=='TEAM_NAME' & @.label=='{{run}}-Est')]" exists
+    When I send PUT to "/api/v1/teams/{{estId}}/names/{{nameId}}" with JSON
+      """
+      {"validTo": "2009-02-01"}
+      """
+    Then the response status is 204
+    When I send GET to "/api/v1/teams/{{estId}}/names"
+    Then the JSON at "$[0].datesEstimated" equals false
+    When I send GET to "/api/v1/estimated-dates"
+    Then the JSON at "$[?(@.type=='TEAM_NAME' & @.label=='{{run}}-Est')]" does not exist
+
+  Scenario: Dates must be in order and the name must exist
+    Given I send POST to "/api/v1/matches" with JSON
+      """
+      {"playedOn": "2009-01-15", "blueTeamName": "{{run}}-Ord", "orangeTeamName": "{{run}}-Orp", "blueScore": 1, "orangeScore": 0,
+       "players": [{"playerName": "{{run}}-o1", "side": "BLUE"}, {"playerName": "{{run}}-o2", "side": "ORANGE"}]}
+      """
+    And I send GET to "/api/v1/teams"
+    And I remember the JSON at "$[?(@.name=='{{run}}-Ord')].id" as "ordId"
+    When I send PUT to "/api/v1/teams/{{ordId}}/names/999999999" with JSON
+      """
+      {"validFrom": "2009-01-01"}
+      """
+    Then the response status is 404
+    When I send GET to "/api/v1/teams/{{ordId}}/names"
+    And I remember the JSON at "$[0].id" as "ordName"
+    And I send PUT to "/api/v1/teams/{{ordId}}/names/{{ordName}}" with JSON
+      """
+      {"validFrom": "2009-03-01", "validTo": "2009-02-01"}
+      """
+    Then the response status is 400

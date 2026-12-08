@@ -189,6 +189,52 @@
         },
         "type": "object"
       },
+      "DatesRequest": {
+        "properties": {
+          "datesEstimated": {
+            "description": "Send true only to store the dates as an estimate; omitted or false marks them as real",
+            "type": "boolean"
+          },
+          "validFrom": {
+            "description": "First day the name or logo applies; null = since the beginning",
+            "format": "date",
+            "type": "string"
+          },
+          "validTo": {
+            "description": "Day it stops applying (exclusive); null = still current",
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "EstimatedDateDto": {
+        "properties": {
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "label": {
+            "type": "string"
+          },
+          "ownerId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "type": {
+            "type": "string"
+          },
+          "validFrom": {
+            "format": "date",
+            "type": "string"
+          },
+          "validTo": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "HolderDto": {
         "properties": {
           "achievedOn": {
@@ -290,6 +336,9 @@
           "assetId": {
             "format": "int64",
             "type": "integer"
+          },
+          "datesEstimated": {
+            "type": "boolean"
           },
           "description": {
             "type": "string"
@@ -428,6 +477,9 @@
       },
       "NameDto": {
         "properties": {
+          "datesEstimated": {
+            "type": "boolean"
+          },
           "id": {
             "format": "int64",
             "type": "integer"
@@ -727,6 +779,9 @@
           "assetId": {
             "format": "int64",
             "type": "integer"
+          },
+          "datesEstimated": {
+            "type": "boolean"
           },
           "description": {
             "type": "string"
@@ -1384,6 +1439,29 @@
         ]
       }
     },
+    "/api/v1/estimated-dates": {
+      "get": {
+        "operationId": "all_1",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EstimatedDateDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "estimated-dates-controller"
+        ]
+      }
+    },
     "/api/v1/matches": {
       "get": {
         "operationId": "list_3",
@@ -1622,6 +1700,49 @@
         "responses": {
           "201": {
             "description": "Created"
+          }
+        },
+        "tags": [
+          "profile-controller"
+        ]
+      }
+    },
+    "/api/v1/players/{id}/logos/{logoId}": {
+      "put": {
+        "operationId": "setLogoDates_1",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "logoId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DatesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
           }
         },
         "tags": [
@@ -2220,6 +2341,49 @@
         ]
       }
     },
+    "/api/v1/teams/{id}/logos/{logoId}": {
+      "put": {
+        "operationId": "setLogoDates",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "logoId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DatesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "tags": [
+          "team-controller"
+        ]
+      }
+    },
     "/api/v1/teams/{id}/members": {
       "get": {
         "operationId": "members",
@@ -2313,6 +2477,49 @@
               }
             },
             "description": "OK"
+          }
+        },
+        "tags": [
+          "team-controller"
+        ]
+      }
+    },
+    "/api/v1/teams/{id}/names/{nameId}": {
+      "put": {
+        "operationId": "setNameDates",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "nameId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DatesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
           }
         },
         "tags": [

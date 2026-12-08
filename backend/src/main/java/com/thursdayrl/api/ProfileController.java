@@ -39,6 +39,13 @@ public class ProfileController {
 
     @GetMapping("/players/{id}/logos") public List<PlayerLogoDto> logos(@PathVariable long id) { return profile.logos(id); }
 
+    /** Corrects the dates of one logo; omit datesEstimated (or false) when the dates are real. */
+    @PutMapping("/players/{id}/logos/{logoId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void setLogoDates(@PathVariable long id, @PathVariable long logoId, @RequestBody DatesRequest req) {
+        profile.setLogoDates(id, logoId, req.validFrom(), req.validTo(), req.estimated());
+    }
+
     @PostMapping("/players/{id}/logos")
     @ResponseStatus(HttpStatus.CREATED)
     public void addLogo(@PathVariable long id, @Valid @RequestBody AddPlayerLogoRequest req) {

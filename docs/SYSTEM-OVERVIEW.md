@@ -173,7 +173,7 @@ To change a definition, change the view in a new migration (`V2__...`) and the n
 Errors are RFC 7807 problem responses; overlapping dates or duplicates return 409.
 
 Added endpoints: `GET /skills`, `GET|PUT /players/{id}/skills[?history=true]`, `GET|POST /players/{id}/logos`, `GET /records[?source=]`, `POST /records/{code}/claims`. Rules: BR-SKILLS, BR-PLAYER-LOGO, BR-RECORDS, BR-SESSION in [BLUEPRINT](BLUEPRINT.md).
-Side tournaments: `GET|POST /tournaments`, `GET|PUT /tournaments/{id}`, `GET|PUT /tournaments/{id}/placements` (BR-TOURNAMENT). Loaded by `migration/seed_tournaments.py`; player logos by `migration/import_player_logos.py`.
+Estimated dates: `GET /estimated-dates` (worklist), `PUT /teams/{id}/names/{nameId}`, `PUT /teams/{id}/logos/{logoId}`, `PUT /players/{id}/logos/{logoId}` (BR-DATES). Side tournaments: `GET|POST /tournaments`, `GET|PUT /tournaments/{id}`, `GET|PUT /tournaments/{id}/placements` (BR-TOURNAMENT). Loaded by `migration/seed_tournaments.py`; player logos by `migration/import_player_logos.py`.
 
 ## 7. Extension points
 | To add | Do |

@@ -27,6 +27,13 @@ public class TeamController {
 
     @GetMapping("/{id}/names") public List<NameDto> names(@PathVariable long id) { return teams.names(id); }
 
+    /** Corrects the dates of one name; omit datesEstimated (or false) when the dates are real. */
+    @PutMapping("/{id}/names/{nameId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void setNameDates(@PathVariable long id, @PathVariable long nameId, @RequestBody DatesRequest req) {
+        teams.setNameDates(id, nameId, req.validFrom(), req.validTo(), req.estimated());
+    }
+
     @PostMapping("/{id}/rename")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void rename(@PathVariable long id, @Valid @RequestBody RenameRequest req) {
@@ -34,6 +41,13 @@ public class TeamController {
     }
 
     @GetMapping("/{id}/logos") public List<LogoDto> logos(@PathVariable long id) { return teams.logos(id); }
+
+    /** Corrects the dates of one logo; omit datesEstimated (or false) when the dates are real. */
+    @PutMapping("/{id}/logos/{logoId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void setLogoDates(@PathVariable long id, @PathVariable long logoId, @RequestBody DatesRequest req) {
+        teams.setLogoDates(id, logoId, req.validFrom(), req.validTo(), req.estimated());
+    }
 
     @PostMapping("/{id}/logos")
     @ResponseStatus(HttpStatus.CREATED)

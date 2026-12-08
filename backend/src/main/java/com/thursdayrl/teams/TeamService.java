@@ -14,9 +14,9 @@ import org.springframework.transaction.annotation.Transactional;
 public class TeamService {
 
     public record TeamDto(Long id, String name, boolean hasName, String logoUrl, String sceneUrl) {}
-    public record NameDto(Long id, String name, LocalDate validFrom, LocalDate validTo) {}
+    public record NameDto(Long id, String name, LocalDate validFrom, LocalDate validTo, boolean datesEstimated) {}
     public record LogoDto(Long id, String kind, Long assetId, String url, String description,
-                          LocalDate validFrom, LocalDate validTo) {}
+                          LocalDate validFrom, LocalDate validTo, boolean datesEstimated) {}
     public record LogoGapDto(Long teamId, String name, String missingKind) {}
 
     private final NamedParameterJdbcTemplate jdbc;
@@ -34,10 +34,19 @@ public class TeamService {
     }
 
     public List<NameDto> names(long teamId) {
-        return jdbc.query("SELECT id, name, valid_from, valid_to FROM team_names WHERE team_id = :t ORDER BY valid_from NULLS FIRST",
+        return jdbc.query("SELECT id, name, valid_from, valid_to, dates_estimated FROM team_names WHERE team_id = :t ORDER BY valid_from NULLS FIRST",
                 Map.of("t", teamId),
                 (rs, i) -> new NameDto(rs.getLong("id"), rs.getString("name"),
-                        rs.getObject("valid_from", LocalDate.class), rs.getObject("valid_to", LocalDate.class)));
+                        rs.getObject("valid_from", LocalDate.class), rs.getObject("valid_to", LocalDate.class),
+                        rs.getBoolean("dates_estimated")));
+    }
+
+    /** Replaces the validity dates of one name (a real date clears the estimate flag). */
+    @Transactional
+    public void setNameDates(long teamId, long nameId, LocalDate from, LocalDate to, boolean estimated) {
+        int n = jdbc.update("UPDATE team_names SET valid_from = :f, valid_to = :t, dates_estimated = :e WHERE id = :id AND team_id = :team",
+                new MapSqlParameterSource("f", from).addValue("t", to).addValue("e", estimated).addValue("id", nameId).addValue("team", teamId));
+        if (n == 0) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "name " + nameId + " of team " + teamId);
     }
 
     /** Ends the current name on {@code effectiveFrom} and starts the new one that day. */
@@ -53,11 +62,20 @@ public class TeamService {
 
     public List<LogoDto> logos(long teamId) {
         return jdbc.query("""
-            SELECT id, kind_code, asset_id, description, valid_from, valid_to FROM team_logos
+            SELECT id, kind_code, asset_id, description, valid_from, valid_to, dates_estimated FROM team_logos
             WHERE team_id = :t ORDER BY kind_code, valid_from NULLS FIRST""", Map.of("t", teamId),
                 (rs, i) -> new LogoDto(rs.getLong("id"), rs.getString("kind_code"), rs.getLong("asset_id"),
                         assets.urlFor(rs.getLong("asset_id")), rs.getString("description"),
-                        rs.getObject("valid_from", LocalDate.class), rs.getObject("valid_to", LocalDate.class)));
+                        rs.getObject("valid_from", LocalDate.class), rs.getObject("valid_to", LocalDate.class),
+                        rs.getBoolean("dates_estimated")));
+    }
+
+    /** Replaces the validity dates of one logo (a real date clears the estimate flag). */
+    @Transactional
+    public void setLogoDates(long teamId, long logoId, LocalDate from, LocalDate to, boolean estimated) {
+        int n = jdbc.update("UPDATE team_logos SET valid_from = :f, valid_to = :t, dates_estimated = :e WHERE id = :id AND team_id = :team",
+                new MapSqlParameterSource("f", from).addValue("t", to).addValue("e", estimated).addValue("id", logoId).addValue("team", teamId));
+        if (n == 0) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "logo " + logoId + " of team " + teamId);
     }
 
     /** New logo of {@code kind} from {@code validFrom}; the one active before it is closed that day. */

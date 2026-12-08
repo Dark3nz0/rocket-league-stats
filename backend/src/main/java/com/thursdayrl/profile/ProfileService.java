@@ -18,7 +18,7 @@ public class ProfileService {
     public record SkillDto(String code, String name, String description) {}
     public record RatingDto(String skill, int rating, LocalDate ratedOn) {}
     public record PlayerLogoDto(Long id, String kind, Long assetId, String url, String description,
-                                LocalDate validFrom, LocalDate validTo) {}
+                                LocalDate validFrom, LocalDate validTo, boolean datesEstimated) {}
 
     private final NamedParameterJdbcTemplate jdbc;
     private final AssetService assets;
@@ -70,10 +70,19 @@ public class ProfileService {
 
     public List<PlayerLogoDto> logos(long playerId) {
         requirePlayer(playerId);
-        return jdbc.query("SELECT id, kind_code, asset_id, description, valid_from, valid_to FROM player_logos "
+        return jdbc.query("SELECT id, kind_code, asset_id, description, valid_from, valid_to, dates_estimated FROM player_logos "
                         + "WHERE player_id = :p ORDER BY valid_from NULLS FIRST, id", Map.of("p", playerId),
                 (rs, i) -> new PlayerLogoDto(rs.getLong(1), rs.getString(2), rs.getLong(3), assets.urlFor(rs.getLong(3)),
-                        rs.getString(4), rs.getObject(5, LocalDate.class), rs.getObject(6, LocalDate.class)));
+                        rs.getString(4), rs.getObject(5, LocalDate.class), rs.getObject(6, LocalDate.class), rs.getBoolean(7)));
+    }
+
+    /** Replaces the validity dates of one logo (a real date clears the estimate flag). */
+    @Transactional
+    public void setLogoDates(long playerId, long logoId, LocalDate from, LocalDate to, boolean estimated) {
+        requirePlayer(playerId);
+        int n = jdbc.update("UPDATE player_logos SET valid_from = :f, valid_to = :t, dates_estimated = :e WHERE id = :id AND player_id = :p",
+                new MapSqlParameterSource("f", from).addValue("t", to).addValue("e", estimated).addValue("id", logoId).addValue("p", playerId));
+        if (n == 0) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "logo " + logoId + " of player " + playerId);
     }
 
     /** New logo from validFrom on; the logo of the same kind that was open is closed that day. */
