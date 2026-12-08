@@ -34,16 +34,34 @@ public class AssetService {
     /** Upload to the current default provider. */
     @Transactional
     public Asset upload(byte[] bytes, String originalName, String contentType) throws IOException {
+        checkUpload(bytes, contentType);
         AssetStorage target = storage(props.defaultProvider());
         if (!target.writable()) throw new IllegalStateException("Default provider is read-only: " + target.provider());
         String key = target.store(new ByteArrayInputStream(bytes), originalName);
         return assets.save(new Asset(target.provider(), key, contentType, (long) bytes.length, sha256(bytes)));
     }
 
+    /** Size, declared type and (for png/jpeg/webp) the real file signature must match the configured limits. */
+    void checkUpload(byte[] bytes, String contentType) {
+        if (bytes == null || bytes.length == 0) throw new IllegalArgumentException("The file is empty");
+        if (bytes.length > props.maxSizeBytes()) {
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.PAYLOAD_TOO_LARGE,
+                    "The file is larger than " + props.maxSizeBytes() / (1024 * 1024) + " MB");
+        }
+        String type = contentType == null ? "" : contentType.toLowerCase();
+        if (!props.allowedTypes().contains(type)) {
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+                    "Allowed types: " + String.join(", ", props.allowedTypes()));
+        }
+        if (!FileSignature.matches(type, bytes)) {
+            throw new IllegalArgumentException("The file content is not a " + type);
+        }
+    }
+
     /** Register a link that lives elsewhere (Google Drive, CDN...). Same link twice returns the same asset. */
     @Transactional
     public Asset registerExternalUrl(String url) {
-        String clean = url.trim();
+        String clean = DriveLinks.direct(url.trim());
         return assets.findByProviderCodeAndStorageKey("URL", clean)
                 .orElseGet(() -> assets.save(new Asset("URL", clean, null, null, null)));
     }

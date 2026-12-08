@@ -25,11 +25,17 @@ app:
     enabled: ${APP_AUTH_ENABLED:false}
   assets:
     default-provider: ${APP_ASSETS_PROVIDER:LOCAL}   # where NEW uploads go: LOCAL | S3
+    max-size-bytes: ${APP_ASSETS_MAX_BYTES:10485760}   # 10 MB
+    allowed-types: image/png,image/jpeg,image/webp
     local-dir: ${APP_UPLOAD_DIR:./uploads}
     # Set these (env or here) to register the S3 provider; leave unset otherwise:
     # s3:
     #   bucket: my-bucket
     #   base-url: https://my-bucket.s3.amazonaws.com
+
+  screenshots:
+    mode: ${APP_SCREENSHOT_MODE:STORE_ONLY}      # STORE_ONLY | READ_AND_STORE
+    reader: ${APP_SCREENSHOT_READER:NONE}        # engine used by READ_AND_STORE (NONE until one is installed)
 
 springdoc:
   swagger-ui:

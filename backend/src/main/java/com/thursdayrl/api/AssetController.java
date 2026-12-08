@@ -29,9 +29,7 @@ public class AssetController {
 
     @PostMapping(path = "/assets", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public AssetDto upload(@RequestParam("file") MultipartFile file) throws IOException {
-        String type = file.getContentType();
-        if (type == null || !type.startsWith("image/")) throw new IllegalArgumentException("Only image uploads are accepted");
-        return dto(assets.upload(file.getBytes(), file.getOriginalFilename(), type));
+        return dto(assets.upload(file.getBytes(), file.getOriginalFilename(), file.getContentType()));
     }
 
     /** Register an image that already lives somewhere else (Google Drive link, CDN...). */
