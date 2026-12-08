@@ -1,10 +1,11 @@
 @BR-ERRORS
 Feature: Bad requests get a clear status
-  A client mistake is a 4xx, never a 500. Only the status is part of the contract for now (error body format is task A-11).
+  A client mistake is a 4xx, never a 500. Every error body is an RFC 9457 problem document (application/problem+json).
 
   Scenario Outline: Reading with bad input
     When I send GET to "<path>"
     Then the response status is <status>
+    And the response is a problem document
 
     Examples:
       | path                              | status |
@@ -25,12 +26,15 @@ Feature: Bad requests get a clear status
   Scenario: Methods that do not exist
     When I send DELETE to "/api/v1/matches/1"
     Then the response status is 405
+    And the response is a problem document
 
   Scenario: A body that is not JSON
     When I post the raw body "{not json" to "/api/v1/matches" as "application/json"
     Then the response status is 400
+    And the response is a problem document
     When I post the raw body "{{uid}}" to "/api/v1/players" as "text/plain"
     Then the response status is 415
+    And the response is a problem document
 
   Scenario Outline: A match with a broken field
     When I send POST to "/api/v1/matches" with JSON
@@ -38,6 +42,7 @@ Feature: Bad requests get a clear status
       <body>
       """
     Then the response status is 400
+    And the response is a problem document
 
     Examples:
       | body                                                                                                                         |
@@ -62,4 +67,33 @@ Feature: Bad requests get a clear status
     When I send GET to "/api/v1/matches?size=100000"
     Then the response status is 200
     And the JSON at "$.size" equals 100
+
+  Scenario: Business rule and conflict errors are problem documents too
+    When I send POST to "/api/v1/players" with JSON
+      """
+      {"name": "{{uid}}-Dup"}
+      """
+    And I send POST to "/api/v1/players" with JSON
+      """
+      {"name": "{{uid}}-dup"}
+      """
+    Then the response status is 409
+    And the response is a problem document
+    When I send POST to "/api/v1/matches" with JSON
+      """
+      {"playedOn": "2014-01-03", "blueScore": 1, "orangeScore": 0,
+       "players": [{"playerName": "{{uid}}-p", "side": "BLUE"}, {"playerName": "{{uid}}-p", "side": "ORANGE"}]}
+      """
+    Then the response status is 400
+    And the response is a problem document
+    And the JSON at "$.detail" exists
+
+  Scenario: Validation errors name the fields
+    When I send POST to "/api/v1/players" with JSON
+      """
+      {"name": "   "}
+      """
+    Then the response status is 400
+    And the response is a problem document
+    And the JSON at "$.errors[?(@.field=='name')].message" exists
 

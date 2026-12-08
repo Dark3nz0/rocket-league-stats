@@ -69,6 +69,18 @@ def status(context, code):
         f"expected {code}, got {context.response.status_code}: {context.response.text[:300]}"
 
 
+@step('the response is a problem document')
+def problem_document(context):
+    """RFC 9457: content type application/problem+json and status/title/instance filled, status equal to the HTTP status."""
+    ctype = context.response.headers.get("Content-Type", "")
+    assert ctype.startswith("application/problem+json"), f"content type {ctype!r}: {context.response.text[:200]}"
+    body = context.json
+    assert isinstance(body, dict), f"not an object: {body!r}"
+    assert body.get("status") == context.response.status_code, f"status field {body.get('status')!r}"
+    assert body.get("title"), f"no title in {body!r}"
+    assert "instance" in body, f"no instance in {body!r}"
+
+
 @step('the response header "{name}" is present')
 def header_present(context, name):
     assert name in context.response.headers, f"missing header {name}"

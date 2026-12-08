@@ -5,6 +5,9 @@ spring:
       max-request-size: 10MB
   application:
     name: rocket-league-tracker
+  mvc:
+    problemdetails:
+      enabled: true   # RFC 9457 for Spring's own errors too
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/rocket_league}
     username: ${SPRING_DATASOURCE_USERNAME:rl_admin}
