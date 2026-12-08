@@ -20,7 +20,7 @@ Status legend: DONE = already in the repo (scaffold PR), TODO = open, ASK = bloc
 
 | ID | Task | Deps | AC | Status |
 |---|---|---|---|---|
-| BP-1 | Shared migrations folder, OpenAPI export + drift check, conformance suite (now 82 scenarios), CI workflow | - | suite green locally on the reference implementation | DONE |
+| BP-1 | Shared migrations folder, OpenAPI export + drift check, conformance suite (now 91 scenarios), CI workflow | - | suite green locally on the reference implementation | DONE |
 | BP-2 | Verify `.github/workflows/conformance.yml` on a real PR and make it a required check | P0-6 | red when a scenario or the contract breaks | Workflow runs on PRs and passes; making it a required check TODO |
 | BP-3 | Close the "Gap" lines in BLUEPRINT.md with scenarios (pagination, ingestion source, one final per date, asset upload/migrate with a writable provider) | - | no Gap left | TODO |
 | BP-4 | Typed response schemas for `/stats/*` (A-16), then regenerate `openapi.json` | A-16 | no generic objects in the contract | TODO |
@@ -64,7 +64,7 @@ Existing: matches, players, teams (names, logos, members, logo gaps), stats and 
 | A-18 | Ingest rules for finals: at most one final per session date (warn), edit a final re-evaluates the champion; crowning edge cases | A-2 | | TODO |
 | A-19 | Estimated dates: `datesEstimated` in names and logos, `PUT` to replace their dates, `GET /estimated-dates` worklist | DONE |
 | A-14 | Team merge + rename helper: merge two teams (legacy name variants) re-pointing matches/championships, and keep names as history | A-2 | no match loses its team; audit rows written | TODO |
-| A-15 | `GET /audit?table=&rowPk=` change history endpoint (ADMIN) | A-2 | | TODO |
+| A-15 | `GET /api/v1/admin/audit` change history (filters table, rowPk, changedBy, limit; ADMIN when auth is on), covered by `audit.feature` | A-2 | | DONE |
 | A-16 | Capture `blue_led / orange_led / went_overtime` in match create and edit; typed DTOs for `/stats/*/periods` (currently generic maps) | A-2 | OpenAPI shows real schema | TODO |
 | A-17 | Weekly championship definition check with real data (see Q12) | P1-5 | streaks match what the group remembers | ASK |
 | AS-1 | Asset upload size/type hardening, orphan asset cleanup job | A-2 | | TODO |
@@ -80,7 +80,7 @@ Existing: matches, players, teams (names, logos, members, logo gaps), stats and 
 | SEC-3 | `changed_from` (IP, X-Forwarded-For, user agent) is recorded unverified; behind a proxy the IP is the proxy's and XFF is spoofable | Low | configure trusted proxy (`server.forward-headers-strategy`) when a reverse proxy is added | TODO |
 | SEC-4 | `/swagger-ui`, `/v3/api-docs` and write endpoints are open when auth is off; CSRF is disabled (fine for header/basic auth, revisit if cookies are ever used) | Low | restrict docs in prod profile | TODO |
 | SEC-5 | External asset URLs are stored as given (`registerExternalUrl`); safe while the backend never fetches them | Low | if a fetch/copy feature is added (AssetMigrationService, A-12), allow only http(s) hosts on a list, block private ranges, validate type/size | TODO |
-| SEC-6 | `audit_log` has no retention and no read endpoint (A-15) | Low | add ADMIN-only endpoint and a retention rule | TODO |
+| SEC-6 | `audit_log` has no retention and no retention rule (read endpoint exists, A-15) | Low | add a retention rule | TODO |
 | SEC-7 | Python ETL writes are not audited (they bypass the app) | Low | log run id and counts to `audit_log` at the end of each load, or accept | TODO |
 
 Trail added now: every non-GET request (and any error) is logged on logger `access` with method, path, status, actor, client IP, forwarded IP and user agent; the same origin is stored in `audit_log.changed_from` (V9).
