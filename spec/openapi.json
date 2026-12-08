@@ -1677,6 +1677,10 @@
       },
       "TournamentDto": {
         "properties": {
+          "bracketType": {
+            "description": "SINGLE_ELIMINATION, DOUBLE_ELIMINATION, ROUND_ROBIN, SWISS, FREE_FOR_ALL or OTHER; null when unknown",
+            "type": "string"
+          },
           "challongeUrl": {
             "type": "string"
           },
@@ -1699,6 +1703,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "logoAssetId": {
+            "format": "int64",
+            "type": "integer"
+          },
           "logoUrl": {
             "type": "string"
           },
@@ -1710,12 +1718,20 @@
           },
           "rules": {
             "type": "string"
+          },
+          "summary": {
+            "description": "What happened at the tournament",
+            "type": "string"
           }
         },
         "type": "object"
       },
       "TournamentRequest": {
         "properties": {
+          "bracketType": {
+            "description": "SINGLE_ELIMINATION, DOUBLE_ELIMINATION, ROUND_ROBIN, SWISS, FREE_FOR_ALL or OTHER",
+            "type": "string"
+          },
           "challongeUrl": {
             "type": "string"
           },
@@ -1734,7 +1750,13 @@
             "description": "Send true only to store heldOn as an estimate. Omitted or false marks the date as real (replaces an estimate)",
             "type": "boolean"
           },
+          "logoAssetId": {
+            "description": "Id of an uploaded asset used as the logo; send this or logoUrl, not both",
+            "format": "int64",
+            "type": "integer"
+          },
           "logoUrl": {
+            "description": "External logo address; send this or logoAssetId, not both",
             "type": "string"
           },
           "name": {
@@ -1744,6 +1766,10 @@
             "type": "string"
           },
           "rules": {
+            "type": "string"
+          },
+          "summary": {
+            "description": "What happened at the tournament",
             "type": "string"
           }
         },

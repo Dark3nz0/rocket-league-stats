@@ -80,3 +80,53 @@ Feature: Side tournaments
       """
     Then the JSON at "$.heldOn" equals "2025-03-13"
     And the JSON at "$.heldOnEstimated" equals false
+
+  Scenario: Bracket type and summary are stored
+    When I send POST to "/api/v1/tournaments" with JSON
+      """
+      {"name": "{{uid}} Bracket", "formats": ["TEAMS"], "challongeUrl": "https://challonge.com/{{uid}}",
+       "bracketType": "double_elimination", "summary": "Final went to overtime"}
+      """
+    Then the response status is 201
+    And the JSON at "$.bracketType" equals "DOUBLE_ELIMINATION"
+    And the JSON at "$.summary" equals "Final went to overtime"
+
+  Scenario: Unknown bracket type is rejected
+    When I send POST to "/api/v1/tournaments" with JSON
+      """
+      {"name": "{{uid}} BadBracket", "bracketType": "LADDER"}
+      """
+    Then the response status is 400
+
+  Scenario: The Challonge link must be an https challonge.com address
+    When I send POST to "/api/v1/tournaments" with JSON
+      """
+      {"name": "{{uid}} BadLink", "challongeUrl": "http://example.com/x"}
+      """
+    Then the response status is 400
+    When I send POST to "/api/v1/tournaments" with JSON
+      """
+      {"name": "{{uid}} SubLink", "challongeUrl": "https://copa.challonge.com/{{uid}}"}
+      """
+    Then the response status is 201
+
+  Scenario: The logo can be an uploaded asset, and not both logo forms at once
+    Given I upload a png file to "/api/v1/assets"
+    And I remember the JSON at "$.id" as "aid"
+    When I send POST to "/api/v1/tournaments" with JSON
+      """
+      {"name": "{{uid}} AssetLogo", "logoAssetId": {{aid}}}
+      """
+    Then the response status is 201
+    And the JSON at "$.logoAssetId" exists
+    And the JSON at "$.logoUrl" exists
+    When I send POST to "/api/v1/tournaments" with JSON
+      """
+      {"name": "{{uid}} BothLogos", "logoAssetId": {{aid}}, "logoUrl": "https://example.com/{{uid}}.png"}
+      """
+    Then the response status is 400
+    When I send POST to "/api/v1/tournaments" with JSON
+      """
+      {"name": "{{uid}} GhostLogo", "logoAssetId": 999999999}
+      """
+    Then the response status is 400

@@ -20,7 +20,7 @@ Status legend: DONE = already in the repo (scaffold PR), TODO = open, ASK = bloc
 
 | ID | Task | Deps | AC | Status |
 |---|---|---|---|---|
-| BP-1 | Shared migrations folder, OpenAPI export + drift check, conformance suite (now 168 scenarios), CI workflow | - | suite green locally on the reference implementation | DONE |
+| BP-1 | Shared migrations folder, OpenAPI export + drift check, conformance suite (now 172 scenarios), CI workflow | - | suite green locally on the reference implementation | DONE |
 | BP-2 | `.github/workflows/conformance.yml` as a required check | P0-6 | red when a scenario or the contract breaks | DONE (ruleset `require-conformance`) |
 | BP-3 | Close the "Gap" lines in BLUEPRINT.md with scenarios (pagination, ingestion source, asset migrate with a writable provider). One final per date is done | - | no Gap left | PARTIAL |
 | BP-4 | Typed response schemas for `/stats/*` (A-16), then regenerate `openapi.json` | A-16 | no generic objects in the contract | TODO |
@@ -176,6 +176,7 @@ Trail added now: every non-GET request (and any error) is logged on logger `acce
 | TN-1 | Side tournaments: schema, API, conformance, importer (`seed_tournaments.py`), BR-TOURNAMENT | DONE |
 | TN-2 | Player logos from the Drive folder (`import_player_logos.py`): file is LOGO, `Bio` file is LOGO_ALT, extra files become old logos with a placeholder date | DONE |
 | TN-4 | Side-tournament podiums: table `tournament_placements`, `PUT/GET /tournaments/{id}/placements`, records Cruz Azul and Tournament Champion | DONE |
+| TN-6 | Tournament bracket type (V12 lookup), summary, logo by `logoAssetId` or `logoUrl`, Challonge link check; 4 scenarios | DONE |
 | TN-5 | Enter the podium (1st and 2nd place players) of each side tournament by hand | TODO (you) |
 | TN-3 | Replace the estimates with real dates when known (`GET /estimated-dates` lists 71: 25 tournaments, 24 team names, 20 team logos, 2 player logos; use the PUT endpoints in BR-DATES-1 / BR-TOURNAMENT-5) | TODO (you) |
 | DQ-1 | DONE: Fragiles = Ozz/Rafa/Vic, Aguadores = Hugo/Krane/Ozz, Los Miserables = Hugo/Krane/Vic, Tilin mazapán merged into Tilin Mazapan (`migration/merge_teams.py`, hint `team_merges`). The other rosters that played under those names in the backup (teams 154, 141, 171) stay as separate unnamed teams | DONE |

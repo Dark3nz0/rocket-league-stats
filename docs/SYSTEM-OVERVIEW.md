@@ -114,7 +114,7 @@ A bot is a `players` row with `is_bot`. It keeps individual stats, but team iden
 | `player_skill_ratings` | grade 0..5 per player, skill and date; history is kept, `v_player_skills_current` gives the latest |
 | `team_logos` kinds | `LOGO`, `SCENE` and the alternates `LOGO_ALT`, `SCENE_ALT` (a team's second logo / scene) |
 | `player_logos` | representative image of a player over time (same asset and no-overlap rules as team logos) |
-| `tournaments`, `tournament_formats`, `tournament_format_links` | side tournaments (no stats): name, formats, Challonge link, organizer, rules, logo |
+| `tournaments`, `tournament_formats`, `tournament_format_links`, `tournament_bracket_types` | side tournaments (no stats): name, formats, Challonge link, bracket type, summary, organizer, rules, one logo (`logo_asset_id`, does not change over time) |
 | `tournament_placements` | podium (place 1-3, one row per player) entered by hand; feeds Cruz Azul and Tournament Champion |
 | `record_definitions` | the record catalogue with its `source`: DERIVED, NEEDS_DEFINITION, NEEDS_DATA (`lowest_wins` for records where the smallest value holds it) |
 | `record_aliases` | other names of a record (Caliente = Señor de las roscas) |
@@ -175,7 +175,7 @@ Errors are RFC 9457 problem documents (`application/problem+json`); overlapping 
 Editing and history: `PUT /matches/{id}` (fix typos, may change the player list), `DELETE /matches/{id}` (soft delete, `matches.deleted_at`; matches are never hard-deleted), `POST /matches/{id}/restore`; `PUT /players/{id}` (rename, bot flag), `POST /players/{id}/merge` (old names kept in `player_aliases`); `GET /championships`; `GET /admin/audit` (audit trail with actor and origin). Stats filters: game mode, championship only, last N sessions, quarter, team colour. Screenshots: files never go in the DB; storage provider is configurable (local, S3, Drive link) and `app.screenshots.mode` is `STORE_ONLY` or `READ_AND_STORE`; size and type limits in `app.assets.*`; orphan cleanup via `AssetCleanupController`.
 
 Added endpoints: `GET /skills`, `GET|PUT /players/{id}/skills[?history=true]`, `GET|POST /players/{id}/logos`, `GET /records[?source=]`, `POST /records/{code}/claims`. Rules: BR-SKILLS, BR-PLAYER-LOGO, BR-RECORDS, BR-SESSION in [BLUEPRINT](BLUEPRINT.md).
-Nights and rivalries: `GET /sessions`, `GET /sessions/{date}`, `GET /stats/head-to-head/teams|players`, `GET /stats/players/streaks` (BR-SESSIONS, BR-H2H, BR-STREAK). Estimated dates: `GET /estimated-dates` (worklist), `PUT /teams/{id}/names/{nameId}`, `PUT /teams/{id}/logos/{logoId}`, `PUT /players/{id}/logos/{logoId}` (BR-DATES). Side tournaments: `GET|POST /tournaments`, `GET|PUT /tournaments/{id}`, `GET|PUT /tournaments/{id}/placements` (BR-TOURNAMENT). Loaded by `migration/seed_tournaments.py`; player logos by `migration/import_player_logos.py`.
+Nights and rivalries: `GET /sessions`, `GET /sessions/{date}`, `GET /stats/head-to-head/teams|players`, `GET /stats/players/streaks` (BR-SESSIONS, BR-H2H, BR-STREAK). Estimated dates: `GET /estimated-dates` (worklist), `PUT /teams/{id}/names/{nameId}`, `PUT /teams/{id}/logos/{logoId}`, `PUT /players/{id}/logos/{logoId}` (BR-DATES). Side tournaments: `GET|POST /tournaments`, `GET|PUT /tournaments/{id}` (fields `challongeUrl`, `bracketType`, `summary`, `logoUrl` or `logoAssetId`), `GET|PUT /tournaments/{id}/placements` (BR-TOURNAMENT). Loaded by `migration/seed_tournaments.py`; player logos by `migration/import_player_logos.py`.
 
 ## 7. Extension points
 | To add | Do |
