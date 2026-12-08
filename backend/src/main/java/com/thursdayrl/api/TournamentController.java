@@ -20,12 +20,19 @@ import org.springframework.web.server.ResponseStatusException;
 public class TournamentController {
 
     public record TournamentDto(Long id, String name, List<String> formats, String challongeUrl, String organizer,
-                                String rules, String logoUrl,
+                                String rules, String logoUrl, Long logoAssetId,
+                                @Schema(description = "SINGLE_ELIMINATION, DOUBLE_ELIMINATION, ROUND_ROBIN, SWISS, FREE_FOR_ALL or OTHER; null when unknown")
+                                String bracketType,
+                                @Schema(description = "What happened at the tournament") String summary,
                                 @Schema(description = "Day the tournament was played; null when unknown") LocalDate heldOn,
                                 @Schema(description = "true when heldOn is a placeholder nobody verified; false when someone supplied the real date")
                                 boolean heldOnEstimated) {}
     public record TournamentRequest(@NotBlank String name, List<String> formats, String challongeUrl, String organizer,
-                                    String rules, String logoUrl,
+                                    String rules,
+                                    @Schema(description = "External logo address; send this or logoAssetId, not both") String logoUrl,
+                                    @Schema(description = "Id of an uploaded asset used as the logo; send this or logoUrl, not both") Long logoAssetId,
+                                    @Schema(description = "SINGLE_ELIMINATION, DOUBLE_ELIMINATION, ROUND_ROBIN, SWISS, FREE_FOR_ALL or OTHER") String bracketType,
+                                    @Schema(description = "What happened at the tournament") String summary,
                                     @Schema(description = "Day the tournament was played") LocalDate heldOn,
                                     @Schema(description = "Send true only to store heldOn as an estimate. Omitted or false marks the date as real (replaces an estimate)")
                                     Boolean heldOnEstimated) {}
@@ -35,7 +42,7 @@ public class TournamentController {
     public record PlacementsRequest(@jakarta.validation.constraints.NotNull List<PlacementRequest> placements) {}
 
     private static final String SELECT = """
-        SELECT t.id, t.name, t.challonge_url, t.organizer, t.rules, t.logo_asset_id, t.held_on, t.held_on_estimated,
+        SELECT t.id, t.name, t.challonge_url, t.organizer, t.rules, t.logo_asset_id, t.bracket_type, t.summary, t.held_on, t.held_on_estimated,
                COALESCE((SELECT array_to_string(array_agg(l.format_code ORDER BY l.format_code), ',')
                          FROM tournament_format_links l WHERE l.tournament_id = t.id), '') AS formats
         FROM tournaments t""";
@@ -72,8 +79,8 @@ public class TournamentController {
         checkFormats(r.formats());
         Long id = audit.track("tournaments", List.of("id"), "lower(name) = lower(:n)", Map.of("n", r.name().trim()), () ->
             jdbc.queryForObject("""
-            INSERT INTO tournaments (name, challonge_url, organizer, rules, logo_asset_id, held_on, held_on_estimated)
-            VALUES (:n, :u, :o, :r, :a, :d, :e) RETURNING id""", params(r), Long.class));
+            INSERT INTO tournaments (name, challonge_url, organizer, rules, logo_asset_id, bracket_type, summary, held_on, held_on_estimated)
+            VALUES (:n, :u, :o, :r, :a, :b, :s, :d, :e) RETURNING id""", params(r), Long.class));
         setFormats(id, r.formats());
         return get(id);
     }
@@ -86,7 +93,7 @@ public class TournamentController {
         audit.track("tournaments", List.of("id"), "id = :id", Map.of("id", id), () ->
         jdbc.update("""
             UPDATE tournaments SET name = :n, challonge_url = :u, organizer = :o, rules = :r,
-                   logo_asset_id = :a, held_on = :d, held_on_estimated = :e WHERE id = :id""", params(r).addValue("id", id)));
+                   logo_asset_id = :a, bracket_type = :b, summary = :s, held_on = :d, held_on_estimated = :e WHERE id = :id""", params(r).addValue("id", id)));
         setFormats(id, r.formats());
         return get(id);
     }
@@ -125,10 +132,36 @@ public class TournamentController {
     }
 
     private MapSqlParameterSource params(TournamentRequest r) {
-        Long asset = r.logoUrl() == null || r.logoUrl().isBlank() ? null : assets.registerExternalUrl(r.logoUrl()).getId();
+        boolean hasUrl = r.logoUrl() != null && !r.logoUrl().isBlank();
+        if (hasUrl && r.logoAssetId() != null) throw new IllegalArgumentException("send logoUrl or logoAssetId, not both");
+        Long asset = hasUrl ? assets.registerExternalUrl(r.logoUrl()).getId() : r.logoAssetId();
+        if (asset != null && !hasUrl) {
+            Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM assets WHERE id = :a", Map.of("a", asset), Integer.class);
+            if (n == null || n == 0) throw new IllegalArgumentException("unknown asset " + asset);
+        }
+        checkChallonge(r.challongeUrl());
+        String bracket = r.bracketType() == null || r.bracketType().isBlank() ? null : r.bracketType().trim().toUpperCase();
+        if (bracket != null) {
+            Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM tournament_bracket_types WHERE code = :c", Map.of("c", bracket), Integer.class);
+            if (n == null || n == 0) throw new IllegalArgumentException("unknown bracketType " + r.bracketType()
+                    + " (SINGLE_ELIMINATION, DOUBLE_ELIMINATION, ROUND_ROBIN, SWISS, FREE_FOR_ALL, OTHER)");
+        }
         return new MapSqlParameterSource().addValue("n", r.name().trim()).addValue("u", r.challongeUrl())
-                .addValue("o", r.organizer()).addValue("r", r.rules()).addValue("a", asset).addValue("d", r.heldOn())
+                .addValue("o", r.organizer()).addValue("r", r.rules()).addValue("a", asset).addValue("b", bracket).addValue("s", r.summary()).addValue("d", r.heldOn())
                 .addValue("e", r.heldOn() != null && Boolean.TRUE.equals(r.heldOnEstimated()));
+    }
+
+    /** A Challonge link must be https on challonge.com (or a subdomain). */
+    private static void checkChallonge(String url) {
+        if (url == null || url.isBlank()) return;
+        try {
+            var u = java.net.URI.create(url.trim());
+            String h = u.getHost() == null ? "" : u.getHost().toLowerCase();
+            if (!"https".equals(u.getScheme()) || !(h.equals("challonge.com") || h.endsWith(".challonge.com")))
+                throw new IllegalArgumentException("challongeUrl must be an https challonge.com address");
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("challongeUrl must be an https challonge.com address");
+        }
     }
 
     private void checkFormats(List<String> formats) {
@@ -157,7 +190,8 @@ public class TournamentController {
         return new TournamentDto(rs.getLong("id"), rs.getString("name"),
                 f.isEmpty() ? List.of() : List.of(f.split(",")), rs.getString("challonge_url"),
                 rs.getString("organizer"), rs.getString("rules"),
-                assets.urlFor(a == null ? null : ((Number) a).longValue()), rs.getObject("held_on", LocalDate.class),
+                assets.urlFor(a == null ? null : ((Number) a).longValue()),
+                a == null ? null : ((Number) a).longValue(), rs.getString("bracket_type"), rs.getString("summary"), rs.getObject("held_on", LocalDate.class),
                 rs.getBoolean("held_on_estimated"));
     }
 }

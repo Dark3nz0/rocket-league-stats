@@ -40,7 +40,7 @@ flowchart TD
     E --> R[Real data: backup gap, skills, records, logos]
     R --> T[Tournaments and player logos]
     T --> D1[Docs checked against the database]
-    D1 --> V[Schema V2 to V11: bot names, podiums, estimated dates, no DB logic, app audit, soft delete, aliases]
+    D1 --> V[Schema V2 to V12: bot names, podiums, estimated dates, no DB logic, app audit, soft delete, aliases]
     V --> F[Data fixes and decisions DQ-1 to DQ-4]
     F --> N[Next: stored procedures to views, frontend]
 ```
@@ -66,9 +66,10 @@ flowchart TD
 | 12-08 | "Audit written by the app, trails of where calls come from, security review" | V8/V9, `X-Actor`, `GET /admin/audit`, SEC-1..7 pending list | 24 |
 | 12-08 | "Errors should follow the standard; cap page size" | RFC 9457, `size` max 100, from>to is 400 | 26-27 |
 | 12-08 | "Finish API items: no hard deletes, aliases, filters, screenshot storage" | V10 soft delete, V11 aliases, match edit/restore, filters, asset config | 28 |
+| 12-08 | "Side tournaments have one logo and a Challonge page with type and what happened" | V12 bracket type and summary, `logoAssetId`, Challonge link check | 29 |
 | 12-08 | "How are estimated dates managed?" (found a gap) | `datesEstimated` on names and logos, PUT endpoints, `/estimated-dates` worklist | 19 |
 
 ## What the numbers looked like at the end of the second week
-- 28 pull requests, 11 Flyway migrations, 168 conformance scenarios, about 1,320 matches loaded.
+- 29 pull requests, 12 Flyway migrations, 172 conformance scenarios, about 1,320 matches loaded.
 - Open on purpose: porting SQL Server stored procedures (SRC-4), screenshot files (DQ-2, now configurable storage), real dates and podiums for side
   tournaments (entered by hand later), frontend.

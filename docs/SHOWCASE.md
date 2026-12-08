@@ -34,7 +34,7 @@ Items marked **(needs input)** work only if that extra information is captured w
 - Teams without a name still exist: any player combination that has played together is tracked and shown by its players ("Ana / Cy") until it is named
 
 **Side tournaments**
-- One-day fun tournaments (1v1, pairs, teams, free for all): name, formats, Challonge link, who ran it, rules and logo. They do not track stats, so they are not part of any ranking
+- One-day fun tournaments (1v1, pairs, teams, free for all): name, formats, Challonge link, bracket type, who ran it, rules, what happened and one logo. They do not track stats, so they are not part of any ranking
 
 **Images**
 - Logos and screenshots are not inside the database. Each one is a link or a file kept in a folder today (or a Google Drive link), and can be moved to cloud storage later without touching the match data

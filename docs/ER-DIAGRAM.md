@@ -53,6 +53,10 @@ erDiagram
         varchar alias
         timestamptz created_at
     }
+    tournament_bracket_types {
+        varchar code PK
+        varchar name
+    }
     game_modes {
         smallserial id PK
         varchar code
