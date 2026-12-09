@@ -73,7 +73,10 @@ public class MatchupController {
         // Chance: a side's wins plus half the draws, smoothed with one imaginary win and loss so one old 1-0 is not "100%".
         Chance chance = new Chance(round((w1 + 0.5 * d + 1) / (n + 2)), round((w2 + 0.5 * d + 1) / (n + 2)), n);
         int roscas = s1.roscasSuffered() + s2.roscasSuffered();
-        int supers = (int) a.stream().filter(Row::superRosca).count() + (int) b.stream().filter(Row::superRosca).count();
+        java.util.Set<Long> superMatches = new java.util.HashSet<>();
+        a.stream().filter(Row::superRosca).forEach(r -> superMatches.add(r.matchId()));
+        b.stream().filter(Row::superRosca).forEach(r -> superMatches.add(r.matchId()));
+        int supers = superMatches.size();   // matches where either side showed all zeros, so the rate never passes 100%
         int mz = s1.mazapans() + s2.mazapans();
         Map<String, Integer> scores = new LinkedHashMap<>();
         for (Row r : a) scores.merge(r.goalsFor() + "-" + r.goalsAgainst(), 1, Integer::sum);

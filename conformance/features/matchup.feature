@@ -60,6 +60,8 @@ Feature: Team lookup, team profile and matchup
     And the JSON at "$.team1.colors.orange" equals 1
     And the JSON at "$.rosca.count" equals 1
     And the JSON at "$.mazapan.count" equals 1
+    And the JSON at "$.superRosca.count" equals 2
+    And the JSON at "$.superRosca.rate" equals 1.0
     And the JSON at "$.winChance.basedOnMatches" equals 2
     When I send GET to "/api/v1/stats/matchup?team1={{alpha}}&team2={{beta}}&date={{day}}"
     Then the JSON at "$.meetings" equals 1
