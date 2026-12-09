@@ -73,6 +73,7 @@ The report lists anything that did not reconcile with the old summary tables, an
 | [docs/API.md](docs/API.md) | how the REST contract is documented (OpenAPI file, Swagger UI, rules, tests) and how estimated dates work |
 | [claude-code-guide/](claude-code-guide/README.md) | sample walkthrough of how this project was built with Claude Code: timeline, diagrams, tools |
 | [docs/ER-DIAGRAM.md](docs/ER-DIAGRAM.md) | see every table, column and foreign key of the database |
+| [docs/VISUAL-OVERVIEW.md](docs/VISUAL-OVERVIEW.md) | pictures: architecture, how a match gets in, roadmap, main tables |
 | [docs/BLUEPRINT.md](docs/BLUEPRINT.md) | know what is fixed, the business rules, and how to rebuild it in another stack |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | see what comes next and what is deliberately not being done yet |
 | [docs/TASKS.md](docs/TASKS.md) | pick a task (granular, with dependencies) and find the open product questions |
