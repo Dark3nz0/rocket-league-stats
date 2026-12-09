@@ -4,7 +4,7 @@
 
 The backup keeps, per match: two team rows (goals, win/loss) and one row per player (goals, assists, saves,
 MVP, donut, own goals). Player.TeamId points at the team row, so matches can be rebuilt exactly. It has no
-sides, points or shots. For every session it:
+sides, points or shots in the 20261204 export; the corrected 20261209 export adds Team.Color (A blue, N orange) and Team.Final. For every session it:
   1. aligns each backup match with a match already in the database (same goals, same humans),
   2. adds the human players the database lacks to an aligned match,
   3. creates the matches that are missing as "lightweight" matches (source LEGACY_SQLSERVER, side by order,
