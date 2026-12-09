@@ -111,6 +111,8 @@ Check it works:
 curl -s localhost:8080/api/v1/stats/players          # [] on an empty DB
 open http://localhost:8080/swagger-ui.html           # xdg-open on Linux
 ```
+Screenshot reading with a Claude vision model: put `ANTHROPIC_API_KEY=...`, `APP_SCREENSHOT_MODE=READ_AND_STORE` and `APP_SCREENSHOT_READER=CLAUDE_VISION` in `.env` (git-ignored; `.env.example` shows the names), then `docker compose up -d --build backend`. Test screenshots for trying a reader live in `legacy/data/screenshots/` (git-ignored, never committed).
+
 Full stack in containers instead: `docker compose up -d --build` (verified on macOS with Colima: db, backup and backend all come up; the API answers on :8080).
 
 Smoke test of the containerized stack:
