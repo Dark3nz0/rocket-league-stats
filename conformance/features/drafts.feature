@@ -91,3 +91,59 @@ Feature: Capture drafts
     And the JSON at "$[0].status" equals "PENDING"
     When I send GET to "/api/v1/matches/drafts/999999999"
     Then the response status is 404
+
+  Scenario: A match is typed first and the photo arrives later
+    When I send POST to "/api/v1/matches/drafts" with JSON
+      """
+      {"externalRef": "discord:p{{uid}}", "source": "DISCORD", "matchDate": "{{day}}",
+       "payload": {"playedOn": "{{day}}", "blueScore": 1}}
+      """
+    Then the response status is 201
+    And the JSON at "$.status" equals "OCR_READY"
+    And the JSON at "$.imageUrl" is null
+    And I remember the JSON at "$.id" as "did"
+    When I send PATCH to "/api/v1/matches/drafts/{{did}}" with JSON
+      """
+      {"orangeScore": 2, "blueLed": true,
+       "players": [{"playerName": "{{uid}}-p1", "side": "BLUE", "goals": 1}, {"playerName": "{{uid}}-p2", "side": "ORANGE", "goals": 2}]}
+      """
+    Then the response status is 200
+    And the JSON at "$.payload.blueScore" equals 1
+    And the JSON at "$.payload.orangeScore" equals 2
+    When I send POST to "/api/v1/matches/drafts" with JSON
+      """
+      {"externalRef": "discord:p{{uid}}", "source": "DISCORD"}
+      """
+    Then the JSON at "$.id" equals {{did}}
+    When I upload a png file to "/api/v1/matches/drafts/{{did}}/image"
+    Then the response status is 200
+    And the JSON at "$.imageUrl" exists
+    And the JSON at "$.payload.orangeScore" equals 2
+    When I send POST to "/api/v1/matches/drafts/{{did}}/confirm" with JSON
+      """
+      {}
+      """
+    Then the JSON at "$.status" equals "COMPLETED"
+    And I remember the JSON at "$.resultingMatchId" as "mid"
+    When I send GET to "/api/v1/matches/{{mid}}"
+    Then the JSON at "$.imageUrl" exists
+    And the JSON at "$.mazapanSide" equals "BLUE"
+    And the JSON at "$.ingestionSource" equals "DISCORD"
+
+  Scenario: A partial update can remove a field and a half-typed draft is only checked at confirm
+    Given I send POST to "/api/v1/matches/drafts" with JSON
+      """
+      {"matchDate": "{{day2}}", "payload": {"blueScore": 5}}
+      """
+    And I remember the JSON at "$.id" as "did"
+    When I send PATCH to "/api/v1/matches/drafts/{{did}}" with JSON
+      """
+      {"blueScore": null, "orangeScore": 1}
+      """
+    Then the JSON at "$.payload.blueScore" does not exist
+    And the JSON at "$.payload.orangeScore" equals 1
+    When I send POST to "/api/v1/matches/drafts/{{did}}/confirm" with JSON
+      """
+      {}
+      """
+    Then the response status is 400

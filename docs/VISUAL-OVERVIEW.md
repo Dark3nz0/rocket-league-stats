@@ -51,7 +51,7 @@ flowchart LR
 
   subgraph Quality["Contract and checks"]
     SPEC["spec/openapi.json<br/>the contract"]:::done
-    CONF["179 BDD scenarios<br/>(behave, throwaway stack)"]:::done
+    CONF["184 BDD scenarios<br/>(behave, throwaway stack)"]:::done
     CI["GitHub Actions<br/>required on main"]:::done
   end
 
@@ -127,7 +127,7 @@ flowchart TB
   classDef plan fill:#eceff3,stroke:#8a94a3,color:#2b3340
   classDef far fill:#f6f6f6,stroke:#c4c4c4,color:#6b6b6b,stroke-dasharray: 4 3
 
-  H0["Horizon 0: foundation and real data<br/>schema, API, 179 scenarios, audit,<br/>3 imports, tournaments, records"]:::done
+  H0["Horizon 0: foundation and real data<br/>schema, API, 184 scenarios, audit,<br/>3 imports, tournaments, records"]:::done
   H1["Horizon 1: usable every Thursday<br/>web dashboards, entry form,<br/>screenshots in the feed, restore drill"]:::plan
   H2["Horizon 2: faster capture<br/>screenshot reader, Discord bot,<br/>phone page, roster changes"]:::wip
   H3["Horizon 3: access and hosting<br/>login and roles, move off one Mac,<br/>off-machine backups"]:::far
