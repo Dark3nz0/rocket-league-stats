@@ -4,6 +4,7 @@ import os
 
 import discord
 
+from . import i18n
 from .api import Api
 from .commands import Bot, Store
 
@@ -11,6 +12,7 @@ log = logging.getLogger("rlbot")
 
 
 def build():
+    i18n.set_lang(os.environ.get("BOT_LANG", "es"))
     api = Api(os.environ.get("API_BASE", "http://backend:8080"), os.environ["APP_SERVICE_TOKEN"], os.environ["APP_READONLY_TOKEN"])
     whitelist = [x for x in os.environ.get("DISCORD_ALLOWED_USERS", "").replace(" ", "").split(",") if x]
     return Bot(api, whitelist, Store(os.environ.get("BOT_STATE", "/data/state.json")))

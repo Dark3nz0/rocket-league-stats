@@ -28,6 +28,10 @@ def before_scenario(context, scenario):
     context.vars["year"] = random.randrange(1000, 10000)   # a whole year to itself, for scenarios that filter by year
     for name in ("day", "day2", "day3"):
         context.vars[name] = (base + datetime.timedelta(days=random.randrange(3280000))).isoformat()
+    for role in ("viewer", "capturer", "editor", "admin"):
+        context.vars["token_" + role] = os.getenv("TOKEN_" + role.upper(), "")
+    if "auth" in scenario.effective_tags and os.getenv("AUTH_ON") != "1":
+        scenario.skip("needs a server started with authentication on (AUTH_ON=1)")
     context.response = None
     context.headers = {}
     context.json = None

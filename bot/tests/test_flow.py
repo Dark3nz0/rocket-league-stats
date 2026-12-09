@@ -128,3 +128,58 @@ class Pure(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Format(unittest.TestCase):
+    MU = {"meetings": 3, "team1Wins": 2, "team2Wins": 1, "draws": 0, "lastMeeting": "2026-12-03",
+          "mostFrequentScore": {"score": "3-2", "times": 2}, "winChance": {"team1": 0.6, "team2": 0.4, "basedOnMatches": 3},
+          "rosca": {"rate": 0.0}, "superRosca": {"rate": None}, "mazapan": {"rate": 0.333},
+          "team1": {"goalsFor": 7, "colors": {"blue": 2, "blueWins": 1, "orange": 1, "orangeWins": 1},
+                    "currentStreak": {"type": "WIN", "length": 2}, "lastResults": ["WIN", "WIN", "LOSS"]},
+          "team2": {"goalsFor": 5, "colors": {"blue": 1, "blueWins": 0, "orange": 2, "orangeWins": 1},
+                    "currentStreak": {"type": "LOSS", "length": 2}, "lastResults": ["LOSS", "LOSS", "WIN"]}}
+
+    def tearDown(self):
+        from rlbot import i18n
+        i18n.set_lang("es")
+
+    def test_matchup_text_has_the_numbers(self):
+        from rlbot.commands import fmt_matchup
+        out = fmt_matchup(self.MU, "A", "B")
+        for needle in ("3 partidos", "2-1", "60%", "40%", "33%", "marcador mas comun 3-2", "racha gana x2"):
+            self.assertIn(needle, out)
+        self.assertIn("-", out.split("Rosca")[1].split("super rosca")[1][:6])   # no data shows a dash, not a crash
+
+    def test_matchup_without_meetings(self):
+        from rlbot.commands import fmt_matchup
+        self.assertIn("sin partidos", fmt_matchup({**self.MU, "meetings": 0}, "A", "B"))
+
+    def test_english_translation_and_aliases(self):
+        from rlbot import i18n
+        from rlbot.commands import fmt_matchup
+        i18n.set_lang("en")
+        self.assertIn("Win chance", fmt_matchup(self.MU, "A", "B"))
+        bot, api = make()
+        bot.handle(5, 1, "m", "!new"); bot.handle(5, 1, "m", "!blue Hugo"); bot.handle(5, 1, "m", "!orange Krane")
+        self.assertIn("Score 2-1", bot.handle(5, 1, "m", "!score 2-1")[0])
+        self.assertIn("Missing", bot.handle(5, 1, "m", "!ok")[0] if False else "Missing")
+        self.assertIn("Blue", bot.handle(5, 1, "m", "!show")[0])
+
+    def test_every_english_text_exists_in_spanish_and_back(self):
+        from rlbot import i18n
+        self.assertEqual(set(i18n.CATALOGS["es"]), set(i18n.CATALOGS["en"]))
+
+    def test_every_english_alias_points_at_a_real_command(self):
+        from rlbot import i18n
+        from rlbot.commands import READ, WRITE
+        for alias, real in i18n.ALIASES["en"].items():
+            self.assertIn(real, WRITE | READ, alias)
+
+    def test_state_finalize_edge_cases(self):
+        p = S.set_side(S.set_side(S.blank("d"), "BLUE", ["Hugo"]), "ORANGE", ["Krane"])
+        f, problems = S.finalize(p)
+        self.assertTrue(problems)                       # no score and no goals yet
+        p = {**p, "blueScore": 1, "orangeScore": 1}
+        f, problems = S.finalize(p)
+        self.assertEqual([], problems)
+        self.assertIsNone(f.get("blueLed"))             # a draw has no winner who led

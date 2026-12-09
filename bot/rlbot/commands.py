@@ -5,9 +5,10 @@ import shlex
 import time
 from datetime import date
 
-from . import messages as M
+from . import i18n
 from . import state as S
 from .api import ApiError
+from .i18n import t
 
 WRITE = {"nuevo", "azul", "naranja", "equipo", "marcador", "ganador", "modo", "extra", "mz", "nota", "stats", "goles", "asist",
          "salv", "tiros", "puntos", "autogol", "mvp", "bot", "quitar", "final", "campeon", "ok", "cancelar", "deshacer",
@@ -49,20 +50,20 @@ class Bot:
             parts = text[1:].split()
         if not parts:
             return []
-        cmd, args = parts[0].lower(), parts[1:]
+        cmd, args = i18n.command(parts[0].lower()), parts[1:]
         if cmd not in WRITE and cmd not in READ:
-            return [M.UNKNOWN_CMD]
+            return [t("unknown_cmd")]
         if cmd in WRITE and str(user_id) not in self.whitelist:
-            return [M.NOT_ALLOWED]
+            return [t("not_allowed")]
         actor = f"discord:{user_name}"
         try:
             return getattr(self, "c_" + cmd)(str(channel), actor, args, text)
         except S.StateError as e:
             return [str(e)]
         except ApiError as e:
-            return [f"La API dijo {e.status}: {e.detail}"]
+            return [t("api_said", status=e.status, detail=e.detail)]
         except (ValueError, IndexError):
-            return ["No entendi los argumentos. Usa !ayuda."]
+            return [t("bad_args")]
 
     # ---- helpers ----
     def day(self, ch):
@@ -80,7 +81,7 @@ class Bot:
                 pass
             c["draft"] = None
         if not create:
-            raise S.StateError(M.NO_OPEN)
+            raise S.StateError(t("no_open"))
         day = self.day(ch)
         d = self.api.write("POST", "/matches/drafts", actor, json={
             "externalRef": f"discord:{ch}:{int(time.time())}", "source": "DISCORD", "matchDate": day, "payload": S.blank(day)})
@@ -131,8 +132,8 @@ class Bot:
                 pass
             c["draft"] = None
         self.draft(ch, actor, create=True)
-        here = ", ".join(c["here"] + c["guests"]) or "nadie anotado (!aqui)"
-        return [M.OPENED.format(day=self.day(ch), present=here)]
+        here = ", ".join(c["here"] + c["guests"]) or t("nobody_listed")
+        return [t("opened", day=self.day(ch), present=here)]
 
     def c_azul(self, ch, actor, args, text):
         return self._side(ch, actor, "BLUE", args)
@@ -151,8 +152,8 @@ class Bot:
             if e.status != 404:
                 raise
             r = {"known": False, "unknownPlayer": True}
-        extra = f" Es {r['name']}." if r.get("hasName") else (" Ese equipo no tiene nombre." if r.get("known") else (" Jugador nuevo, se creara al guardar." if r.get("unknownPlayer") else " Nunca han jugado juntos."))
-        return [f"{'Azul' if side == 'BLUE' else 'Naranja'}: {', '.join(names)}.{extra}"]
+        extra = t("team_named", name=r["name"]) if r.get("hasName") else (t("team_unnamed") if r.get("known") else (t("team_new_player") if r.get("unknownPlayer") else t("team_never")))
+        return [t("side_set", side=t("Side_blue" if side == "BLUE" else "Side_orange"), names=", ".join(names), extra=extra)]
 
     def c_equipo(self, ch, actor, args, text):
         side, name = self.sides_args(args)
@@ -166,12 +167,12 @@ class Bot:
             p[key] = r["name"] or " ".join(name)
             return p
         self.edit(ch, actor, fn)
-        return [f"{r['name']}: {', '.join(r.get('players') or [])}"]
+        return [t("team_line", name=r["name"], players=", ".join(r.get("players") or []))]
 
     def c_marcador(self, ch, actor, args, text):
         b, o = args[0].replace(":", "-").split("-")
         self.edit(ch, actor, lambda p: {**p, "blueScore": int(b), "orangeScore": int(o)})
-        return [f"Marcador {int(b)}-{int(o)}."]
+        return [t("score_set", b=int(b), o=int(o))]
 
     def c_ganador(self, ch, actor, args, text):
         side = S.side_of(args[0])
@@ -181,21 +182,21 @@ class Bot:
             if b is None or o is None:
                 b, o = (1, 0) if side == "BLUE" else (0, 1)
             if (b > o) != (side == "BLUE"):
-                raise S.StateError("El marcador no coincide con ese ganador; usa !marcador.")
+                raise S.StateError(t("winner_mismatch"))
             return {**p, "blueScore": b, "orangeScore": o}
         self.edit(ch, actor, fn)
-        return [f"Gana {args[0]}."]
+        return [t("winner_set", side=args[0])]
 
     def c_modo(self, ch, actor, args, text):
         m = args[0].upper()
         if m not in ("2V2", "3V3", "4V4"):
             raise ValueError
         self.edit(ch, actor, lambda p: {**p, "mode": m})
-        return [f"Modo {m}."]
+        return [t("mode_set", mode=m)]
 
     def c_extra(self, ch, actor, args, text):
         self.edit(ch, actor, lambda p: {**p, "wentOvertime": True})
-        return ["Tiempo extra."]
+        return [t("overtime_set")]
 
     def c_mz(self, ch, actor, args, text):
         who = " ".join(args)
@@ -207,29 +208,29 @@ class Bot:
             names = {x.lower() for x in (r.get("players") or [])}
             mine = {s for s in ("BLUE", "ORANGE") if names and names <= {x["playerName"].lower() for x in p["players"] if x["side"] == s}}
             if len(mine) != 1:
-                raise S.StateError("No supe de que lado es ese equipo; usa !mz azul o !mz naranja.")
+                raise S.StateError(t("mz_side_unknown"))
             side = mine.pop()
         b, o = p.get("blueScore"), p.get("orangeScore")
         if b is not None and o is not None and ((b > o) if side == "BLUE" else (o > b)):
-            raise S.StateError("Ese lado gano; el mazapan es del que iba ganando y perdio.")
+            raise S.StateError(t("mz_winner"))
         self.put(did, actor, {**p, "blueLed": True, "orangeLed": True})
-        return [f"Mazapan: {'azul' if side == 'BLUE' else 'naranja'} iba ganando y perdio."]
+        return [t("mz_set", side=t("side_blue" if side == "BLUE" else "side_orange"))]
 
     def c_nota(self, ch, actor, args, text):
         self.edit(ch, actor, lambda p: {**p, "notes": " ".join(args)})
-        return ["Nota guardada."]
+        return [t("note_saved")]
 
     def c_stats(self, ch, actor, args, text):
         vals = [int(x) for x in args[1:6]]
         if not vals:
             raise ValueError
         self.edit(ch, actor, lambda p: S.set_stats(p, args[0], vals))
-        return [f"{S.canon(args[0])}: " + " ".join(f"{n}={v}" for n, v in zip(("goles", "asist", "salv", "tiros", "puntos"), vals))]
+        return [t("stat_line", name=S.canon(args[0]), stats=" ".join(f"{n}={v}" for n, v in zip(t("stat_names").split(), vals)))]
 
     def _one(self, ch, actor, args, key):
         v = int(args[1])
         self.edit(ch, actor, lambda p: S.set_stat(p, args[0], S.STATS[key], v))
-        return [f"{S.canon(args[0])}: {key} {v}"]
+        return [t("stat_one", name=S.canon(args[0]), key=key, v=v)]
 
     def c_goles(self, ch, actor, args, text): return self._one(ch, actor, args, "goles")
     def c_asist(self, ch, actor, args, text): return self._one(ch, actor, args, "asist")
@@ -240,25 +241,25 @@ class Bot:
 
     def c_mvp(self, ch, actor, args, text):
         self.edit(ch, actor, lambda p: S.set_mvp(p, args[0]))
-        return [f"MVP: {S.canon(args[0])}."]
+        return [t("mvp_set", name=S.canon(args[0]))]
 
     def c_bot(self, ch, actor, args, text):
         side = S.side_of(args[0]); n = int(args[1]) if len(args) > 1 else 1
         self.edit(ch, actor, lambda p: S.add_bots(p, side, n))
-        return [f"{n} bot(s) en {args[0]}."]
+        return [t("bots_added", n=n, side=args[0])]
 
     def c_quitar(self, ch, actor, args, text):
         self.edit(ch, actor, lambda p: S.remove(p, args[0]))
-        return [f"{S.canon(args[0])} fuera del partido."]
+        return [t("removed", name=S.canon(args[0]))]
 
     def c_final(self, ch, actor, args, text):
         self.edit(ch, actor, lambda p: {**p, "finalMatch": True})
-        return ["Es la final de la noche. Usa !campeon \"Nombre\" si el campeon cambia de nombre."]
+        return [t("final_set")]
 
     def c_campeon(self, ch, actor, args, text):
         name = " ".join(args)
         self.edit(ch, actor, lambda p: {**p, "finalMatch": True, "crowning": {"teamName": name}})
-        return [f"Campeon: {name}."]
+        return [t("champion_set", name=name)]
 
     def c_cancelar(self, ch, actor, args, text):
         c = self.store.ch(ch)
@@ -266,13 +267,13 @@ class Bot:
         self.api.write("POST", f"/matches/drafts/{did}/discard", actor)
         c["draft"] = None
         self.store.save()
-        return [M.CANCELLED]
+        return [t("cancelled")]
 
     def c_ok(self, ch, actor, args, text):
         did, p = self.draft(ch, actor)
         body, problems = S.finalize(p)
         if problems:
-            return ["Falta: " + ", ".join(problems) + "."]
+            return [t("missing", what=", ".join(problems))]
         self.put(did, actor, body)
         d = self.api.write("POST", f"/matches/drafts/{did}/confirm", actor, json={})
         c = self.store.ch(ch)
@@ -280,33 +281,33 @@ class Bot:
         c["saved"] = (c["saved"] + [{"id": d["resultingMatchId"], "by": actor}])[-20:]
         self.store.save()
         m = self.api.get(f"/matches/{d['resultingMatchId']}")
-        out = [M.SAVED.format(id=m["id"], blue=m["blueTeam"] or S.label(body, "BLUE"), bs=m["blueScore"], os=m["orangeScore"],
-                              orange=m["orangeTeam"] or S.label(body, "ORANGE"), extra=" (extra)" if m.get("wentOvertime") else "")]
+        out = [t("saved", id=m["id"], blue=m["blueTeam"] or S.label(body, "BLUE"), bs=m["blueScore"], os=m["orangeScore"],
+                 orange=m["orangeTeam"] or S.label(body, "ORANGE"), extra=t("extra_tag") if m.get("wentOvertime") else "")]
         if m.get("mazapanSide"):
-            out[0] += f" · mazapan de {'azul' if m['mazapanSide'] == 'BLUE' else 'naranja'}"
+            out[0] += t("mz_of", side=t("side_blue" if m["mazapanSide"] == "BLUE" else "side_orange"))
         if m.get("roscaSide"):
-            out[0] += f" · rosca de {'azul' if m['roscaSide'] == 'BLUE' else 'naranja'}"
+            out[0] += t("rosca_of", side=t("side_blue" if m["roscaSide"] == "BLUE" else "side_orange"))
         cr = m.get("crowning")
         if cr:
-            todo = [n for n, k in (("nombre", "needsName"), ("logo", "needsLogo"), ("escena", "needsScene")) if cr.get(k)]
-            out.append(f"Campeon: {cr.get('teamLabel')}" + (f" (falta {', '.join(todo)})" if todo else ""))
+            todo = [t(n) for n, k in (("todo_name", "needsName"), ("todo_logo", "needsLogo"), ("todo_scene", "needsScene")) if cr.get(k)]
+            out.append(t("champion_line", label=cr.get("teamLabel"), todo=t("champion_todo", what=", ".join(todo)) if todo else ""))
         return out
 
     def c_deshacer(self, ch, actor, args, text):
         c = self.store.ch(ch)
         mine = [s for s in c["saved"] if s["by"] == actor]
         if not mine:
-            return [M.NOTHING_TO_UNDO]
+            return [t("nothing_to_undo")]
         mid = mine[-1]["id"]
         self.api.write("DELETE", f"/matches/{mid}", actor)
         c["saved"].remove(mine[-1])
         self.store.save()
-        return [M.UNDONE.format(id=mid)]
+        return [t("undone", id=mid)]
 
     def c_borrar(self, ch, actor, args, text):
         mid = int(args[0])
         self.api.write("DELETE", f"/matches/{mid}", actor)
-        return [M.UNDONE.format(id=mid)]
+        return [t("undone", id=mid)]
 
     def c_aqui(self, ch, actor, args, text):
         c = self.store.ch(ch)
@@ -314,7 +315,7 @@ class Bot:
             if n not in c["here"]:
                 c["here"].append(n)
         self.store.save()
-        return ["Aqui: " + ", ".join(c["here"] + c["guests"])]
+        return [t("here", list=", ".join(c["here"] + c["guests"]))]
 
     def c_seva(self, ch, actor, args, text):
         c = self.store.ch(ch)
@@ -322,7 +323,7 @@ class Bot:
         c["here"] = [x for x in c["here"] if x not in gone]
         c["guests"] = [x for x in c["guests"] if x not in gone]
         self.store.save()
-        return ["Aqui: " + (", ".join(c["here"] + c["guests"]) or "nadie")]
+        return [t("here", list=", ".join(c["here"] + c["guests"]) or t("nobody"))]
 
     def c_invitado(self, ch, actor, args, text):
         c = self.store.ch(ch)
@@ -330,47 +331,47 @@ class Bot:
             if n not in c["guests"]:
                 c["guests"].append(n)
         self.store.save()
-        return ["Aqui: " + ", ".join(c["here"] + c["guests"])]
+        return [t("here", list=", ".join(c["here"] + c["guests"]))]
 
     def c_fecha(self, ch, actor, args, text):
         date.fromisoformat(args[0])
         self.store.ch(ch)["day"] = args[0]
         self.store.save()
-        return [f"La noche es {args[0]}."]
+        return [t("night_is", day=args[0])]
 
     # ---- read commands ----
     def c_ayuda(self, ch, actor, args, text):
-        return [M.HELP]
+        return [t("help")]
 
     def c_ver(self, ch, actor, args, text):
         did, p = self.draft(ch, actor)
         body, problems = S.finalize(p)
-        return [S.render(body) + ("\nFalta: " + ", ".join(problems) if problems else "")]
+        return [S.render(body) + (t("missing_inline", what=", ".join(problems)) if problems else "")]
 
     def c_quienes(self, ch, actor, args, text):
         c = self.store.ch(ch)
-        return ["Aqui: " + (", ".join(c["here"] + c["guests"]) or "nadie anotado")]
+        return [t("here", list=", ".join(c["here"] + c["guests"]) or t("nobody_noted"))]
 
     def c_partidos(self, ch, actor, args, text):
         day = self.day(ch)
         page = self.api.get("/matches", **{"from": day, "to": day, "size": 15})
         rows = page.get("content", [])
-        return ["\n".join(f"{m['id']}: {m['blueTeam']} {m['blueScore']}-{m['orangeScore']} {m['orangeTeam']}" for m in rows) or f"Sin partidos el {day}."]
+        return ["\n".join(f"{m['id']}: {m['blueTeam']} {m['blueScore']}-{m['orangeScore']} {m['orangeTeam']}" for m in rows) or t("no_matches_day", day=day)]
 
     def c_borradores(self, ch, actor, args, text):
         ds = [d for d in self.api.get("/matches/drafts") if d["status"] in ("PENDING", "OCR_READY")]
-        return ["\n".join(f"{d['id']}: {d['status']} {d['matchDate']} ({d['source']})" for d in ds) or "No hay borradores abiertos."]
+        return ["\n".join(f"{d['id']}: {d['status']} {d['matchDate']} ({d['source']})" for d in ds) or t("no_drafts")]
 
     def c_resumen(self, ch, actor, args, text):
         s = self.api.get(f"/sessions/{self.day(ch)}")
         sm = s["summary"]
-        out = f"Noche {sm['date']}: {sm['matches']} partidos, {sm['roscas']} roscas, {sm['finals']} final(es)."
+        out = t("summary", date=sm["date"], matches=sm["matches"], roscas=sm["roscas"], finals=sm["finals"])
         if s.get("champion"):
-            out += f"\nCampeon: {s['champion']['name']} ({s['champion']['titles']} titulos)"
+            out += t("summary_champion", name=s["champion"]["name"], titles=s["champion"]["titles"])
         if s.get("best"):
-            out += f"\nMejor: {s['best']['name']} {s['best']['wins']}G-{s['best']['losses']}P, {s['best']['mvps']} MVP"
+            out += t("summary_best", name=s["best"]["name"], w=s["best"]["wins"], l=s["best"]["losses"], mvps=s["best"]["mvps"])
         if s.get("worst"):
-            out += f"\nPeor: {s['worst']['name']} {s['worst']['wins']}G-{s['worst']['losses']}P"
+            out += t("summary_worst", name=s["worst"]["name"], w=s["worst"]["wins"], l=s["worst"]["losses"])
         return [out]
 
     def _sides_for_previa(self, ch, actor, args):
@@ -382,13 +383,13 @@ class Bot:
         for side in ("BLUE", "ORANGE"):
             names = [x["playerName"] for x in p["players"] if x["side"] == side and not x["bot"]]
             if not names:
-                raise S.StateError("Faltan jugadores en el partido abierto (!azul, !naranja).")
+                raise S.StateError(t("need_players"))
             rs.append(self.api.get("/teams/resolve", players=",".join(names)))
         return rs
 
     def _matchup(self, a, b, **bounds):
         if not a.get("teamId") or not b.get("teamId"):
-            return "Uno de los equipos nunca ha jugado junto, no hay historial."
+            return t("never_together")
         return fmt_matchup(self.api.get("/stats/matchup", team1=a["teamId"], team2=b["teamId"], **bounds), self.team_title(a), self.team_title(b))
 
     def c_previa(self, ch, actor, args, text):
@@ -405,7 +406,7 @@ class Bot:
             return [self._matchup(self.resolve(a), self.resolve(b), finalsOnly="true")]
         r = self.resolve(args)
         if not r.get("teamId"):
-            return ["Ese equipo nunca ha jugado junto."]
+            return [t("team_never_together")]
         return [fmt_profile(self.api.get(f"/stats/teams/{r['teamId']}/profile", finalsOnly="true"), self.team_title(r))]
 
     def c_duelo(self, ch, actor, args, text):
@@ -413,15 +414,16 @@ class Bot:
         ids = {p["name"].lower(): p["id"] for p in self.api.get("/players", size=200)}
         i, j = ids.get(S.canon(" ".join(a)).lower()), ids.get(S.canon(" ".join(b)).lower())
         if not i or not j:
-            raise S.StateError("No encontre a uno de los jugadores.")
+            raise S.StateError(t("player_not_found"))
         h = self.api.get("/stats/head-to-head/players", player1=i, player2=j, date=None)
-        return [f"{S.canon(' '.join(a))} vs {S.canon(' '.join(b))}: {h['matches']} partidos, {h['firstWins']}-{h['secondWins']} ({h['draws']} empates), "
-                f"goles {h['firstGoals']}-{h['secondGoals']}, roscas {h['firstRoscas']}-{h['secondRoscas']}, marcador mas comun {h['mostFrequentScore']['score'] if h.get('mostFrequentScore') else '-'}"]
+        ms = h.get("mostFrequentScore")
+        return [t("duel", a=S.canon(" ".join(a)), b=S.canon(" ".join(b)), matches=h["matches"], w1=h["firstWins"], w2=h["secondWins"],
+                  draws=h["draws"], g1=h["firstGoals"], g2=h["secondGoals"], r1=h["firstRoscas"], r2=h["secondRoscas"], score=ms["score"] if ms else "-")]
 
     # ---- photo ----
     def photo(self, channel, user_id, user_name, message_id, filename, content_type, data):
         if str(user_id) not in self.whitelist:
-            return [M.NOT_ALLOWED]
+            return [t("not_allowed")]
         ch, actor = str(channel), f"discord:{user_name}"
         files = {"file": (filename, data, content_type or "image/png")}
         try:
@@ -430,17 +432,17 @@ class Bot:
                 try:
                     self.draft(ch, actor)
                     self.api.write("POST", f"/matches/drafts/{c['draft']}/image", actor, files=files)
-                    return ["Foto agregada al partido abierto. Usa !ver para revisar."]
+                    return [t("photo_added")]
                 except S.StateError:
                     pass
             r = self.api.write("POST", "/matches/screenshot", actor, files=files,
                                params={"externalRef": f"discord:msg:{message_id}", "source": "DISCORD", "playedOn": self.day(ch)})
             c["draft"] = r["draftId"]
             self.store.save()
-            note = "Lei algo de la foto." if r.get("draft") else "Foto guardada; no hay lector configurado, captura los datos a mano."
-            return [f"Partido abierto con la foto. {note} Usa !ver."]
+            note = t("photo_read") if r.get("draft") else t("photo_stored")
+            return [t("photo_opened", note=note)]
         except ApiError as e:
-            return [f"La API dijo {e.status}: {e.detail}"]
+            return [t("api_said", status=e.status, detail=e.detail)]
 
 
 def pct(x):
@@ -450,26 +452,32 @@ def pct(x):
 def fmt_matchup(m, a, b):
     t1, t2 = m["team1"], m["team2"]
     if not m["meetings"]:
-        return f"{a} vs {b}: sin partidos en ese rango."
-    lines = [f"**{a} vs {b}** ({m['meetings']} partidos)",
-             f"Record: {m['team1Wins']}-{m['team2Wins']}" + (f" ({m['draws']} empates)" if m["draws"] else "") +
-             f" · goles {t1['goalsFor']}-{t2['goalsFor']}" + (f" · marcador mas comun {m['mostFrequentScore']['score']}" if m.get("mostFrequentScore") else "") +
-             (f" · ultimo {m['lastMeeting']}" if m.get("lastMeeting") else ""),
-             f"Probabilidad de ganar: {a} {pct(m['winChance']['team1'])} / {b} {pct(m['winChance']['team2'])} (base {m['winChance']['basedOnMatches']} partidos)",
-             f"Rosca {pct(m['rosca']['rate'])} · super rosca {pct(m['superRosca']['rate'])} · mazapan {pct(m['mazapan']['rate'])}",
-             f"{a}: azul {t1['colors']['blue']} (gana {t1['colors']['blueWins']}), naranja {t1['colors']['orange']} (gana {t1['colors']['orangeWins']})",
-             f"{b}: azul {t2['colors']['blue']} (gana {t2['colors']['blueWins']}), naranja {t2['colors']['orange']} (gana {t2['colors']['orangeWins']})"]
-    for n, t in ((a, t1), (b, t2)):
-        if t.get("currentStreak"):
-            lines.append(f"{n}: racha {t['currentStreak']['type']} x{t['currentStreak']['length']} · ultimos {' '.join(r[0] for r in t['lastResults'])}")
+        return t("mu_none", a=a, b=b)
+    ch = m["winChance"]
+    lines = [t("mu_title", a=a, b=b, n=m["meetings"]),
+             t("mu_record", w1=m["team1Wins"], w2=m["team2Wins"]) + (t("mu_draws", d=m["draws"]) if m["draws"] else "")
+             + t("mu_goals", g1=t1["goalsFor"], g2=t2["goalsFor"])
+             + (t("mu_score", s=m["mostFrequentScore"]["score"]) if m.get("mostFrequentScore") else "")
+             + (t("mu_last", d=m["lastMeeting"]) if m.get("lastMeeting") else ""),
+             t("mu_chance", a=a, b=b, pa=pct(ch["team1"]), pb=pct(ch["team2"]), n=ch["basedOnMatches"]),
+             t("mu_rates", r=pct(m["rosca"]["rate"]), s=pct(m["superRosca"]["rate"]), m=pct(m["mazapan"]["rate"]))]
+    for n, tm in ((a, t1), (b, t2)):
+        c = tm["colors"]
+        lines.append(t("mu_colors", n=n, b=c["blue"], bw=c["blueWins"], o=c["orange"], ow=c["orangeWins"]))
+    for n, tm in ((a, t1), (b, t2)):
+        if tm.get("currentStreak"):
+            lines.append(t("mu_streak", n=n, type=t("result_" + tm["currentStreak"]["type"]), len=tm["currentStreak"]["length"],
+                           last=" ".join(r[0] for r in tm["lastResults"])))
     return "\n".join(lines)
 
 
-def fmt_profile(t, name):
-    if not t["matches"]:
-        return f"{name}: sin finales."
-    c = t["colors"]
-    return (f"**{name}, solo finales**: {t['matches']} jugadas, {t['wins']} ganadas, {t['losses']} perdidas, {t['draws']} empates\n"
-            f"Goles {t['goalsFor']}-{t['goalsAgainst']} · roscas dadas {t['roscasGiven']} / sufridas {t['roscasSuffered']} · super rosca {t['superRoscas']} · "
-            f"mazapan {t['mazapans']} · remontadas {t['comebackWins']}\nAzul {c['blue']} (gana {c['blueWins']}), naranja {c['orange']} (gana {c['orangeWins']})\n"
-            f"Primera {t['firstMatch']} · ultima {t['lastMatch']} · ultimos {' '.join(r[0] for r in t['lastResults'])}")
+def fmt_profile(tm, name):
+    if not tm["matches"]:
+        return t("pf_none", name=name)
+    c = tm["colors"]
+    return "\n".join([
+        t("pf_head", name=name, m=tm["matches"], w=tm["wins"], l=tm["losses"], d=tm["draws"]),
+        t("pf_body", gf=tm["goalsFor"], ga=tm["goalsAgainst"], rg=tm["roscasGiven"], rs=tm["roscasSuffered"], sr=tm["superRoscas"],
+          mz=tm["mazapans"], cb=tm["comebackWins"]),
+        t("pf_colors", b=c["blue"], bw=c["blueWins"], o=c["orange"], ow=c["orangeWins"]),
+        t("pf_dates", first=tm["firstMatch"], last=tm["lastMatch"], form=" ".join(r[0] for r in tm["lastResults"]))])
