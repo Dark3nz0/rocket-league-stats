@@ -48,11 +48,103 @@ public class DraftController {
     private final ObjectMapper mapper;
     private final MatchIngestionPort ingestion;
     private final Validator validator;
+    private final com.thursdayrl.screenshots.ScreenshotProperties props;
+    private final com.thursdayrl.screenshots.ReaderChain readers;
 
     public DraftController(NamedParameterJdbcTemplate jdbc, AssetService assets, AuditLog audit, ObjectMapper mapper,
-                           MatchIngestionPort ingestion, Validator validator) {
+                           MatchIngestionPort ingestion, Validator validator,
+                           com.thursdayrl.screenshots.ScreenshotProperties props, com.thursdayrl.screenshots.ReaderChain readers) {
         this.jdbc = jdbc; this.assets = assets; this.audit = audit; this.mapper = mapper;
-        this.ingestion = ingestion; this.validator = validator;
+        this.ingestion = ingestion; this.validator = validator; this.props = props; this.readers = readers;
+    }
+
+    public record CreateDraftRequest(LocalDate matchDate, String externalRef, String source,
+                                     @Schema(description = "Optional partial match body (any IngestMatchCommand fields)") JsonNode payload) {}
+
+    /**
+     * Start a draft before its photo exists (type the teams and stats first, add the image later with POST /{id}/image).
+     * externalRef makes it idempotent: a second call with the same ref returns the existing draft.
+     */
+    @PostMapping
+    @Transactional
+    @ResponseStatus(HttpStatus.CREATED)
+    public DraftDto create(@RequestBody(required = false) CreateDraftRequest req) {
+        String ref = req == null || req.externalRef() == null || req.externalRef().isBlank() ? null : req.externalRef().trim();
+        if (ref != null) {
+            var prior = jdbc.queryForList("SELECT id FROM pending_match_uploads WHERE external_ref = :r", Map.of("r", ref), Long.class);
+            if (!prior.isEmpty()) return get(prior.get(0));
+        }
+        String src = req == null || req.source() == null || req.source().isBlank() ? "SCREENSHOT" : req.source().trim().toUpperCase();
+        Integer known = jdbc.queryForObject("SELECT COUNT(*) FROM ingestion_sources WHERE code = :c", Map.of("c", src), Integer.class);
+        if (known == null || known == 0) throw new IllegalArgumentException("unknown source " + src);
+        JsonNode payload = req == null ? null : req.payload();
+        boolean hasPayload = payload != null && payload.isObject() && !payload.isEmpty();
+        LocalDate day = req != null && req.matchDate() != null ? req.matchDate() : LocalDate.now();
+        Long id = audit.track("pending_match_uploads", List.of("id"), "external_ref = :r", Map.of("r", ref == null ? "" : ref), () ->
+                jdbc.queryForObject("""
+                    INSERT INTO pending_match_uploads (match_date, status, extracted_payload, external_ref, source, requested_by)
+                    VALUES (:d, :s, CAST(:p AS jsonb), :r, :src, :by) RETURNING id""",
+                        new MapSqlParameterSource().addValue("d", day).addValue("s", hasPayload ? "OCR_READY" : "PENDING")
+                                .addValue("p", hasPayload ? toJson(payload) : null).addValue("r", ref).addValue("src", src)
+                                .addValue("by", com.thursdayrl.audit.Actor.get()), Long.class));
+        return get(id);
+    }
+
+    /**
+     * Partial update: the fields sent replace the same fields of the stored body, the rest is kept; a field sent as null is
+     * removed. Arrays (players) are replaced as a whole. The body is only validated at confirm time, so a half-typed match is fine.
+     */
+    @PatchMapping("/{id}")
+    @Transactional
+    public DraftDto patch(@PathVariable long id, @RequestBody JsonNode changes) {
+        DraftDto d = requireOpen(id);
+        if (changes == null || !changes.isObject()) throw new IllegalArgumentException("body must be a JSON object");
+        ObjectNode merged = d.payload() != null && d.payload().isObject() ? ((ObjectNode) d.payload()).deepCopy() : mapper.createObjectNode();
+        changes.fields().forEachRemaining(e -> { if (e.getValue().isNull()) merged.remove(e.getKey()); else merged.set(e.getKey(), e.getValue()); });
+        LocalDate day = merged.hasNonNull("playedOn") ? LocalDate.parse(merged.get("playedOn").asText()) : null;
+        audit.track("pending_match_uploads", List.of("id"), "id = :id", Map.of("id", id), () ->
+                jdbc.update("""
+                    UPDATE pending_match_uploads SET extracted_payload = CAST(:p AS jsonb), status = 'OCR_READY',
+                           match_date = COALESCE(:d, match_date), updated_at = NOW() WHERE id = :id""",
+                        new MapSqlParameterSource().addValue("p", toJson(merged)).addValue("d", day).addValue("id", id)));
+        return get(id);
+    }
+
+    /**
+     * Attach the photo to an open draft. When a reader is configured it reads the image, but whatever was typed already wins:
+     * the reader only fills the fields that are still empty (and the players, if none were typed).
+     */
+    @PostMapping(path = "/{id}/image", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Transactional
+    public DraftDto attachImage(@PathVariable long id, @RequestParam("file") org.springframework.web.multipart.MultipartFile file)
+            throws java.io.IOException {
+        DraftDto d = requireOpen(id);
+        byte[] bytes = file.getBytes();
+        var asset = assets.upload(bytes, file.getOriginalFilename(), file.getContentType());
+        ObjectNode merged = d.payload() != null && d.payload().isObject() ? ((ObjectNode) d.payload()).deepCopy() : mapper.createObjectNode();
+        String reader = null;
+        if (props.mode().equals("READ_AND_STORE")) {
+            var out = readers.read(bytes, file.getContentType());
+            reader = out.reader();
+            if (out.draft() != null) {
+                ObjectNode read = (ObjectNode) mapper.valueToTree(out.draft());
+                read.fields().forEachRemaining(e -> {
+                    if (e.getValue().isNull() || merged.hasNonNull(e.getKey())) return;
+                    if (e.getValue().isArray() && e.getValue().isEmpty()) return;
+                    merged.set(e.getKey(), e.getValue());
+                });
+            }
+        }
+        final String readerCode = reader;
+        final boolean hasPayload = !merged.isEmpty();
+        audit.track("pending_match_uploads", List.of("id"), "id = :id", Map.of("id", id), () ->
+                jdbc.update("""
+                    UPDATE pending_match_uploads SET image_asset_id = :a, reader_code = COALESCE(:rc, reader_code),
+                           extracted_payload = CAST(:p AS jsonb), status = CASE WHEN :has THEN 'OCR_READY' ELSE status END,
+                           updated_at = NOW() WHERE id = :id""",
+                        new MapSqlParameterSource().addValue("a", asset.getId()).addValue("rc", readerCode)
+                                .addValue("p", hasPayload ? toJson(merged) : null).addValue("has", hasPayload).addValue("id", id)));
+        return get(id);
     }
 
     @GetMapping
@@ -141,7 +233,7 @@ public class DraftController {
         try {
             return new DraftDto(rs.getLong("id"), rs.getString("status"), rs.getString("external_ref"), rs.getString("source"),
                     rs.getString("reader_code"), rs.getString("requested_by"), rs.getObject("match_date", LocalDate.class),
-                    asset, assets.urlFor(asset), payload == null ? null : mapper.readTree(payload),
+                    asset, asset == null ? null : assets.urlFor(asset), payload == null ? null : mapper.readTree(payload),
                     m == null ? null : ((Number) m).longValue(), rs.getObject("uploaded_at", OffsetDateTime.class),
                     rs.getObject("updated_at", OffsetDateTime.class));
         } catch (com.fasterxml.jackson.core.JsonProcessingException e) {

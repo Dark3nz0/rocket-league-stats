@@ -96,7 +96,7 @@ public class ScreenshotController {
         if (d.payload() != null) {
             try { draft = mapper.treeToValue(d.payload(), IngestMatchCommand.class); } catch (com.fasterxml.jackson.core.JsonProcessingException ignored) { }
         }
-        var dto = dto(assets.get(d.imageAssetId()));
+        var dto = d.imageAssetId() == null ? null : dto(assets.get(d.imageAssetId()));
         return new ScreenshotResultDto(dto, props.mode(), draft != null ? "DRAFT" : "STORED_ONLY", draft, draftId, true, d.reader());
     }
 

@@ -165,6 +165,23 @@
         },
         "type": "object"
       },
+      "Chance": {
+        "properties": {
+          "basedOnMatches": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "team1": {
+            "format": "double",
+            "type": "number"
+          },
+          "team2": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
       "ClaimDto": {
         "properties": {
           "achievedOn": {
@@ -234,6 +251,45 @@
               "$ref": "#/components/schemas/OrphanDto"
             },
             "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "Colors": {
+        "properties": {
+          "blue": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "blueWins": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "orange": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "orangeWins": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "CreateDraftRequest": {
+        "properties": {
+          "externalRef": {
+            "type": "string"
+          },
+          "matchDate": {
+            "format": "date",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/JsonNode"
+          },
+          "source": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -751,6 +807,58 @@
           },
           "winner": {
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "Matchup": {
+        "properties": {
+          "bounds": {
+            "additionalProperties": {
+              "type": "object"
+            },
+            "type": "object"
+          },
+          "draws": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "lastMeeting": {
+            "format": "date",
+            "type": "string"
+          },
+          "mazapan": {
+            "$ref": "#/components/schemas/Rate"
+          },
+          "meetings": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "mostFrequentScore": {
+            "$ref": "#/components/schemas/Score"
+          },
+          "rosca": {
+            "$ref": "#/components/schemas/Rate"
+          },
+          "superRosca": {
+            "$ref": "#/components/schemas/Rate"
+          },
+          "team1": {
+            "$ref": "#/components/schemas/TeamSummary"
+          },
+          "team1Wins": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "team2": {
+            "$ref": "#/components/schemas/TeamSummary"
+          },
+          "team2Wins": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "winChance": {
+            "$ref": "#/components/schemas/Chance"
           }
         },
         "type": "object"
@@ -1352,6 +1460,23 @@
         },
         "type": "object"
       },
+      "Rate": {
+        "properties": {
+          "count": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "matches": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "rate": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
       "RateRequest": {
         "properties": {
           "ratedOn": {
@@ -1496,6 +1621,34 @@
         },
         "type": "object"
       },
+      "Resolved": {
+        "properties": {
+          "hasName": {
+            "type": "boolean"
+          },
+          "known": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "players": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "teamId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "timesTogether": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "RosterDto": {
         "properties": {
           "name": {
@@ -1503,6 +1656,18 @@
           },
           "playerId": {
             "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "Score": {
+        "properties": {
+          "score": {
+            "type": "string"
+          },
+          "times": {
+            "format": "int32",
             "type": "integer"
           }
         },
@@ -1654,6 +1819,18 @@
         },
         "type": "object"
       },
+      "Streak": {
+        "properties": {
+          "length": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "StreakDto": {
         "properties": {
           "currentLossStreak": {
@@ -1725,6 +1902,86 @@
             "type": "string"
           },
           "roscas": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "teamId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "wins": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "TeamSummary": {
+        "properties": {
+          "colors": {
+            "$ref": "#/components/schemas/Colors"
+          },
+          "comebackWins": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "currentStreak": {
+            "$ref": "#/components/schemas/Streak"
+          },
+          "draws": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "firstMatch": {
+            "format": "date",
+            "type": "string"
+          },
+          "goalsAgainst": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "goalsFor": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "lastMatch": {
+            "format": "date",
+            "type": "string"
+          },
+          "lastResults": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "longestWinStreak": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "losses": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "matches": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "mazapans": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "roscasGiven": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "roscasSuffered": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "superRoscas": {
             "format": "int32",
             "type": "integer"
           },
@@ -2433,6 +2690,33 @@
         "tags": [
           "draft-controller"
         ]
+      },
+      "post": {
+        "operationId": "create_3",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDraftRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftDto"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "tags": [
+          "draft-controller"
+        ]
       }
     },
     "/api/v1/matches/drafts/{id}": {
@@ -2449,6 +2733,45 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftDto"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "draft-controller"
+        ]
+      },
+      "patch": {
+        "operationId": "patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JsonNode"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -2559,6 +2882,55 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftDto"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "draft-controller"
+        ]
+      }
+    },
+    "/api/v1/matches/drafts/{id}/image": {
+      "post": {
+        "operationId": "attachImage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {
@@ -3702,6 +4074,82 @@
         ]
       }
     },
+    "/api/v1/stats/matchup": {
+      "get": {
+        "operationId": "matchup",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "team1",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "team2",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "finalsOnly",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Matchup"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "matchup-controller"
+        ]
+      }
+    },
     "/api/v1/stats/players": {
       "get": {
         "operationId": "players",
@@ -4021,6 +4469,73 @@
         ]
       }
     },
+    "/api/v1/stats/teams/{id}/profile": {
+      "get": {
+        "operationId": "profile",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "finalsOnly",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamSummary"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "matchup-controller"
+        ]
+      }
+    },
     "/api/v1/teams": {
       "get": {
         "operationId": "list_1",
@@ -4064,6 +4579,53 @@
         },
         "tags": [
           "team-controller"
+        ]
+      }
+    },
+    "/api/v1/teams/resolve": {
+      "get": {
+        "operationId": "resolve",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "name",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "players",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "on",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Resolved"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "team-lookup-controller"
         ]
       }
     },

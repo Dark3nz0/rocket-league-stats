@@ -74,6 +74,6 @@ flowchart TD
 | 12-08 | "How are estimated dates managed?" (found a gap) | `datesEstimated` on names and logos, PUT endpoints, `/estimated-dates` worklist | 19 |
 
 ## What the numbers looked like at the end of the second week
-- 33 pull requests, 13 Flyway migrations, 179 conformance scenarios, about 1,320 matches loaded.
+- 33 pull requests, 13 Flyway migrations, 184 conformance scenarios, about 1,320 matches loaded.
 - Open on purpose: porting SQL Server stored procedures (SRC-4), screenshot files (DQ-2, now configurable storage), real dates and podiums for side
   tournaments (entered by hand later), frontend.

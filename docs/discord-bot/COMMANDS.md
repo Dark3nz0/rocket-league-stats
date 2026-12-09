@@ -1,0 +1,127 @@
+# Discord bot: command reference (proposal, C-6)
+
+The bot listens in one private channel (`#rl-captura`) and turns chat into the same capture drafts the API already has
+(see [API.md](../API.md), "Capture drafts"). Documentation is in English; **the commands themselves are Spanish**.
+Prefix: `!`. Status: reviewed with the owner; the backend side (C-11 to C-13) is implemented, the bot itself is not yet.
+
+## How one match is captured
+
+Order does not matter, and everything typed before the photo belongs to the same match:
+
+1. `!azul Hugo Pp Fabri` and `!naranja Krane Mayin` (or `!equipo azul Los Betozz`). The bot asks the API who that roster is (`GET /teams/resolve`) and answers "that is Los Betozz" when the team has a name.
+2. Optional facts while playing: some stats, `!mz azul`, `!extra`. The bot creates the draft on the first of these (`POST /matches/drafts`, `externalRef` = channel + start time) and updates it with partial updates (`PATCH`), so a bot restart loses nothing.
+3. The end-of-match photo, posted in the channel. The bot attaches it to the open draft (`POST /matches/drafts/{id}/image`). What was typed wins over what a reader reads; the reader only fills the gaps.
+4. `!ver` to check, fixes with the stat commands, then `!ok`.
+
+The bot keeps **one open match per channel**. A new photo or `!nuevo` while one is open asks whether to discard it first.
+
+## Who can use it
+
+An allow-list of Discord user ids in the bot's environment (git-ignored `.env`): `DISCORD_ALLOWED_USERS=<id>,<id>` (Developer Mode in Discord, right-click a user, Copy User ID). Today it holds the owner and Mayin. Messages from anyone else are ignored without an answer. Optionally a Discord role id (`DISCORD_ALLOWED_ROLE`) can be used instead of listing users. Every API call carries `X-Actor: discord:<user name>` so the audit log shows who entered what.
+
+## Commands
+
+### Basic flow
+| Command | Purpose |
+|---|---|
+| (photo, no command) | Attaches the image to the open match, or opens one. With a reader configured, fills in what it can read. |
+| `!nuevo` | Opens an empty match, to type everything by hand. |
+| `!ver` | Shows the open match: sides, score, players, flags and what is still missing. |
+| `!ok` | Confirms and saves the match. |
+| `!cancelar` | Discards the open match. |
+| `!deshacer` | Soft-deletes the last match this user saved tonight. |
+| `!borrar <id>` | Soft-deletes a saved match by id (needs the id from `!partidos`). |
+| `!partidos` | Lists the last matches of the night with their ids. |
+
+### Teams and score
+| Command | Purpose |
+|---|---|
+| `!azul Hugo Pp Fabri` / `!naranja Krane Mayin` | Players of each side. Mode (2V2/3V3/4V4) comes from the bigger side. The bot looks up whether that roster is a team with a name. |
+| `!equipo azul Los Betozz` | Names a side by its team name instead of listing players (the roster is taken from the team). Only for teams that have a name. |
+| `!marcador 3-2` | Goals, blue-orange. |
+| `!ganador azul` | Shortcut when only the winner is known. |
+| `!modo 3v3` | Forces the mode when the sides are uneven. |
+| `!extra` | Overtime. |
+| `!mz azul` / `!mz Los Betozz` | Mazapan: that team (side or team name) was ahead at some point and lost. Not typing `!mz` means the match was **not** a mazapan: the bot saves it with the winner as "led" and the loser as "never led" (`blueLed` / `orangeLed`). |
+| `!nota <text>` | Free-text note on the match. |
+
+### Player stats
+| Command | Purpose |
+|---|---|
+| `!stats Hugo 2 1 3 5 1200` | Shortcut, fixed order: goals, assists, saves, shots, points. |
+| `!goles Hugo 2`, `!asist Hugo 1`, `!salv Hugo 3`, `!tiros Hugo 5`, `!puntos Hugo 1200` | One value at a time, for corrections. |
+| `!autogol Hugo 1` | Own goals. |
+| `!mvp Hugo` | Match MVP. |
+| `!bot azul 1` / `!bot naranja 1` | Fills a missing slot with a bot. |
+| `!quitar Hugo` | Removes a player from the open match. |
+
+### Finals and championship
+| Command | Purpose |
+|---|---|
+| `!final` | Marks the open match as the final of the night. |
+| `!campeon "Terapia de choque"` | Name the winning team is crowned under (new champion or a name change). |
+| `!logo` / `!escena` | Attaches an image (sent in the same message) as the champion team's logo or scene. |
+
+### Night roster (arrivals and departures)
+| Command | Purpose |
+|---|---|
+| `!aqui Hugo Mayin` | Who is playing now. |
+| `!seva Hugo` | Left; no longer pre-filled in the next match. |
+| `!invitado Rafa` | Plays only tonight. |
+| `!quienes` | Who is here. |
+| `!fecha 2026-12-10` | Date of the night (when entering matches later). |
+
+### Match insight and team stats
+| Command | Purpose |
+|---|---|
+| `!previa` | Before or during a match: the two sides of the open match, **bounded to tonight's session** (see below). |
+| `!previa Hugo Pp vs Krane Mayin` | Same for any two rosters or team names, still tonight only. |
+| `!finales <team>` | All stats of one team (team name, or its players), **finals only**. |
+| `!finales <team A> vs <team B>` | Finals played **between those two teams**, finals only. Teams are names or players: `!finales Hugo Pp vs Krane Mayin`. |
+| `!historial <team A> vs <team B>` | Full history between the two teams, all time and every match. |
+| `!duelo Hugo vs Krane` | Player head to head (opposite sides only). |
+
+Teams in these commands are written as a team name (`Los Betozz`) or as the players that form it (`Hugo Pp Fabri`); the bot resolves them with `GET /teams/resolve`.
+
+What the answers contain (same fields for `!previa`, `!finales A vs B` and `!historial`; they only differ in the bounds sent to `GET /stats/matchup`: `date=<tonight>`, `finalsOnly=true`, none):
+
+| Item | Meaning |
+|---|---|
+| Record | Meetings, wins of each side, draws, goals for and against, most frequent score, last meeting. |
+| Win chance | Wins plus half the draws, smoothed with one imaginary win and loss so a single old 1-0 does not say 100%. With few meetings (tonight's data) it stays close to 50%; the answer says how many meetings it is based on. |
+| Rosca | In how many of those meetings either side got a rosca, and the rate. |
+| Super rosca | Same for super roscas. |
+| Mazapan | How many of those meetings were a mazapan (a side was ahead and lost), and the rate. |
+| Colors | Per side: times blue and orange, and the wins on each. |
+| Streaks and form | Current run, longest winning run and the last five results of each side, inside the same bounds. |
+
+`!finales <team>` uses `GET /stats/teams/{id}/profile?finalsOnly=true`, which returns the same per-side block (matches, wins, goals, roscas given and suffered, super roscas, mazapans, comeback wins, colors, streaks, form, first and last match) against everybody.
+
+### Queries and help
+| Command | Purpose |
+|---|---|
+| `!resumen` | Summary of the night: matches, scores, champion. |
+| `!borradores` | Open matches (drafts) and their status. |
+| `!ayuda` | Lists the commands. |
+
+## Derived, never typed
+Winner and draws, rosca and super rosca (team and player level), records and streaks.
+
+## Backend support
+
+| Need | Endpoint | Status |
+|---|---|---|
+| Save the match with all stats, mazapan, overtime, final and crowning | `POST /matches`, draft confirm | done |
+| Idempotent retries, who entered it, source | `externalRef`, `X-Actor`, `source=DISCORD` | done |
+| Type the match first, photo later | `POST /matches/drafts` (no image needed), `PATCH /matches/drafts/{id}` (partial, null removes a field), `POST /matches/drafts/{id}/image` (typed values win over a reader) | done (C-11, V14) |
+| Photo only | `POST /matches/screenshot` | done |
+| Who is this roster or name | `GET /teams/resolve?players=Hugo,Pp` or `?name=Los Betozz` | done (C-12) |
+| Two teams: record, win chance, rosca, super rosca, mazapan, colors, streaks, form; bounds `date`, `from`, `to`, `finalsOnly` | `GET /stats/matchup?team1&team2` | done (C-13) |
+| One team against everybody, same bounds | `GET /stats/teams/{id}/profile` | done (C-13) |
+| Player head to head | `GET /stats/head-to-head/players` | done |
+| Night summary | `GET /sessions/{date}` | done |
+| Soft delete and restore | `DELETE /matches/{id}`, restore | done |
+| Night roster shared by bot and phone page | none; the bot keeps it itself | optional: `/sessions/{date}/attendance` (C-10) |
+
+Legacy source of the insight ideas: `dbo.duelohistorico`, `dbo.duelofecha`, `dbo.duels`, `dbo.comparativabyjugador` in
+[`legacy/sql/tournament_stored_procedures.sql`](../../legacy/sql/tournament_stored_procedures.sql).

@@ -128,6 +128,9 @@ A frontend only depends on `spec/openapi.json`: generate its API client from tha
 ### Drafts `@BR-DRAFTS`
 - BR-DRAFT-1 `GET /matches/drafts[?status=]` (latest 100) and `GET /matches/drafts/{id}` (404 unknown) show a draft: status, source, reader, requestedBy (the `X-Actor` of the upload, for chat bots use `discord:<user id>`), image, payload, resulting match.
 - BR-DRAFT-2 `PUT /matches/drafts/{id}` replaces the payload with a validated match body (status becomes OCR_READY). `POST /matches/drafts/{id}/confirm` creates the match with the normal ingestion rules, using the stored payload or the body sent as last corrections; it fills `playedOn`, `imageAssetId`, `ingestionSource` and `externalMatchId` (the externalRef) when missing, and the draft becomes COMPLETED with `resultingMatchId`. A draft with no match data gives 400.
+- BR-DRAFT-4 A draft can exist before its photo: `POST /matches/drafts` (idempotent by `externalRef`) with an optional partial body; `PATCH /matches/drafts/{id}` merges fields (null removes one, arrays are replaced); `POST /matches/drafts/{id}/image` attaches the photo and, when a reader is configured, only fills the fields that were not typed. Validation happens at confirm.
+- BR-MATCHUP-1 `GET /teams/resolve` finds a team by name (any name it ever had) or by the exact set of human players that already played together; unknown roster = `known:false`.
+- BR-MATCHUP-2 `GET /stats/matchup` and `GET /stats/teams/{id}/profile` compute record, goals, win chance (wins + half draws, smoothed), rosca / super rosca / mazapan frequency, colors, streaks and form from `v_team_match_results`, bounded by `date`, `from`, `to`, `finalsOnly`.
 - BR-DRAFT-3 `POST /matches/drafts/{id}/discard` marks it DISCARDED. A COMPLETED or DISCARDED draft cannot be edited, confirmed or discarded again (409).
 
 ### Cross-cutting
