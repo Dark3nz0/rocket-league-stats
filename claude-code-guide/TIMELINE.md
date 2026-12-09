@@ -40,7 +40,7 @@ flowchart TD
     E --> R[Real data: backup gap, skills, records, logos]
     R --> T[Tournaments and player logos]
     T --> D1[Docs checked against the database]
-    D1 --> V[Schema V2 to V13: bot names, podiums, estimated dates, no DB logic, app audit, soft delete, aliases]
+    D1 --> V[Schema V2 to V15: bot names, podiums, estimated dates, no DB logic, app audit, soft delete, aliases, drafts, roles]
     V --> F[Data fixes and decisions DQ-1 to DQ-4]
     F --> N[Next: stored procedures to views, frontend]
 ```
@@ -71,9 +71,12 @@ flowchart TD
 | 12-08 | "Merge, then keep the roster flexible: people arrive late and leave early" | task C-10 (here-now list in the phone page) | 31 |
 | 12-09 | "Here is the tournament sheet and the winners" | 25 podiums, Challonge links, rules and dates loaded through the API; Cruz Azul and Tournament Champion recomputed; test data removed from the live database | 32 |
 | 12-09 | "Run the conformance suite on a throwaway database" | `docker-compose.test.yml` and `conformance/run_isolated.sh`; placeholder name and logo dates made consistent with match history | 33 |
+| 12-09 | "Fixed SQL Server backup arrived (colors and finals); fill what is pending" | restored next to the old one, 4 matches without stats filled, 2026-01-15 final fixed (Terapia de choque), notes cleaned, every estimated date accepted as real | 37, 38 |
+| 12-09 | "Prepare the Discord bot: credential, commands, roles" | service, read-only and capture tokens (CAPTURER role, V15), drafts before the photo (V14), team lookup, matchup and team profile endpoints, command reference in Spanish, Stats API findings | 39-44 |
+| 12-09 | "Pictures for the roadmap and the architecture" | `docs/VISUAL-OVERVIEW.md` (Mermaid) | 40 |
 | 12-08 | "How are estimated dates managed?" (found a gap) | `datesEstimated` on names and logos, PUT endpoints, `/estimated-dates` worklist | 19 |
 
 ## What the numbers looked like at the end of the second week
-- 33 pull requests, 13 Flyway migrations, 184 conformance scenarios, about 1,320 matches loaded.
+- 43 merged pull requests, 15 Flyway migrations, 184 conformance scenarios, about 1,320 matches loaded.
 - Open on purpose: porting SQL Server stored procedures (SRC-4), screenshot files (DQ-2, now configurable storage), real dates and podiums for side
   tournaments (entered by hand later), frontend.

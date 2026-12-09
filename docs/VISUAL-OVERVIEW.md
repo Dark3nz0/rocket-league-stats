@@ -44,7 +44,7 @@ flowchart LR
   end
 
   subgraph Data["Data"]
-    PG[("PostgreSQL 16<br/>schema V1-V13, views,<br/>no logic in the DB")]:::store
+    PG[("PostgreSQL 16<br/>schema V1-V15, views,<br/>no logic in the DB")]:::store
     ASSET[("Asset storage<br/>LOCAL or S3")]:::store
     BK["Nightly backups"]:::done
   end
@@ -138,7 +138,7 @@ flowchart TB
 
   subgraph H2D["Horizon 2 in detail"]
     C12["C-1, C-2 drafts and reader strategy"]:::done
-    C8["C-8 service token (PR open)"]:::wip
+    C8["C-8, C-14 tokens and roles"]:::done
     C6["C-6 Discord bot"]:::plan
     C7["C-7 phone page"]:::plan
     C10["C-10 roster changes in one tap"]:::plan
