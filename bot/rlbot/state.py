@@ -1,8 +1,10 @@
 """Pure functions on the match body (the same JSON the API stores in a draft). No network, no Discord."""
 import copy
 
+from .i18n import side as side_word, t
+
 STATS = {"goles": "goals", "asist": "assists", "salv": "saves", "tiros": "shots", "puntos": "points", "autogol": "ownGoals"}
-SIDES = {"azul": "BLUE", "naranja": "ORANGE"}
+SIDES = {"azul": "BLUE", "naranja": "ORANGE", "blue": "BLUE", "orange": "ORANGE"}
 ALIASES = {"pp": "Pepe", "vic": "Vict0r03", "os": "Ozz"}
 
 
@@ -19,9 +21,9 @@ def blank(day):
 
 
 def side_of(word):
-    s = SIDES.get(word.lower())
+    s = side_word(word)
     if not s:
-        raise StateError("El lado es 'azul' o 'naranja'.")
+        raise StateError(t("side_word"))
     return s
 
 
@@ -39,7 +41,7 @@ def set_side(p, side, names):
     for n in names:
         n = canon(n)
         if n.lower() in {x["playerName"].lower() for x in others}:
-            raise StateError(f"{n} ya esta del otro lado.")
+            raise StateError(t("on_other_side", name=n))
         mine.append(keep.get(n.lower()) or new_player(n, side))
     for x in keep.values():
         if x["bot"] and x not in mine:
@@ -52,7 +54,7 @@ def find(p, name):
     n = canon(name).lower()
     hit = [x for x in p["players"] if x["playerName"].lower() == n]
     if not hit:
-        raise StateError(f"{canon(name)} no esta en el partido. Usa !azul o !naranja primero.")
+        raise StateError(t("not_in_match", name=canon(name)))
     return hit[0]
 
 
@@ -105,12 +107,12 @@ def finalize(p):
     problems = []
     n = {s: sum(1 for x in p["players"] if x["side"] == s) for s in ("BLUE", "ORANGE")}
     if not n["BLUE"] or not n["ORANGE"]:
-        problems.append("faltan jugadores de un lado")
-    t = totals(p)
-    if p.get("blueScore") is None and p.get("orangeScore") is None and (t["BLUE"] or t["ORANGE"]):
-        p["blueScore"], p["orangeScore"] = t["BLUE"], t["ORANGE"]
+        problems.append(t("problem_players"))
+    tot = totals(p)
+    if p.get("blueScore") is None and p.get("orangeScore") is None and (tot["BLUE"] or tot["ORANGE"]):
+        p["blueScore"], p["orangeScore"] = tot["BLUE"], tot["ORANGE"]
     if p.get("blueScore") is None or p.get("orangeScore") is None:
-        problems.append("falta el marcador (!marcador 3-2)")
+        problems.append(t("problem_score"))
     if not p.get("mode") and n["BLUE"] and n["ORANGE"]:
         big = max(n.values())
         p["mode"] = f"{big}V{big}"
@@ -124,24 +126,24 @@ def finalize(p):
 def label(p, side):
     names = [x["playerName"] for x in p["players"] if x["side"] == side]
     given = p.get("blueTeamName" if side == "BLUE" else "orangeTeamName")
-    return given or (" / ".join(names) if names else "(vacio)")
+    return given or (" / ".join(names) if names else t("empty"))
 
 
 def render(p):
-    lines = [f"Partido del {p.get('playedOn')}" + (" (FINAL)" if p.get("finalMatch") else "") + (" (extra)" if p.get("wentOvertime") else "")]
+    lines = [t("render_match", day=p.get("playedOn")) + (t("render_final") if p.get("finalMatch") else "") + (t("render_extra") if p.get("wentOvertime") else "")]
     b, o = p.get("blueScore"), p.get("orangeScore")
-    lines.append(f"Marcador: {'?' if b is None else b}-{'?' if o is None else o}" + (f" · modo {p['mode']}" if p.get("mode") else ""))
-    for side, nombre in (("BLUE", "Azul"), ("ORANGE", "Naranja")):
-        lines.append(f"{nombre}: {label(p, side)}")
+    lines.append(t("render_score", b="?" if b is None else b, o="?" if o is None else o) + (t("render_mode", mode=p["mode"]) if p.get("mode") else ""))
+    for side, key in (("BLUE", "Side_blue"), ("ORANGE", "Side_orange")):
+        lines.append(f"{t(key)}: {label(p, side)}")
         for x in p["players"]:
             if x["side"] == side:
                 flags = (" MVP" if x["mvp"] else "") + (" bot" if x["bot"] else "")
                 lines.append(f"  {x['playerName']}: {x['goals']}g {x['assists']}a {x['saves']}s {x['shots']}t {x['points']}pts"
-                             + (f" {x['ownGoals']}ag" if x["ownGoals"] else "") + flags)
+                             + (f" {x['ownGoals']}og" if x["ownGoals"] else "") + flags)
     if p.get("blueLed") and p.get("orangeLed"):
-        lines.append("Mazapan: el que perdio iba ganando")
+        lines.append(t("render_mz"))
     if p.get("crowning"):
-        lines.append(f"Campeon: {p['crowning'].get('teamName')}")
+        lines.append(t("render_champion", name=p["crowning"].get("teamName")))
     if p.get("notes"):
-        lines.append(f"Nota: {p['notes']}")
+        lines.append(t("render_note", note=p["notes"]))
     return "\n".join(lines)

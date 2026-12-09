@@ -48,6 +48,40 @@ jobs:
           pip install -r conformance/requirements.txt
           BASE_URL=http://localhost:8080 behave conformance/features
 
+      - name: Restart with authentication on, one token per role
+        env:
+          SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/rocket_league
+          SPRING_DATASOURCE_USERNAME: rl_admin
+          SPRING_DATASOURCE_PASSWORD: ci_password
+          APP_UPLOAD_DIR: ${{ runner.temp }}/uploads
+          APP_AUTH_ENABLED: "true"
+          APP_SERVICE_TOKEN: ci-editor
+          APP_CAPTURE_TOKEN: ci-capturer
+          APP_READONLY_TOKEN: ci-viewer
+          APP_ADMIN_TOKEN: ci-admin
+        run: |
+          pkill -f "[r]ocket-league-tracker-" || true
+          sleep 3
+          nohup java -jar backend/target/rocket-league-tracker-*.jar > app-auth.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf localhost:8080/v3/api-docs > /dev/null && exit 0; sleep 2; done
+          cat app-auth.log; exit 1
+
+      - name: Conformance suite with authentication on (adds the role checks)
+        run: |
+          AUTH_ON=1 API_TOKEN=ci-admin TOKEN_VIEWER=ci-viewer TOKEN_CAPTURER=ci-capturer TOKEN_EDITOR=ci-editor TOKEN_ADMIN=ci-admin \
+            BASE_URL=http://localhost:8080 behave conformance/features
+
       - name: App log on failure
         if: failure()
-        run: tail -n 200 app.log
+        run: tail -n 200 app.log app-auth.log
+
+  bot-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Bot unit tests (no Discord, no network)
+        run: |
+          pip install -r bot/requirements.txt
+          cd bot && python -m unittest discover -s tests -t . -v
