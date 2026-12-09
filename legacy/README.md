@@ -26,7 +26,7 @@ Rules
 | SQLite schema of the previous system | `schema/rocket_ia.db.sql` | previous system built outside this repo | `migration/` (the ETL reads this system's tables) | reference |
 | SQLite database with all matches so far | `data/rocket_ia.db` (not in git) | previous system; owner: the group admin | `migration/profile_sqlite.py`, `migration/migrate_sqlite_to_pg.py` | needed for task P1-1; place it here |
 | Stored procedures of the SQL Server project | `sql/tournament_stored_procedures.sql` | the `backuptournament20261204` database | `migration/import_sqlserver_gap.py` (data); procedures to be ported (task SRC-4) | reference |
-| SQL Server backup of that project | `data/backuptournament20261204` (not in git) | another project of the group | `migration/export_sqlserver.sh`, `migration/import_sqlserver_gap.py` | imported (see REAL-DATA-FINDINGS) |
+| SQL Server backup of that project | `data/backuptournament20261204` and the corrected `data/backuptournament20261209` (not in git) | another project of the group | `migration/export_sqlserver.sh`, `migration/import_sqlserver_gap.py` | imported (see REAL-DATA-FINDINGS) |
 | Local toy version, other scripts | `code/` | to be added by team members | - | none yet |
 
 ## How the migration finds the data
@@ -43,5 +43,7 @@ docker --context colima-mssql exec rl_mssql /opt/mssql-tools18/bin/sqlcmd -C -S 
 colima stop mssql        # when done; the main profile and its containers are untouched
 ```
 What it contains and how it compares to the other sources: [docs/REAL-DATA-FINDINGS.md](../docs/REAL-DATA-FINDINGS.md).
+
+The corrected backup `data/backuptournament20261209` restores the same way (use `RESTORE DATABASE Tournament2 ... WITH MOVE 'Tournament' TO '/var/opt/mssql/data/T2.mdf', MOVE 'Tournament_log' TO '/var/opt/mssql/data/T2_log.ldf'` to keep both side by side; `RESTORE FILELISTONLY` shows the logical names). It adds `Team.Color` (`A` blue, `N` orange), `Team.Final` and `PlayerCat.ShortCode`. Its CSVs live in `data/mssql_20261209/`. Read `Player.TeamId` as `Team.Id`, falling back to the `TeamCat` id plus the match date (see REAL-DATA-FINDINGS).
 
 Export the tables to CSV for the importer (`migration/import_sqlserver_gap.py` reads `legacy/data/mssql/`): `migration/export_sqlserver.sh colima-mssql rl_mssql '<password>'`.
