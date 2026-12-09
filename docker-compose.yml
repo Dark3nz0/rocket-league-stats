@@ -62,6 +62,26 @@ services:
     volumes:
       - match_uploads:/app/uploads
 
+  # Discord bot (profile "bot": docker compose --profile bot up -d --build bot). Gets only the editor and read-only tokens, never admin.
+  bot:
+    profiles: ["bot"]
+    build: ./bot
+    container_name: rl_bot
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      API_BASE: http://backend:8080
+      APP_SERVICE_TOKEN: ${APP_SERVICE_TOKEN:?set APP_SERVICE_TOKEN in .env}
+      APP_READONLY_TOKEN: ${APP_READONLY_TOKEN:?set APP_READONLY_TOKEN in .env}
+      DISCORD_TOKEN: ${DISCORD_TOKEN:?set DISCORD_TOKEN in .env}
+      DISCORD_CHANNEL_ID: ${DISCORD_CHANNEL_ID:?set DISCORD_CHANNEL_ID in .env}
+      DISCORD_ALLOWED_USERS: ${DISCORD_ALLOWED_USERS:-}
+      BOT_STATE: /data/state.json
+    volumes:
+      - bot_data:/data
+
 volumes:
   pg_data:
   match_uploads:
+  bot_data:
