@@ -48,6 +48,9 @@ PUT /api/v1/tournaments/12
 
 Engines are configured, never coded in: `APP_SCREENSHOT_MODE=READ_AND_STORE`, `APP_SCREENSHOT_READER=CLAUDE_VISION,NONE`, `ANTHROPIC_API_KEY`.
 
+## Service token (bot and phone page)
+With `APP_AUTH_ENABLED=true`, a client that sends `Authorization: Bearer <APP_SERVICE_TOKEN>` is the service user with the EDITOR role: it can read and write (including capture drafts) but not call `/api/v1/admin/**`. Basic auth keeps working next to it. Without the header, or with a wrong token, the answer is 401.
+
 ## Errors
 
 All errors are [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem documents, content type `application/problem+json`:
