@@ -29,6 +29,7 @@ Status legend: DONE = already in the repo (scaffold PR), TODO = open, ASK = bloc
 | BP-7 | Second reference implementation spike (FastAPI or .NET minimal) that passes the suite, to prove portability | BP-3 | suite green against it in CI | TODO |
 | BP-8 | Frontend client generated from `spec/openapi.json` (no imports from backend code) | F-1 | | TODO |
 | BP-9 | Run the suite against auth enabled (`API_TOKEN`) once login exists | L-2 | | TODO |
+| BP-2 | Conformance against a throwaway stack: `docker-compose.test.yml` (in-memory database, port 18080) and `conformance/run_isolated.sh`, so local runs stop writing test rows into the real database | BP-1 | live database unchanged after a full run | DONE |
 
 ## 2. Phase 1 - Data migration (backend MVP)
 
