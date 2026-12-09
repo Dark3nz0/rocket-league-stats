@@ -1,50 +1,77 @@
 # Future input: the Rocket League Stats API
 
-Status: idea for a distant future version. Nothing is built. Source: <https://www.rocketleague.com/developer/stats-api>
-(the page could not be fetched by the assistant, HTTP 403; this note uses only the description the owner pasted:
-"The Stats API broadcasts JSON messages over a local socket while a match is in progress. Messages are sent both at a
-configurable periodic rate and when specific match events occur. Event data is always emitted on the same tick that
-the event occurs, regardless of the user's PacketSendRate"). Field names and event names must be checked against the
-official page before any work starts.
+Status: idea for a later version. Nothing is built. Source: the official page "Rocket League Stats API" (saved copy read
+on 2026-12-09; check the page again before building, the API may change). Related: Horizon 4 in [ROADMAP.md](../ROADMAP.md),
+task L-8 in [TASKS.md](../TASKS.md).
+
+## What the game offers
+
+- The PC client opens a **TCP socket (default port 49123) and/or a WebSocket (49124)** on the player's own machine. Both are local.
+- It is switched on by editing `TAStatsAPI.ini` (or `DefaultStatsAPI.ini`) in the game's `TAGame\Config` folder, section `[TAGame.MatchStatsExporter_TA]`: `PacketSendRate` (state packets per second, 0 = off, max 120), `Port`, `WebPort`. The client must be restarted after any change.
+- Every message is `{"Event": "...", "Data": {...}}`. Two kinds:
+  - `UpdateState`, sent `PacketSendRate` times per second: every player (name, `PrimaryId` = `Platform|Uid|Splitscreen`, team 0 blue / 1 orange, **Score, Goals, Shots, Assists, Saves, Touches, CarTouches, Demos**) and the game (team scores, seconds left, overtime flag, playlist id, arena, winner).
+  - Events, sent on the tick they happen whatever the packet rate: `MatchCreated`, `MatchInitialized`, `RoundStarted`, `CountdownBegin`, `GoalScored` (scorer, assister, **goal speed**, goal time, ball location), `StatfeedEvent` (any stat earned, such as a demolition or a save, with main and secondary player), `BallHit`, `BoostPickup`, `CrossbarHit`, `ClockUpdatedSeconds`, `PlayerJoined`, `PlayerLeft`, `MatchPaused/Unpaused`, goal replay events, `MatchEnded` (winner team), `PodiumStart`, `MatchDestroyed`, `ReplayCreated`.
+- `MatchGuid` is present only for online or LAN matches.
+- The game also **accepts commands** over the same socket (`ChangePOV`, `LoadReplay`, `SeekReplay`, `SetGameSpeed`, `SetHUDVisibility`, `SetMatchPaused`). They steer the spectator camera and replay playback; they do not touch match results.
+- Some fields are only sent to spectators (car speed, boost, and so on). The ones above are sent to players too.
 
 ## Can the REST API support it? Yes, with a small bridge
 
-The socket is local to the machine that runs the game, so something has to run next to the game, listen to the socket
-and talk to our API. The REST API does not need to receive the stream; it only needs the result of each match.
+The socket is local to the machine that runs the game, so a small program (the bridge) runs next to it, listens to the socket and sends **one request per finished match** to our API. The API does not need the stream.
 
 ```mermaid
 flowchart LR
-  G["Rocket League (PC)"] -- "local socket, JSON messages" --> B["Bridge (small program on that PC)"]
-  B -- "one request per finished match" --> API["REST API"]
+  G["Rocket League client (PC)"] -- "TCP 49123 / WebSocket 49124" --> B["Bridge (small program on that PC)"]
+  B -- "one POST per finished match" --> API["REST API"]
   API --> DB[("PostgreSQL")]
 ```
 
-1. The bridge keeps the periodic state while a match runs and watches the events.
-2. When the match ends it builds one `IngestMatchCommand` (teams, score, players with goals, assists, saves, shots, points, own goals, MVP, overtime) and calls `POST /api/v1/matches`, or `POST /api/v1/matches/drafts` if a person should check it first.
-3. The match id the game provides goes into `externalMatchId`, so a retry or a second player's PC never creates a duplicate (the API already refuses a repeated `externalMatchId`).
-4. The bridge sends the service token (`Authorization: Bearer ...`, role EDITOR or CAPTURER) and `X-Actor: stats-api:<pc name>`.
+1. The bridge keeps the last `UpdateState` and records every `GoalScored` and `StatfeedEvent` of the match.
+2. On `MatchEnded` it builds one match body and calls `POST /api/v1/matches` (or `POST /api/v1/matches/drafts` so a person checks it in Discord first).
+3. It sends the service token and `X-Actor: stats-api:<pc name>`.
 
-## What the API already has for it
+## How the fields map to what we store
 
-| Need | Today |
+| We store | Stats API | Note |
+|---|---|---|
+| side BLUE / ORANGE | `TeamNum` 0 / 1 | direct |
+| goals, assists, saves, shots | `Goals`, `Assists`, `Saves`, `Shots` | direct |
+| points | `Score` | direct |
+| team score | `Game.Teams[].Score` | direct |
+| overtime | `bOvertime` | direct |
+| mode 2V2 / 3V3 / 4V4 | count players per team | do not depend on `PlaylistId` |
+| player | `PrimaryId` (platform id) and `Name` | map once to our players (`players.external_platform_id`, aliases) |
+| `externalMatchId` (dedupe) | `MatchGuid` | only for online or LAN matches; for others build a key from date, players and score |
+| mazapan (`blueLed` / `orangeLed`) | goal sequence from `GoalScored` | **can be computed**, no longer typed by hand |
+| MVP | not sent | derive: best `Score` of the winning team |
+| own goals | no field | maybe a `StatfeedEvent`; unverified, test with a real match |
+| final of the night | not known by the game | stays a person's decision (`!final`) |
+| team names | only "Blue" / "Orange" | our team resolution by roster stays |
+| bots | not documented | test with a bot match |
+
+## What it unlocks: the records that wait for replay data
+
+| Record (NEEDS_DATA today) | Source in the Stats API |
 |---|---|
-| One call per finished match with every stat of the end screen | `POST /matches` |
-| Dedupe by the game's match id | `externalMatchId` |
-| A person checks before saving | capture drafts (`POST /matches/drafts`, `PATCH`, `/confirm`) |
-| Machine credential with limited rights | service tokens and the CAPTURER role |
-| Who is who | `player_aliases` and `players.external_platform_id` (platform ids can be mapped to our players once) |
+| Kill them all (demolitions in a match) | `Demos` per player |
+| Venado (most demolished in a match) | `StatfeedEvent` Demolish with `SecondaryTarget`, or `Attacker` in `UpdateState` |
+| Precoz / Lentiña (fastest and slowest goal) | `GoalSpeed` (Unreal units per second; 1 unit = 1 cm, so mph = value x 0.0224) |
+| Que siga la fiesta (longest match) | clock events plus the time between `MatchInitialized` and `MatchEnded` |
+| Bumper (collisions in a session) | maybe `CarTouches`; the page says "touches by the car body (not ball)", confirm with a real match |
+| The Shadow (unofficial 3x3 goals) | goals per player in private matches, once identified |
+| Estás ahí? (ping) | **not offered** |
 
-## What is missing (all small, none touches the contract's core)
+## What the API still needs (small)
 
-1. An ingestion source row, for example `STATS_API` (one-line migration, like `DISCORD` in V13).
-2. Extra stats the game may report that the end screen does not show (the description of the records waiting for replay data: collisions, demolitions, ping, match length, goal speed). They need a new table for per-player and per-match extras and the views that fill the eight NEEDS_DATA records. The matches table stays as it is.
-3. Identity mapping from platform ids and in-game names to our players, which the bridge would ask the API for (a lookup by platform id) or keep in a small file.
-4. Live use (a scoreboard while the match is still running) is a different feature: it would need pushing data to clients (Server-Sent Events or WebSocket), which the REST API does not do today. Not needed to record results.
+1. An ingestion source row, for example `STATS_API` (one-line migration, as `DISCORD` in V13).
+2. Storage for per-player and per-match extras (demolitions, touches, goal speeds, match length): a new table plus views for the records above. The `matches` and `match_player_stats` tables stay as they are.
+3. A lookup of a player by platform id for the bridge.
+4. Live use (a scoreboard while the match runs) would need server push (Server-Sent Events or WebSocket). Recording results does not.
 
-## Limits to keep in mind
+## Limits and good news
 
-- It runs where the game runs. Players on consoles are not covered; for those, screenshots and the Discord bot stay the way in. Whether console matches can appear in a PC player's stream (for example as other players in the same lobby) must be read on the official page.
-- One match may be seen by several PCs. Deduplication by the game's match id is what makes that safe.
-- Until the page is read in full, treat the list of events and fields as unknown.
-
-Related roadmap item: Horizon 4 in [ROADMAP.md](../ROADMAP.md) (task L-8 in [TASKS.md](../TASKS.md)).
+- **Console friends can be in it.** The stream lists every player in the match the PC client is in, so one group member on PC (any platform of the others) is enough to capture the whole lobby. A match with no PC player in it cannot be captured this way, so screenshots and the Discord bot stay.
+- It only sees matches while a PC client in that match runs with the setting on. Several PCs in one match produce duplicates; the key (`MatchGuid`) handles that.
+- Replays: the bridge could ask the game to `LoadReplay` and `SetGameSpeed` a saved replay, and read the same stream while it plays (`bReplay` is true), which could backfill matches that were never typed in. Untested idea.
+- Ping is not offered, so Estás ahí? stays manual.
+- Do not build before checking a real match's messages: own goals, bots and `CarTouches` are unverified.
