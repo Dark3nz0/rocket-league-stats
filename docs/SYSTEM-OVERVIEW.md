@@ -88,7 +88,7 @@ erDiagram
 | `match_player_stats` | one row per player per match | PK (match_id, player_id); points, goals, assists, saves, shots, own_goals, mvp, side |
 | `championships`, `championship_roster` | title record (team, date, final match) and its players | created automatically when a final is ingested; one per final match |
 | `assets`, `storage_providers` | image location | unique (provider, key) |
-| `pending_match_uploads` | screenshot queue (phase 3) | |
+| `pending_match_uploads` | capture drafts: every screenshot upload, with status PENDING / OCR_READY / COMPLETED / DISCARDED, payload (JSON), `source` (SCREENSHOT, DISCORD, MOBILE_APP), `external_ref` (dedupe), `reader_code`, `requested_by` | see BR-DRAFTS |
 | `game_modes`, `ingestion_sources`, `roles`, `logo_kinds` | lookups | |
 | `app_users`, `user_roles` | dormant auth | |
 | `audit_log` | change history | written by the application on every core-table write, before/after JSON, `changed_by` from header `X-Actor` |

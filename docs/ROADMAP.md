@@ -10,19 +10,18 @@ Guiding rules
 - Dates are intentionally absent: order and dependencies matter, not calendar promises.
 
 ## Horizon 0 - Done: foundation and real data (PRs #5, #8, #9)
-Normalized schema, views for every metric, REST API, finals and crowning, unnamed teams, bots, team name and logo history, asset storage abstraction, audit log, OpenAPI contract, 69 BDD conformance scenarios, CI workflow. The real history is imported from three sources (SQLite, champions sheet, SQL Server backup) with skills, records, player and team logos, former team names and side tournaments (no stats).
+Normalized schema, views for every metric, REST API, finals and crowning, unnamed teams, bots, team name and logo history, asset storage abstraction, audit log, OpenAPI contract, 179 BDD conformance scenarios, CI workflow. The real history is imported from three sources (SQLite, champions sheet, SQL Server backup) with skills, records, player and team logos, former team names and side tournaments (no stats).
 
 Still open from this horizon
-- Review the data decisions left for you: real dates for former names and tournaments (TASKS section 7, DQ-4, TN-3, TN-5)
-- Make the CI conformance check required and protect `main` [P0-6, BP-2]
-- Fill the known bot names (list to be provided; see "Bots" below) [Q17]
-- Port the useful SQL Server stored procedures to endpoints or views [SRC-4]
+- Real dates for the former team names and logos (best-guess placeholders are in place and flagged as estimates) [TN-3]
+- Legacy screenshot files (234 paths) [DQ-2]
+- Done since: tournament sheet loaded (podiums, dates, links), CI conformance check required on `main`, bot names seeded, stored procedures ported, conformance runs on a throwaway stack
 
 ## Horizon 1 - Next: make it usable every Thursday
 Goal: stop using the spreadsheet.
 - Web dashboards: leaderboard, player profile, team page, finals board, Thursday recap, match review [F-1 to F-7]
 - Fast manual entry form with roster preload, crowning dialog, "was ahead" checkbox, bot toggle [F-4, F-8, L-7]
-- Complete the API for editing: update/delete matches, merge teams, player management, typed stats responses [A-3 to A-9, A-14, A-16]
+- API editing is done (match edit/soft delete/restore, player edit and merge, aliases, filters, championships list); typed stats responses are left [A-16]
 - Match screenshots uploaded and shown in the review feed [A-12, F-5]
 - Test base with a real database (Testcontainers) and close the gaps listed in BLUEPRINT [A-2, BP-3]
 - Backups verified by an actual restore drill [L-3]
