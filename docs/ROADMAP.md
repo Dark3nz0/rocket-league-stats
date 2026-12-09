@@ -44,7 +44,7 @@ Goal: entering a night of matches takes minutes.
 - Rename configuration variables to implementation-neutral names [BP-6]
 
 ## Horizon 4 - Distant: automatic capture and other clients
-- Rocket League Stats API (local socket on the PC that runs the game): a small bridge turns each finished match into one `POST /matches`; feasibility and gaps in [integrations/ROCKET-LEAGUE-STATS-API.md](integrations/ROCKET-LEAGUE-STATS-API.md) [L-8]
+- Rocket League Stats API (local socket on the PC that runs the game): a small bridge turns each finished match into one `POST /matches`; it can also compute the mazapan and fill most NEEDS_DATA records (demolitions, goal speed, match length), not ping; feasibility and gaps in [integrations/ROCKET-LEAGUE-STATS-API.md](integrations/ROCKET-LEAGUE-STATS-API.md) [L-8]
 - The eight NEEDS_DATA records (replay-only stats such as ping, demolitions, goal speed) wait for this horizon; their hand-entered claims stand until then. Replay-driven capture through the same ingestion port: BakkesMod plugin and/or Ballchasing polling, deduplicated by `externalMatchId` [L-1]
 - Mobile app against the published OpenAPI contract [L-5]
 - Fair-team suggestions for the next Thursday, share cards for the group chat
