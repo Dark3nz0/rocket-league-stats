@@ -7,7 +7,7 @@ tools involved.
 ## The job
 A friends' group tracked Rocket League stats in a spreadsheet every Thursday. The goal: turn it into a normalized
 PostgreSQL database, a REST backend (Java/Spring) with a contract any other stack can implement, a legacy-data migration,
-documentation, and later dashboards. About 2 weeks of calendar time, 17 pull requests, written mostly through conversation.
+documentation, and later dashboards. About 2 weeks of calendar time, 33 pull requests, written mostly through conversation.
 
 ## Files here
 | File | What it holds |

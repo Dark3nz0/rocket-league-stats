@@ -68,9 +68,12 @@ flowchart TD
 | 12-08 | "Finish API items: no hard deletes, aliases, filters, screenshot storage" | V10 soft delete, V11 aliases, match edit/restore, filters, asset config | 28 |
 | 12-08 | "Side tournaments have one logo and a Challonge page with type and what happened" | V12 bracket type and summary, `logoAssetId`, Challonge link check | 29 |
 | 12-08 | "Manual capture is slow; the owner is not on PC; the group uses Discord" | V13 persistent drafts, reader strategy with a Claude vision engine, tasks C-6 to C-9 (Discord bot, mobile page) | 30 |
+| 12-08 | "Merge, then keep the roster flexible: people arrive late and leave early" | task C-10 (here-now list in the phone page) | 31 |
+| 12-09 | "Here is the tournament sheet and the winners" | 25 podiums, Challonge links, rules and dates loaded through the API; Cruz Azul and Tournament Champion recomputed; test data removed from the live database | 32 |
+| 12-09 | "Run the conformance suite on a throwaway database" | `docker-compose.test.yml` and `conformance/run_isolated.sh`; placeholder name and logo dates made consistent with match history | 33 |
 | 12-08 | "How are estimated dates managed?" (found a gap) | `datesEstimated` on names and logos, PUT endpoints, `/estimated-dates` worklist | 19 |
 
 ## What the numbers looked like at the end of the second week
-- 30 pull requests, 13 Flyway migrations, 179 conformance scenarios, about 1,320 matches loaded.
+- 33 pull requests, 13 Flyway migrations, 179 conformance scenarios, about 1,320 matches loaded.
 - Open on purpose: porting SQL Server stored procedures (SRC-4), screenshot files (DQ-2, now configurable storage), real dates and podiums for side
   tournaments (entered by hand later), frontend.
