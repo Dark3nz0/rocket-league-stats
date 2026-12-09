@@ -111,6 +111,10 @@ Check it works:
 curl -s localhost:8080/api/v1/stats/players          # [] on an empty DB
 open http://localhost:8080/swagger-ui.html           # xdg-open on Linux
 ```
+Credential for the Discord bot and the phone page: generate a secret (`openssl rand -hex 32`), put `APP_SERVICE_TOKEN=<secret>` and `APP_AUTH_ENABLED=true` in `.env` (git-ignored) and restart the backend. The clients send `Authorization: Bearer <secret>` and get the EDITOR role (read and write, not `/api/v1/admin`). With auth off (the default) the token is ignored and the API stays open on the LAN. The bot should also send `X-Actor: discord:<user>` so the audit log names who entered each match.
+
+Discord side (for the bot, C-6): in the Discord Developer Portal create an application and a bot, copy the bot token into the bot's own `.env` (never into the repo), enable the Message Content intent, invite the bot to the server with the permissions View Channel, Send Messages, Read Message History and Attach Files, and create one private text channel (for example `#rl-captura`) that only the players and the bot can see. The bot listens only in that channel.
+
 Screenshot reading with a Claude vision model: put `ANTHROPIC_API_KEY=...`, `APP_SCREENSHOT_MODE=READ_AND_STORE` and `APP_SCREENSHOT_READER=CLAUDE_VISION` in `.env` (git-ignored; `.env.example` shows the names), then `docker compose up -d --build backend`. Test screenshots for trying a reader live in `legacy/data/screenshots/` (git-ignored, never committed).
 
 Full stack in containers instead: `docker compose up -d --build` (verified on macOS with Colima: db, backup and backend all come up; the API answers on :8080).
