@@ -46,6 +46,10 @@ PUT /api/v1/tournaments/12
 2. Read `draft` in the answer (filled only when a reader engine is configured), show it to the people, then `PUT /api/v1/matches/drafts/{draftId}` with the corrected match body.
 3. `POST /api/v1/matches/drafts/{draftId}/confirm` creates the match (or `/discard`). Drafts survive restarts; `GET /api/v1/matches/drafts?status=PENDING` lists what is waiting.
 
+Typing before the photo (the usual night): `POST /api/v1/matches/drafts` (optional `externalRef`, `source`, `matchDate`, partial `payload`; no image needed), then `PATCH /api/v1/matches/drafts/{id}` with whatever changed (fields sent replace the stored ones, `null` removes one, `players` is replaced whole), then `POST /api/v1/matches/drafts/{id}/image` (multipart `file`; with a reader configured it only fills what was not typed), then `/confirm`. A half-typed draft is only validated at confirm (400 with the missing fields).
+
+Insight for the bot: `GET /api/v1/teams/resolve?players=Hugo,Pp,Fabri` or `?name=Los Betozz` (the team, whether it has a name, `known=false` for a roster that never played together); `GET /api/v1/stats/matchup?team1=&team2=` (record, win chance, rosca / super rosca / mazapan frequency, colors, streaks, form; optional `date` for one session, `from`/`to`, `finalsOnly=true`); `GET /api/v1/stats/teams/{id}/profile` (same block for one team against everybody, same bounds).
+
 Engines are configured, never coded in: `APP_SCREENSHOT_MODE=READ_AND_STORE`, `APP_SCREENSHOT_READER=CLAUDE_VISION,NONE`, `ANTHROPIC_API_KEY`.
 
 ## Service token (bot and phone page)
