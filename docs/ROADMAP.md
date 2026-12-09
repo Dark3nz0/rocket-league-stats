@@ -13,7 +13,6 @@ Guiding rules
 Normalized schema, views for every metric, REST API, finals and crowning, unnamed teams, bots, team name and logo history, asset storage abstraction, audit log, OpenAPI contract, 179 BDD conformance scenarios, CI workflow. The real history is imported from three sources (SQLite, champions sheet, SQL Server backup) with skills, records, player and team logos, former team names and side tournaments (no stats).
 
 Still open from this horizon
-- Real dates for the former team names and logos (best-guess placeholders are in place and flagged as estimates) [TN-3]
 - Legacy screenshot files (234 paths) [DQ-2]
 - Done since: tournament sheet loaded (podiums, dates, links), CI conformance check required on `main`, bot names seeded, stored procedures ported, conformance runs on a throwaway stack
 
@@ -43,7 +42,7 @@ Goal: entering a night of matches takes minutes.
 - Rename configuration variables to implementation-neutral names [BP-6]
 
 ## Horizon 4 - Distant: automatic capture and other clients
-- Replay-driven capture through the same ingestion port: BakkesMod plugin and/or Ballchasing polling, deduplicated by `externalMatchId` [L-1]
+- The eight NEEDS_DATA records (replay-only stats such as ping, demolitions, goal speed) wait for this horizon; their hand-entered claims stand until then. Replay-driven capture through the same ingestion port: BakkesMod plugin and/or Ballchasing polling, deduplicated by `externalMatchId` [L-1]
 - Mobile app against the published OpenAPI contract [L-5]
 - Fair-team suggestions for the next Thursday, share cards for the group chat
 
