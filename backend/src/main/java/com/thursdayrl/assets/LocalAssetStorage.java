@@ -38,7 +38,8 @@ public class LocalAssetStorage implements AssetStorage {
     @Override public void delete(String key) throws IOException { Files.deleteIfExists(resolve(key)); }
 
     private Path resolve(String key) {
-        Path p = root.resolve(key).normalize();
+        // legacy keys look like "/uploads/match_x.jpg": treat them as relative to the asset directory, never as absolute paths
+        Path p = root.resolve(key.replaceFirst("^/+", "")).normalize();
         if (!p.startsWith(root)) throw new IllegalArgumentException("Path escapes asset directory: " + key);
         return p;
     }
