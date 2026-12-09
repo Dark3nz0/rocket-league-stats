@@ -6,7 +6,8 @@ Black-box behaviour tests for **any** implementation of the Rocket League Tracke
 cd conformance
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-BASE_URL=http://localhost:8080 behave features            # all
+conformance/run_isolated.sh                              # recommended: throwaway database and backend (docker-compose.test.yml, port 18080), removed afterwards
+BASE_URL=http://localhost:8080 behave features            # all, against whatever runs on 8080 (the suite WRITES test rows into that database)
 BASE_URL=http://localhost:8080 behave features --tags=@BR-FINALS
 ```
 

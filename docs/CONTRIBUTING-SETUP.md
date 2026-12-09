@@ -117,7 +117,8 @@ Smoke test of the containerized stack:
 ```sh
 docker compose ps                                      # db healthy, backend running
 curl -s localhost:8080/actuator/health || curl -s localhost:8080/api/v1/stats/players
-BASE_URL=http://localhost:8080 behave conformance/features   # 179 scenarios pass
+conformance/run_isolated.sh                                   # 179 scenarios pass; own throwaway database, nothing written to yours
+BASE_URL=http://localhost:8080 behave conformance/features   # 179 scenarios pass   # alternative: writes test rows into the database behind :8080
 ```
 Conformance scenarios leave test data behind: before importing real data run `docker compose down -v && docker compose up -d --build`.
 
