@@ -182,8 +182,8 @@ Trail added now: every non-GET request (and any error) is logged on logger `acce
 | TN-2 | Player logos from the Drive folder (`import_player_logos.py`): file is LOGO, `Bio` file is LOGO_ALT, extra files become old logos with a placeholder date | DONE |
 | TN-4 | Side-tournament podiums: table `tournament_placements`, `PUT/GET /tournaments/{id}/placements`, records Cruz Azul and Tournament Champion | DONE |
 | TN-6 | Tournament bracket type (V12 lookup), summary, logo by `logoAssetId` or `logoUrl`, Challonge link check; 4 scenarios | DONE |
-| TN-5 | Enter the podium (1st and 2nd place players) of each side tournament by hand | TODO (you) |
-| TN-3 | Replace the estimates with real dates when known (`GET /estimated-dates` lists 71: 25 tournaments, 24 team names, 20 team logos, 2 player logos; use the PUT endpoints in BR-DATES-1 / BR-TOURNAMENT-5) | TODO (you) |
+| TN-5 | Podiums of the 25 side tournaments: winners, 2nd, 3rd and tied 3rd entered from the sheet "Torneos" on 2026-12-09, plus the two teams the sheet did not list (Piratas Encantadozz = Marino and Ozz, Negativos = Pepe and Hugo) | DONE |
+| TN-3 | All 25 side-tournament dates are real now (loaded from the sheet and confirmed). Other estimates remain (`GET /estimated-dates`: 18 team names, 8 team logos, 2 player logos) | TODO (you: team name and logo dates) |
 | DQ-1 | DONE: Fragiles = Ozz/Rafa/Vic, Aguadores = Hugo/Krane/Ozz, Los Miserables = Hugo/Krane/Vic, Tilin mazapán merged into Tilin Mazapan (`migration/merge_teams.py`, hint `team_merges`). The other rosters that played under those names in the backup (teams 154, 141, 171) stay as separate unnamed teams | DONE |
 | DQ-2 | 234 legacy screenshot paths (`/uploads/...`) are not URLs: kept as LOCAL assets until the files are provided | ASK |
 | DQ-3 | DONE: the three mixed-up 2025-06-12 matches that broke their score are corrected (`migration/fix_known_data_issues.py`, run by `load_all.sh`; goals add up, one MVP). The 4 matches without player stats have no rows in either source (accepted, score only). The 2 matches with a generic Bot on both sides are restored: V4 lets a bot play for both sides (key = match, player, side), and the two bots are named Samara (first) and Centice (second) with their stats back | DONE |
@@ -192,7 +192,7 @@ Trail added now: every non-GET request (and any error) is logged on logger `acce
 | DOC-1 | V1 is frozen after the merge of PR #8/#9: every schema change is a `V2__` file | DONE |
 
 ## 8. Suggested order for the next steps
-1. You: replace estimated dates (TN-3) and enter podiums (TN-5) when you remember them.
+1. You: replace the estimated team name and logo dates (TN-3)
 2. Small engineering items: A-16 typed responses, A-13 health check, P0-5 `mvn verify` and Python lint, P0-7 commit check, P1-6 ETL unit tests.
 3. Frontend (F-1 onward, bots dashboard BOT-1), generated client from `spec/openapi.json`.
 4. Capture: C-1, C-2 (a real reader needs your decision Q8), then replay and external sources (L-1).
