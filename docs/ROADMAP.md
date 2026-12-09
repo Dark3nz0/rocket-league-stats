@@ -4,6 +4,8 @@ What is planned, in what order, and what is **deliberately not being done now**.
 [TASKS.md](TASKS.md) (ids in brackets); how things work today is in [SYSTEM-OVERVIEW.md](SYSTEM-OVERVIEW.md);
 what must never change is in [BLUEPRINT.md](BLUEPRINT.md).
 
+The picture version (architecture, capture flow, roadmap graph) is in [VISUAL-OVERVIEW.md](VISUAL-OVERVIEW.md).
+
 Guiding rules
 - The PostgreSQL schema and the REST contract are fixed; everything else may be replaced (ADR 0001).
 - Every future feature must fit behind an existing seam (ingestion port, asset storage, auth tables, SQL views) so none of the items below forces a redesign.
