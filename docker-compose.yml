@@ -78,6 +78,7 @@ services:
       DISCORD_CHANNEL_ID: ${DISCORD_CHANNEL_ID:?set DISCORD_CHANNEL_ID in .env}
       DISCORD_ALLOWED_USERS: ${DISCORD_ALLOWED_USERS:-}
       BOT_STATE: /data/state.json
+      BOT_LANG: ${BOT_LANG:-es}
     volumes:
       - bot_data:/data
 
