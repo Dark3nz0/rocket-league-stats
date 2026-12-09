@@ -55,6 +55,9 @@ Engines are configured, never coded in: `APP_SCREENSHOT_MODE=READ_AND_STORE`, `A
 ## Service token (bot and phone page)
 With `APP_AUTH_ENABLED=true`, a client that sends `Authorization: Bearer <APP_SERVICE_TOKEN>` is the service user with the EDITOR role: it can read and write (including capture drafts) but not call `/api/v1/admin/**`. Basic auth keeps working next to it. Without the header, or with a wrong token, the answer is 401.
 
+## Roles and tokens
+With `APP_AUTH_ENABLED=true` the role comes from the token (Basic auth users keep their own roles): `APP_READONLY_TOKEN` = VIEWER (reads only), `APP_CAPTURE_TOKEN` = CAPTURER (reads, plus `POST /matches`, `POST /matches/screenshot` and everything under `/matches/drafts`; cannot edit or delete matches, players, teams or tournaments), `APP_SERVICE_TOKEN` = EDITOR (reads and all writes). None of them reaches `/api/v1/admin/**` (ADMIN, Basic auth only). A wrong or missing token answers 401, and a token without the needed role also answers 401 (the Basic-auth entry point), not 403.
+
 ## Errors
 
 All errors are [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem documents, content type `application/problem+json`:

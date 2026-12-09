@@ -136,6 +136,7 @@ A frontend only depends on `spec/openapi.json`: generate its API client from tha
 ### Cross-cutting
 - BR-ERR-1 Errors are RFC 9457 problem documents: 400 invalid input, 404 unknown id, 409 conflict (duplicates, overlapping periods). See BR-ERRORS-1.
 - BR-AUDIT-1 Every insert/update/delete on core tables is recorded in `audit_log` by the application (table, row key, action, old/new row as JSON, `changed_by`). The actor is the request header `X-Actor` when present. Bulk ETL loads are not audited. Read with `GET /api/v1/admin/audit` (filters table, rowPk, changedBy, limit).
+- BR-AUTH-2 Machine clients use bearer tokens, one per role: `APP_READONLY_TOKEN` VIEWER, `APP_CAPTURE_TOKEN` CAPTURER (add matches via drafts, screenshots or POST /matches; no edit or delete), `APP_SERVICE_TOKEN` EDITOR. No token reaches `/admin`.
 - BR-AUTH-1 Auth is dormant (`APP_AUTH_ENABLED=false`). When enabled: reads need a role in VIEWER/EDITOR/ADMIN, writes EDITOR/ADMIN, `/api/v1/admin/**` ADMIN. Roles live in `user_roles`.
 - Gap: response shapes of `/stats/*/periods`, `/stats/teams` and `/stats/finals/*` are generic JSON objects in the contract (snake_case keys from the views). Typed schemas are task A-16; until then the keys in the scenarios are the contract.
 

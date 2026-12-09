@@ -23,6 +23,8 @@ spring:
 app:
   auth:
     enabled: ${APP_AUTH_ENABLED:false}
+    capture-token: ${APP_CAPTURE_TOKEN:}   # CAPTURER: add matches through drafts only
+    readonly-token: ${APP_READONLY_TOKEN:}   # VIEWER: read only (the bot uses it for people outside its whitelist)
     service-token: ${APP_SERVICE_TOKEN:}   # shared secret for the bot / phone page (Authorization: Bearer ...); only used when auth is enabled
   assets:
     default-provider: ${APP_ASSETS_PROVIDER:LOCAL}   # where NEW uploads go: LOCAL | S3

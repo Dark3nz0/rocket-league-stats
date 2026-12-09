@@ -1,6 +1,6 @@
 # Discord bot: command reference (proposal, C-6)
 
-The bot listens in one private channel (`#rl-captura`) and turns chat into the same capture drafts the API already has
+The bot listens in one private channel (`#💻-rl-capture`) and turns chat into the same capture drafts the API already has
 (see [API.md](../API.md), "Capture drafts"). Documentation is in English; **the commands themselves are Spanish**.
 Prefix: `!`. Status: reviewed with the owner; the backend side (C-11 to C-13) is implemented, the bot itself is not yet.
 
@@ -17,7 +17,7 @@ The bot keeps **one open match per channel**. A new photo or `!nuevo` while one 
 
 ## Who can use it
 
-An allow-list of Discord user ids in the bot's environment (git-ignored `.env`): `DISCORD_ALLOWED_USERS=<id>,<id>` (Developer Mode in Discord, right-click a user, Copy User ID). Today it holds the owner and Mayin. Messages from anyone else are ignored without an answer. Optionally a Discord role id (`DISCORD_ALLOWED_ROLE`) can be used instead of listing users. Every API call carries `X-Actor: discord:<user name>` so the audit log shows who entered what.
+An allow-list of Discord user ids in the bot's environment (git-ignored `.env`): `DISCORD_ALLOWED_USERS=<id>,<id>` (Developer Mode in Discord, right-click a user, Copy User ID). Today it holds the owner and Mayin. Users on the list may run every command (the bot uses the EDITOR token). Everybody else in the channel may only run the read commands (`!ver`, `!resumen`, `!previa`, `!finales`, `!historial`, `!duelo`, `!quienes`, `!partidos`, `!borradores`, `!ayuda`); the bot answers "read only" to a write command and sends the read-only token (VIEWER), so the API refuses writes even if the bot has a bug. Optionally a Discord role id (`DISCORD_ALLOWED_ROLE`) can be used instead of listing users. Every API call carries `X-Actor: discord:<user name>` so the audit log shows who entered what.
 
 ## Commands
 
