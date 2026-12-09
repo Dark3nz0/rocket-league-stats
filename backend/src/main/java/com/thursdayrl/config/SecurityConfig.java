@@ -24,7 +24,8 @@ public class SecurityConfig {
                                     @Value("${app.auth.enabled:false}") boolean authEnabled,
                                     @Value("${app.auth.service-token:}") String serviceToken,
                                     @Value("${app.auth.capture-token:}") String captureToken,
-                                    @Value("${app.auth.readonly-token:}") String readonlyToken) throws Exception {
+                                    @Value("${app.auth.readonly-token:}") String readonlyToken,
+                                    @Value("${app.auth.admin-token:}") String adminToken) throws Exception {
         http.csrf(AbstractHttpConfigurer::disable);
         if (!authEnabled) {
             http.authorizeHttpRequests(a -> a.anyRequest().permitAll());
@@ -40,7 +41,7 @@ public class SecurityConfig {
                     .anyRequest().denyAll())
                 .httpBasic(Customizer.withDefaults());
             ServiceTokenFilter tokens = new ServiceTokenFilter().with(serviceToken, "EDITOR")
-                    .with(captureToken, "CAPTURER").with(readonlyToken, "VIEWER");
+                    .with(captureToken, "CAPTURER").with(readonlyToken, "VIEWER").with(adminToken, "ADMIN");
             if (!tokens.isEmpty()) {
                 http.addFilterBefore(tokens,
                         org.springframework.security.web.authentication.www.BasicAuthenticationFilter.class);
