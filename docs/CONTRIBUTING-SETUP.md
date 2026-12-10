@@ -256,4 +256,16 @@ The pull request title follows the same format (`type: Subject`).
 
 ## Thursday night: one command
 
-`scripts/session.sh` starts Colima if Docker is down, then the database, API and Discord bot, and waits until the API answers and the bot is connected. `scripts/session.sh status|logs|stop` do what they say; data stays in Docker volumes. It needs the git-ignored `.env` described above and prints no secrets.
+`scripts/session.sh` starts Colima if Docker is down, then the database, API and Discord bot, and waits until the API answers and the bot is connected. It needs the git-ignored `.env` described above and prints no secrets. `scripts/session.sh help` lists everything:
+
+| Command | Does |
+|---|---|
+| `start` (default) / `stop` / `restart` | Bring everything up (rebuilding images) or down; data stays in Docker volumes. Flag style (`--stop`) works too. |
+| `status` / `logs [bot\|backend\|db\|db-backup] [--since 1h]` | What is running; follow a service log. |
+| `doctor` | Checks Docker, containers, `.env`, auth (no token 401, read-only reads, read-only cannot write) and the bot connection; says what is wrong. |
+| `update` | `git pull --ff-only` on a clean `main`, then restart. |
+| `backup` | Database dump now, to `backups/manual/` (git-ignored). The daily backup container keeps running regardless. |
+| `rebuild` | Rebuild images without cache, then start. |
+| `reset-bot [--yes]` | Clears the bot's saved state (draft pointer, attendance); drafts in the API are kept. |
+| `open` | Opens the API docs and the Discord app. |
+| `autostart on\|off\|status` | Starts everything at login through a macOS launchd agent (`~/Library/LaunchAgents/com.thursdayrl.session.plist`, generated locally, not in git). |
