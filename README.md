@@ -72,7 +72,7 @@ The report lists anything that did not reconcile with the old summary tables, an
 | [docs/SYSTEM-OVERVIEW.md](docs/SYSTEM-OVERVIEW.md) | understand how it works: data model, metric definitions, API, extension points |
 | [docs/SRC-4-STORED-PROCEDURES.md](docs/SRC-4-STORED-PROCEDURES.md) | what happened to each of the 28 old stored procedures, and why the database keeps no logic ([ADR 0003](docs/adr/0003-no-logic-in-the-database.md)) |
 | [docs/API.md](docs/API.md) | how the REST contract is documented (OpenAPI file, Swagger UI, rules, tests) and how estimated dates work |
-| [claude-code-guide/](claude-code-guide/README.md) | sample walkthrough of how this project was built with Claude Code: timeline, diagrams, tools |
+| [claude-code-guide/](claude-code-guide/README.md) | how this project was built with Claude Code, plus a reusable playbook and templates for other teams |
 | [docs/ER-DIAGRAM.md](docs/ER-DIAGRAM.md) | see every table, column and foreign key of the database |
 | [docs/discord-bot/COMMANDS.md](docs/discord-bot/COMMANDS.md) | the Discord bot: every command and who may use it |
 | [docs/VISUAL-OVERVIEW.md](docs/VISUAL-OVERVIEW.md) | pictures: architecture, how a match gets in, roadmap, main tables |
