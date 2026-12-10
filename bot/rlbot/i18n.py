@@ -8,7 +8,7 @@ _lang = "es"
 
 ALIASES = {
     "en": {
-        "new": "nuevo", "blue": "azul", "orange": "naranja", "team": "equipo", "score": "marcador", "winner": "ganador",
+        "new": "nuevo", "teams": "equipos", "blue": "azul", "orange": "naranja", "team": "equipo", "score": "marcador", "winner": "ganador",
         "mode": "modo", "overtime": "extra", "comeback": "mz", "note": "nota", "goals": "goles", "assists": "asist",
         "saves": "salv", "shots": "tiros", "points": "puntos", "owngoal": "autogol", "remove": "quitar",
         "finalmatch": "final", "champion": "campeon", "cancel": "cancelar", "undo": "deshacer", "delete": "borrar",
@@ -18,6 +18,56 @@ ALIASES = {
     },
 }
 SIDE_WORDS = {"azul": "BLUE", "naranja": "ORANGE", "blue": "BLUE", "orange": "ORANGE"}
+
+HELP_ES = [
+    ("Escribir (solo lista blanca)", [
+        ("!nuevo", "Abre un partido vacio para capturarlo a mano."),
+        ("!azul Hugo Pp Fabri", "Jugadores del lado azul; avisa si ese equipo ya tiene nombre."),
+        ("!naranja Krane Mayin", "Jugadores del lado naranja."),
+        ("!equipo azul Los Betozz", "Pone un lado por nombre de equipo (toma su alineacion)."),
+        ("!equipos azul Los Betozz vs naranja Krane Mayin", "Los dos lados en una linea: color y luego nombre de equipo o jugadores."),
+        ("!marcador 3-2", "Goles, azul-naranja."),
+        ("!ganador azul", "Atajo cuando solo se sabe quien gano."),
+        ("!modo 3v3", "Fuerza el modo (2v2, 3v3, 4v4) cuando los lados son dispares."),
+        ("!extra", "Tiempo extra."),
+        ("!mz", "Mazapan: el que perdio iba ganando (se infiere del marcador; ponlo antes)."),
+        ("!nota texto", "Nota libre del partido."),
+        ("!stats Hugo 2 1 3 5 1200", "Goles, asistencias, salvadas, tiros y puntos, en ese orden."),
+        ("!goles Hugo 2", "Goles de un jugador."),
+        ("!asist Hugo 1", "Asistencias de un jugador."),
+        ("!salv Hugo 3", "Salvadas de un jugador."),
+        ("!tiros Hugo 5", "Tiros de un jugador."),
+        ("!puntos Hugo 1200", "Puntos de un jugador."),
+        ("!autogol Hugo 1", "Autogoles de un jugador."),
+        ("!mvp Hugo", "Marca el MVP del partido."),
+        ("!bot azul 1", "Completa un lugar vacio con un bot."),
+        ("!quitar Hugo", "Saca a un jugador del partido abierto."),
+        ("!final", "Marca el partido como la final de la noche."),
+        ("!campeon \"Nombre\"", "Nombre con el que se corona al campeon."),
+        ("!ok", "Confirma y guarda el partido."),
+        ("!cancelar", "Descarta el partido abierto."),
+        ("!deshacer", "Borra (con opcion de restaurar) el ultimo partido que guardaste hoy."),
+        ("!borrar 123", "Borra un partido guardado por id (ver !partidos)."),
+        ("!aqui Hugo Mayin", "Quienes estan jugando ahora."),
+        ("!seva Hugo", "Ya se fue; no se precarga en el siguiente partido."),
+        ("!invitado Rafa", "Juega solo esta noche."),
+        ("!fecha 2026-12-10", "Fecha de la noche (para capturar despues)."),
+    ]),
+    ("Consultas (todos)", [
+        ("!ver", "Partido abierto: lados, marcador, jugadores, MVP, rosca, super rosca, mazapan y lo que falta."),
+        ("!quienes", "Quienes estan aqui esta noche."),
+        ("!partidos", "Ultimos partidos de la noche con su id."),
+        ("!borradores", "Partidos abiertos (borradores) y su estado."),
+        ("!resumen", "Resumen de la noche: partidos, roscas, campeon, mejor y peor."),
+        ("!previa", "Antes del partido: los dos lados abiertos, solo con la sesion de hoy."),
+        ("!previa Hugo Pp vs Krane Mayin", "Lo mismo para cualquier par de equipos, solo hoy."),
+        ("!finales Los Betozz", "Todas las estadisticas de un equipo, solo finales."),
+        ("!finales A vs B", "Finales jugadas entre esos dos equipos."),
+        ("!historial A vs B", "Historial completo entre dos equipos, todos los partidos."),
+        ("!duelo Hugo vs Krane", "Cara a cara de dos jugadores (lados opuestos)."),
+        ("!ayuda", "Esta lista."),
+    ]),
+]
 
 CATALOGS = {
     "es": {
@@ -42,14 +92,14 @@ CATALOGS = {
         "missing": "Falta: {what}.", "missing_inline": "\nFalta: {what}",
         "render_match": "Partido del {day}", "render_final": " (FINAL)", "render_extra": " (extra)",
         "render_score": "Marcador: {b}-{o}", "render_mode": " · modo {mode}",
-        "render_mz": "Mazapan: el que perdio iba ganando", "render_champion": "Campeon: {name}", "render_note": "Nota: {note}",
+        "render_mz": "Mazapan: {side} iba ganando y perdio", "render_mvp": "MVP: {names}", "render_rosca": "Rosca: {side}", "render_super": "Super rosca: {side}", "render_champion": "Campeon: {name}", "render_note": "Nota: {note}",
         "side_set": "{side}: {names}.{extra}", "team_named": " Es {name}.", "team_unnamed": " Ese equipo no tiene nombre.",
         "team_new_player": " Jugador nuevo, se creara al guardar.", "team_never": " Nunca han jugado juntos.",
         "team_line": "{name}: {players}",
         "score_set": "Marcador {b}-{o}.", "winner_set": "Gana {side}.", "winner_mismatch": "El marcador no coincide con ese ganador; usa !marcador.",
         "mode_set": "Modo {mode}.", "overtime_set": "Tiempo extra.",
-        "mz_side_unknown": "No supe de que lado es ese equipo; usa !mz azul o !mz naranja.",
-        "mz_winner": "Ese lado gano; el mazapan es del que iba ganando y perdio.",
+        "mz_need_score": "Para !mz primero pon el marcador (!marcador 3-2); el mazapan es del que perdio.",
+        "teams_line": "{side}: {label}.{extra}",
         "mz_set": "Mazapan: {side} iba ganando y perdio.",
         "note_saved": "Nota guardada.",
         "stat_line": "{name}: {stats}", "stat_one": "{name}: {key} {v}",
@@ -118,14 +168,14 @@ Equipos: nombre (`Los Betozz`) o jugadores (`Hugo Pp Fabri`). La foto va en el c
         "missing": "Missing: {what}.", "missing_inline": "\nMissing: {what}",
         "render_match": "Match of {day}", "render_final": " (FINAL)", "render_extra": " (overtime)",
         "render_score": "Score: {b}-{o}", "render_mode": " · mode {mode}",
-        "render_mz": "Mazapan: the loser was ahead", "render_champion": "Champion: {name}", "render_note": "Note: {note}",
+        "render_mz": "Mazapan: {side} was ahead and lost", "render_mvp": "MVP: {names}", "render_rosca": "Rosca: {side}", "render_super": "Super rosca: {side}", "render_champion": "Champion: {name}", "render_note": "Note: {note}",
         "side_set": "{side}: {names}.{extra}", "team_named": " That is {name}.", "team_unnamed": " That team has no name.",
         "team_new_player": " New player, created when saved.", "team_never": " They never played together.",
         "team_line": "{name}: {players}",
         "score_set": "Score {b}-{o}.", "winner_set": "{side} wins.", "winner_mismatch": "The score does not match that winner; use !score.",
         "mode_set": "Mode {mode}.", "overtime_set": "Overtime.",
-        "mz_side_unknown": "I could not tell which side that team is; use !comeback blue or !comeback orange.",
-        "mz_winner": "That side won; the mazapan belongs to the side that was ahead and lost.",
+        "mz_need_score": "For !comeback set the score first (!score 3-2); the mazapan belongs to the loser.",
+        "teams_line": "{side}: {label}.{extra}",
         "mz_set": "Mazapan: {side} was ahead and lost.",
         "note_saved": "Note saved.",
         "stat_line": "{name}: {stats}", "stat_one": "{name}: {key} {v}",
@@ -196,3 +246,21 @@ def command(name):
 
 def side(word):
     return SIDE_WORDS.get(word.lower())
+
+
+def help_messages():
+    """Spanish help: one command per line, split into messages under Discord's 2000 character limit."""
+    if _lang != "es":
+        return [t("help")]
+    out = []
+    for title, rows in HELP_ES:
+        cur = f"**{title}**"
+        for cmd, desc in rows:
+            line = f"`{cmd}` - {desc}"
+            if len(cur) + len(line) + 1 > 1800:
+                out.append(cur)
+                cur = ""
+            cur = (cur + "\n" + line) if cur else line
+        out.append(cur)
+    out.append("Equipos: nombre (`Los Betozz`) o jugadores (`Hugo Pp Fabri`). La foto va en el canal y se agrega al partido abierto.")
+    return out

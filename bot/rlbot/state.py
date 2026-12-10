@@ -140,8 +140,18 @@ def render(p):
                 flags = (" MVP" if x["mvp"] else "") + (" bot" if x["bot"] else "")
                 lines.append(f"  {x['playerName']}: {x['goals']}g {x['assists']}a {x['saves']}s {x['shots']}t {x['points']}pts"
                              + (f" {x['ownGoals']}og" if x["ownGoals"] else "") + flags)
-    if p.get("blueLed") and p.get("orangeLed"):
-        lines.append(t("render_mz"))
+    mvps = [x["playerName"] for x in p["players"] if x["mvp"]]
+    lines.append(t("render_mvp", names=", ".join(mvps) if mvps else "-"))
+    if b is not None and o is not None:
+        for side, goals in (("BLUE", b), ("ORANGE", o)):
+            mine = [x for x in p["players"] if x["side"] == side]
+            name = t("side_blue" if side == "BLUE" else "side_orange")
+            if goals == 0:
+                lines.append(t("render_rosca", side=name))
+                if mine and all(not any(x[k] for k in ("goals", "assists", "saves", "shots", "points")) for x in mine):
+                    lines.append(t("render_super", side=name))
+        if p.get("blueLed") and p.get("orangeLed") and b != o:
+            lines.append(t("render_mz", side=t("side_blue" if b < o else "side_orange")))
     if p.get("crowning"):
         lines.append(t("render_champion", name=p["crowning"].get("teamName")))
     if p.get("notes"):
