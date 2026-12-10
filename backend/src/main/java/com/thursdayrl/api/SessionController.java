@@ -31,6 +31,7 @@ public class SessionController {
     /** Nights, newest first; from and to are optional. */
     @GetMapping
     public List<SessionDto> list(@RequestParam(required = false) LocalDate from, @RequestParam(required = false) LocalDate to) {
+        if (from != null && to != null && from.isAfter(to)) throw new IllegalArgumentException("from must not be after to");
         var p = new org.springframework.jdbc.core.namedparam.MapSqlParameterSource().addValue("f", from).addValue("t", to);
         return jdbc.query("""
             SELECT played_on, matches, teams, players, roscas, finals FROM v_session_summary

@@ -49,11 +49,11 @@ An allow-list of Discord user ids in the bot's environment (git-ignored `.env`):
 ### Player stats
 | Command | Purpose |
 |---|---|
-| `!stats Hugo 2 1 3 5 1200` | Shortcut, fixed order: goals, assists, saves, shots, points. |
+| `!stats Hugo 2 1 3 5 1200` | Shortcut, fixed order: goals, assists, saves, shots, points (1 to 5 values, no negatives). |
 | `!goles Hugo 2`, `!asist Hugo 1`, `!salv Hugo 3`, `!tiros Hugo 5`, `!puntos Hugo 1200` | One value at a time, for corrections. |
 | `!autogol Hugo 1` | Own goals. |
 | `!mvp Hugo` | Match MVP. |
-| `!bot azul 1` / `!bot naranja 1` | Fills a missing slot with a bot. |
+| `!bot azul 1` / `!bot naranja 1` | Fills missing slots with bots (1 to 4). |
 | `!quitar Hugo` | Removes a player from the open match. |
 
 ### Finals and championship
@@ -70,7 +70,7 @@ An allow-list of Discord user ids in the bot's environment (git-ignored `.env`):
 | `!seva Hugo` | Left; no longer pre-filled in the next match. |
 | `!invitado Rafa` | Plays only tonight. |
 | `!quienes` | Who is here. |
-| `!fecha 2026-12-10` | Date of the night (when entering matches later). |
+| `!fecha 2026-12-10` | Date of the night (when entering matches later); `20261210` also works. |
 
 ### Match insight and team stats
 | Command | Purpose |

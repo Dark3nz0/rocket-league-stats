@@ -48,6 +48,8 @@ public class HeadToHeadController {
     /** Current weekly-championship streaks per player (humans only unless bots=INCLUDE), longest win streak first. */
     @GetMapping("/players/streaks")
     public List<StreakDto> streaks(@RequestParam(defaultValue = "EXCLUDE") String bots) {
+        if (!List.of("EXCLUDE", "INCLUDE", "ONLY").contains(bots.toUpperCase())) throw new IllegalArgumentException("bots must be EXCLUDE, INCLUDE or ONLY");
+        bots = bots.toUpperCase();
         return jdbc.query("""
             SELECT s.player_id, p.name, s.current_win_streak, s.current_loss_streak, s.last_championship_week
             FROM v_player_championship_current s JOIN players p ON p.id = s.player_id

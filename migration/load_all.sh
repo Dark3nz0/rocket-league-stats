@@ -4,6 +4,7 @@
 # and POSTGRES_* variables (host/port of the database). usage: load_all.sh <your player name> <drive folder id>
 set -e
 ME=$1; FOLDER=$2
+[ -n "$ME" ] && [ -n "$FOLDER" ] || { echo "usage: load_all.sh <your player name> <drive folder id>" >&2; exit 2; }
 python migrate_sqlite_to_pg.py --me "$ME" || [ $? -eq 2 ]   # exit 2 only means "reconciliation differences", expected
 python seed_profile_data.py                            # skill grades, old record sheet
 python import_sqlserver_gap.py                         # matches/players the SQL Server backup has, names, 2026-12-03

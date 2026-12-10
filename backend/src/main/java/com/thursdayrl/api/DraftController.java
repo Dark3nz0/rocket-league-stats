@@ -101,7 +101,12 @@ public class DraftController {
         if (changes == null || !changes.isObject()) throw new IllegalArgumentException("body must be a JSON object");
         ObjectNode merged = d.payload() != null && d.payload().isObject() ? ((ObjectNode) d.payload()).deepCopy() : mapper.createObjectNode();
         changes.fields().forEachRemaining(e -> { if (e.getValue().isNull()) merged.remove(e.getKey()); else merged.set(e.getKey(), e.getValue()); });
-        LocalDate day = merged.hasNonNull("playedOn") ? LocalDate.parse(merged.get("playedOn").asText()) : null;
+        LocalDate day;
+        try {
+            day = merged.hasNonNull("playedOn") ? LocalDate.parse(merged.get("playedOn").asText()) : null;
+        } catch (java.time.format.DateTimeParseException e) {
+            throw new IllegalArgumentException("playedOn must be a date like 2026-01-31");
+        }
         audit.track("pending_match_uploads", List.of("id"), "id = :id", Map.of("id", id), () ->
                 jdbc.update("""
                     UPDATE pending_match_uploads SET extracted_payload = CAST(:p AS jsonb), status = 'OCR_READY',
@@ -182,6 +187,7 @@ public class DraftController {
         DraftDto d = requireOpen(id);
         JsonNode source = corrections != null && !corrections.isNull() && !corrections.isEmpty() ? corrections : d.payload();
         if (source == null || source.isNull()) throw new IllegalArgumentException("draft " + id + " has no match data yet; PUT it first");
+        if (!source.isObject()) throw new IllegalArgumentException("the match body must be a JSON object");
         ObjectNode n = ((ObjectNode) source).deepCopy();
         if (!n.hasNonNull("playedOn") && d.matchDate() != null) n.put("playedOn", d.matchDate().toString());
         if (!n.hasNonNull("imageAssetId") && d.imageAssetId() != null) n.put("imageAssetId", d.imageAssetId());
@@ -214,6 +220,8 @@ public class DraftController {
     }
 
     private DraftDto requireOpen(long id) {
+        // lock the row so two confirms of the same draft cannot both create a match
+        jdbc.query("SELECT id FROM pending_match_uploads WHERE id = :id FOR UPDATE", Map.of("id", id), (rs, i) -> rs.getLong(1));
         DraftDto d = get(id);
         if (d.status().equals("COMPLETED") || d.status().equals("DISCARDED")) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "draft " + id + " is already " + d.status());

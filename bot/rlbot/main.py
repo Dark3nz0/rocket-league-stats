@@ -6,7 +6,8 @@ import discord
 
 from . import i18n
 from .api import Api
-from .commands import Bot, Store
+from .commands import MAX_PHOTO, Bot, Store, chunk
+from .i18n import t
 
 log = logging.getLogger("rlbot")
 
@@ -36,14 +37,22 @@ def run():
             return
         import asyncio
         replies = []
-        for a in msg.attachments:
-            if (a.content_type or "").startswith("image/"):
-                data = await a.read()
-                replies += await asyncio.to_thread(bot.photo, msg.channel.id, msg.author.id, msg.author.display_name, msg.id, a.filename, a.content_type, data)
-        if msg.content.startswith("!"):
-            replies += await asyncio.to_thread(bot.handle, msg.channel.id, msg.author.id, msg.author.display_name, msg.content)
+        try:
+            for a in msg.attachments:
+                if (a.content_type or "").startswith("image/"):
+                    if a.size > MAX_PHOTO:
+                        replies.append(t("photo_too_big"))
+                        continue
+                    data = await a.read()
+                    replies += await asyncio.to_thread(bot.photo, msg.channel.id, msg.author.id, msg.author.display_name, msg.id, a.filename, a.content_type, data)
+            if msg.content.startswith("!"):
+                replies += await asyncio.to_thread(bot.handle, msg.channel.id, msg.author.id, msg.author.display_name, msg.content)
+        except Exception:
+            log.exception("message failed")
+            replies.append(t("internal_error"))
         for r in replies:
-            await msg.channel.send(r[:1900])
+            for part in chunk(r):
+                await msg.channel.send(part)
 
     client.run(os.environ["DISCORD_TOKEN"], log_handler=None)
 

@@ -1,7 +1,9 @@
 """Command handling without Discord: text in, list of replies out. main.py connects it to the channel."""
 import json
+import logging
 import os
 import shlex
+import threading
 import time
 from datetime import date
 
@@ -10,10 +12,34 @@ from . import state as S
 from .api import ApiError
 from .i18n import t
 
+log = logging.getLogger("rlbot")
+MAX_REPLY = 1900
+MAX_PHOTO = 10 * 1024 * 1024
+
 WRITE = {"nuevo", "azul", "naranja", "equipo", "equipos", "marcador", "ganador", "modo", "extra", "mz", "nota", "stats", "goles", "asist",
          "salv", "tiros", "puntos", "autogol", "mvp", "bot", "quitar", "final", "campeon", "ok", "cancelar", "deshacer",
          "borrar", "aqui", "seva", "invitado", "fecha"}
 READ = {"ver", "quienes", "partidos", "borradores", "resumen", "previa", "finales", "historial", "duelo", "ayuda"}
+
+
+def chunk(text, limit=MAX_REPLY):
+    """Split a reply into messages under Discord's limit, on line breaks when possible. Nothing is dropped."""
+    out = []
+    while len(text) > limit:
+        cut = text.rfind("\n", 0, limit + 1)
+        if cut <= 0:
+            out.append(text[:limit]); text = text[limit:]
+        else:
+            out.append(text[:cut]); text = text[cut + 1:]
+    return out + [text]
+
+
+def nat(x, top=None):
+    """A non-negative whole number from text (ValueError otherwise)."""
+    v = int(x)
+    if v < 0 or (top is not None and v > top):
+        raise ValueError(x)
+    return v
 
 
 class Store:
@@ -21,26 +47,48 @@ class Store:
     def __init__(self, path):
         self.path = path
         try:
-            self.data = json.load(open(path)) if path else {}
-        except (OSError, ValueError):
+            with open(path) as f:
+                self.data = json.load(f)
+        except (OSError, ValueError, TypeError):
+            self.data = {}
+        if not isinstance(self.data, dict):
             self.data = {}
 
     def ch(self, channel):
-        return self.data.setdefault(str(channel), {"draft": None, "day": None, "here": [], "guests": [], "saved": []})
+        c = self.data.get(str(channel))
+        if not isinstance(c, dict):
+            c = self.data[str(channel)] = {}
+        for k, v in (("draft", None), ("day", None), ("here", []), ("guests", []), ("saved", [])):
+            if k not in c or (isinstance(v, list) and not isinstance(c[k], list)):
+                c[k] = list(v) if isinstance(v, list) else v
+        return c
 
     def save(self):
         if self.path:
             os.makedirs(os.path.dirname(self.path) or ".", exist_ok=True)
-            json.dump(self.data, open(self.path, "w"))
+            tmp = self.path + ".tmp"
+            with open(tmp, "w") as f:
+                json.dump(self.data, f)
+            os.replace(tmp, self.path)
 
 
 class Bot:
     def __init__(self, api, whitelist, store, today=None):
         self.api, self.whitelist, self.store = api, set(str(x) for x in whitelist), store
         self.today = today or (lambda: date.today().isoformat())
+        self.lock = threading.RLock()   # messages run in threads; draft edits are read-modify-write
 
     # ---- entry point ----
     def handle(self, channel, user_id, user_name, text):
+        with self.lock:
+            try:
+                out = self._handle(channel, user_id, user_name, text)
+            except Exception:
+                log.exception("command failed: %r", text[:200])
+                out = [t("internal_error")]
+        return [m for r in out for m in chunk(r)]
+
+    def _handle(self, channel, user_id, user_name, text):
         text = text.strip()
         if not text.startswith("!"):
             return []
@@ -77,9 +125,11 @@ class Bot:
                 d = self.api.get(f"/matches/drafts/{c['draft']}")
                 if d["status"] in ("PENDING", "OCR_READY"):
                     return d["id"], d["payload"] or S.blank(d["matchDate"])
-            except ApiError:
-                pass
+            except ApiError as e:
+                if e.status != 404:
+                    raise   # a server hiccup must not make us forget (and orphan) the open draft
             c["draft"] = None
+            self.store.save()
         if not create:
             raise S.StateError(t("no_open"))
         day = self.day(ch)
@@ -117,6 +167,8 @@ class Bot:
         if "vs" not in [a.lower() for a in args]:
             raise ValueError
         i = [a.lower() for a in args].index("vs")
+        if not args[:i] or not args[i + 1:]:
+            raise ValueError
         return args[:i], args[i + 1:]
 
     def team_title(self, r):
@@ -157,6 +209,8 @@ class Bot:
 
     def c_equipo(self, ch, actor, args, text):
         side, name = self.sides_args(args)
+        if not name:
+            raise ValueError
         r = self.api.get("/teams/resolve", name=" ".join(name))
         key = "blueTeamName" if side == "BLUE" else "orangeTeamName"
 
@@ -218,9 +272,9 @@ class Bot:
         return ["\n".join(out)]
 
     def c_marcador(self, ch, actor, args, text):
-        b, o = args[0].replace(":", "-").split("-")
-        self.edit(ch, actor, lambda p: {**p, "blueScore": int(b), "orangeScore": int(o)})
-        return [t("score_set", b=int(b), o=int(o))]
+        b, o = (nat(x) for x in args[0].replace(":", "-").split("-"))
+        self.edit(ch, actor, lambda p: {**p, "blueScore": b, "orangeScore": o})
+        return [t("score_set", b=b, o=o)]
 
     def c_ganador(self, ch, actor, args, text):
         side = S.side_of(args[0])
@@ -228,7 +282,7 @@ class Bot:
             b, o = p.get("blueScore"), p.get("orangeScore")
             if b is None or o is None:
                 b, o = (1, 0) if side == "BLUE" else (0, 1)
-            if (b > o) != (side == "BLUE"):
+            if b == o or (b > o) != (side == "BLUE"):
                 raise S.StateError(t("winner_mismatch"))
             return {**p, "blueScore": b, "orangeScore": o}
         self.edit(ch, actor, fn)
@@ -263,14 +317,14 @@ class Bot:
         return [t("note_saved")]
 
     def c_stats(self, ch, actor, args, text):
-        vals = [int(x) for x in args[1:6]]
-        if not vals:
+        vals = [nat(x) for x in args[1:]]
+        if not vals or len(vals) > 5:
             raise ValueError
         self.edit(ch, actor, lambda p: S.set_stats(p, args[0], vals))
         return [t("stat_line", name=S.canon(args[0]), stats=" ".join(f"{n}={v}" for n, v in zip(t("stat_names").split(), vals)))]
 
     def _one(self, ch, actor, args, key):
-        v = int(args[1])
+        v = nat(args[1])
         self.edit(ch, actor, lambda p: S.set_stat(p, args[0], S.STATS[key], v))
         return [t("stat_one", name=S.canon(args[0]), key=key, v=v)]
 
@@ -286,7 +340,9 @@ class Bot:
         return [t("mvp_set", name=S.canon(args[0]))]
 
     def c_bot(self, ch, actor, args, text):
-        side = S.side_of(args[0]); n = int(args[1]) if len(args) > 1 else 1
+        side = S.side_of(args[0]); n = nat(args[1], 4) if len(args) > 1 else 1
+        if n < 1:
+            raise ValueError
         self.edit(ch, actor, lambda p: S.add_bots(p, side, n))
         return [t("bots_added", n=n, side=args[0])]
 
@@ -347,7 +403,7 @@ class Bot:
         return [t("undone", id=mid)]
 
     def c_borrar(self, ch, actor, args, text):
-        mid = int(args[0])
+        mid = nat(args[0])
         self.api.write("DELETE", f"/matches/{mid}", actor)
         return [t("undone", id=mid)]
 
@@ -376,10 +432,10 @@ class Bot:
         return [t("here", list=", ".join(c["here"] + c["guests"]))]
 
     def c_fecha(self, ch, actor, args, text):
-        date.fromisoformat(args[0])
-        self.store.ch(ch)["day"] = args[0]
+        day = date.fromisoformat(args[0]).isoformat()
+        self.store.ch(ch)["day"] = day
         self.store.save()
-        return [t("night_is", day=args[0])]
+        return [t("night_is", day=day)]
 
     # ---- read commands ----
     def c_ayuda(self, ch, actor, args, text):
@@ -446,6 +502,8 @@ class Bot:
         if "vs" in [x.lower() for x in args]:
             a, b = self.pair(args)
             return [self._matchup(self.resolve(a), self.resolve(b), finalsOnly="true")]
+        if not args:
+            raise ValueError
         r = self.resolve(args)
         if not r.get("teamId"):
             return [t("team_never_together")]
@@ -466,6 +524,16 @@ class Bot:
     def photo(self, channel, user_id, user_name, message_id, filename, content_type, data):
         if str(user_id) not in self.whitelist:
             return [t("not_allowed")]
+        if len(data) > MAX_PHOTO:
+            return [t("photo_too_big")]
+        with self.lock:
+            try:
+                return [m for r in self._photo(channel, user_name, message_id, filename, content_type, data) for m in chunk(r)]
+            except Exception:
+                log.exception("photo failed")
+                return [t("internal_error")]
+
+    def _photo(self, channel, user_name, message_id, filename, content_type, data):
         ch, actor = str(channel), f"discord:{user_name}"
         files = {"file": (filename, data, content_type or "image/png")}
         try:
