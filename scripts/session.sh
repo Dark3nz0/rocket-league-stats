@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # One command for Thursday night: starts Docker (Colima) if needed, then database, API and Discord bot.
-#   scripts/session.sh          start everything (default)
+#   scripts/session.sh [start]  start everything (default); rebuilds images, so new code is picked up
+#   scripts/session.sh stop     stop everything (data is kept in Docker volumes)
+#   scripts/session.sh restart  stop, then start
 #   scripts/session.sh status   what is running + bot connection line
 #   scripts/session.sh logs     follow the bot log (Ctrl-C to leave; the bot keeps running)
-#   scripts/session.sh stop     stop everything (data is kept in Docker volumes)
+# Flag style works too: --start, --stop, --restart, --status, --logs, -h/--help.
 # Needs a git-ignored .env with DISCORD_TOKEN, DISCORD_CHANNEL_ID, DISCORD_ALLOWED_USERS and the APP_*_TOKEN values
 # (see docs/CONTRIBUTING-SETUP.md). Nothing secret is printed.
 set -eu
@@ -53,7 +55,8 @@ wait_bot() {
   echo; echo "Bot did not connect. Look: scripts/session.sh logs" >&2; exit 1
 }
 
-case "${1:-start}" in
+cmd="${1:-start}"; cmd="${cmd#--}"
+case "$cmd" in
   start)
     need_docker; check_env
     $DC up -d --build
@@ -72,7 +75,13 @@ case "${1:-start}" in
     need_docker; $DC stop
     echo "Stopped. Data is kept. Start again with scripts/session.sh"
     ;;
+  restart)
+    "$0" stop && "$0" start
+    ;;
+  -h|help)
+    sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'
+    ;;
   *)
-    echo "usage: scripts/session.sh [start|status|logs|stop]" >&2; exit 2
+    echo "usage: scripts/session.sh [start|stop|restart|status|logs|help]" >&2; exit 2
     ;;
 esac
