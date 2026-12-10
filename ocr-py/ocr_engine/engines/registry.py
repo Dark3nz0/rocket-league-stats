@@ -7,6 +7,8 @@ from .base import OcrEngine
 # name -> "module:Class". Imported lazily so an engine's heavy dependency is only needed when it is selected.
 ENGINES = {
     "paddleocr": "ocr_engine.engines.paddle:PaddleEngine",
+    "rapidocr": "ocr_engine.engines.rapid:RapidEngine",
+    "easyocr": "ocr_engine.engines.easy:EasyEngine",
 }
 
 
