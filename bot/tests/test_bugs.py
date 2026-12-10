@@ -203,3 +203,16 @@ class Attendance(unittest.TestCase):
         out = bot.handle(5, 1, "m", "!quienes")[0]
         self.assertNotIn("Hugo", out)
         self.assertIn("Krane", out)
+
+
+class SessionDay(unittest.TestCase):
+    def test_games_after_midnight_belong_to_thursday(self):
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+        from rlbot.commands import session_day
+        mx = ZoneInfo("America/Mexico_City")
+        self.assertEqual("2026-12-10", session_day(datetime(2026, 12, 10, 22, 30, tzinfo=mx)))   # Thursday 22:30
+        self.assertEqual("2026-12-10", session_day(datetime(2026, 12, 11, 1, 30, tzinfo=mx)))    # Friday 01:30 is still Thursday's night
+        self.assertEqual("2026-12-11", session_day(datetime(2026, 12, 11, 6, 30, tzinfo=mx)))    # Friday morning is a new day
+        utc = ZoneInfo("UTC")                                                                    # the container clock: 04:30 UTC = 22:30 in Mexico City
+        self.assertEqual("2026-12-10", session_day(datetime(2026, 12, 11, 4, 30, tzinfo=utc)))

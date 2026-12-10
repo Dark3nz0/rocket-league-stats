@@ -89,5 +89,5 @@ flowchart TD
 | 12-08 | "How are estimated dates managed?" (found a gap) | `datesEstimated` on names and logos, PUT endpoints, `/estimated-dates` worklist | 19 |
 
 ## What the numbers looked like at the end of the second week
-- 52 merged pull requests (numbers go to 55; some were closed unmerged), 17 Flyway migrations, 228 conformance scenarios (210 with auth off, 18 more that need auth on), 50 bot unit tests, about 1,320 matches loaded.
+- 52 merged pull requests (numbers go to 55; some were closed unmerged), 17 Flyway migrations, 228 conformance scenarios (210 with auth off, 18 more that need auth on), 51 bot unit tests, about 1,320 matches loaded.
 - Open on purpose: the screenshot reader (C-3, C-5), the frontend (one responsive web app, ADR 0004), missing legacy screenshot files (DQ-2), the Rocket League Stats API bridge (future).

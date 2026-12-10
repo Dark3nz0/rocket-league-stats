@@ -71,6 +71,7 @@ An allow-list of Discord user ids in the bot's environment (git-ignored `.env`):
 | `!invitado Rafa` | Plays only tonight. |
 | `!quienes` | Who is here. |
 | `!fecha 2026-12-10` | Date of the night (when entering matches later); `20261210` also works. |
+| (no command) | Without `!fecha`, the night is the session day (BR-SESSION-1): Mexico City time minus 6 hours, so a game at 00:30 on Friday is still Thursday's. |
 
 ### Match insight and team stats
 | Command | Purpose |

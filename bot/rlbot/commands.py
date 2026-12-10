@@ -5,7 +5,8 @@ import os
 import shlex
 import threading
 import time
-from datetime import date
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from . import i18n
 from . import state as S
@@ -42,6 +43,13 @@ def nat(x, top=None):
     return v
 
 
+def session_day(now=None):
+    """The night a match belongs to (BR-SESSION-1): Mexico City local time minus 6 hours, so games after midnight count for Thursday.
+    The container clock is UTC, so date.today() would already say Friday while the group is still playing."""
+    now = now or datetime.now(ZoneInfo("America/Mexico_City"))
+    return (now - timedelta(hours=6)).date().isoformat()
+
+
 class Store:
     """Small JSON file: per channel the open draft id, the night's date, who is here and the last saved matches."""
     def __init__(self, path):
@@ -75,7 +83,7 @@ class Store:
 class Bot:
     def __init__(self, api, whitelist, store, today=None):
         self.api, self.whitelist, self.store = api, set(str(x) for x in whitelist), store
-        self.today = today or (lambda: date.today().isoformat())
+        self.today = today or session_day
         self.lock = threading.RLock()   # messages run in threads; draft edits are read-modify-write
 
     # ---- entry point ----
