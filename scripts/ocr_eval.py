@@ -86,8 +86,7 @@ def main():
         if str(draft.get("blueScore")) != t0["blue_score"].strip() or str(draft.get("orangeScore")) != t0["orange_score"].strip():
             bad.append(f"score {draft.get('blueScore')}-{draft.get('orangeScore')} != {t0['blue_score']}-{t0['orange_score']}")
         head_ok = not bad
-        if draft.get("wentOvertime") is not None and truthy(draft["wentOvertime"]) != truthy(t0["went_overtime"]):
-            bad.append("overtime differs")
+        # went_overtime is typed by hand, the image cannot show it, so it is not compared
         pool = [dict(x) for x in got]
         for tr in truth:
             key = (tr["side"].upper(), canon(tr["player_name"], aliases))
