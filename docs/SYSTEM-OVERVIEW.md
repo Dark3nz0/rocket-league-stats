@@ -17,7 +17,7 @@ flowchart LR
     P[MatchIngestionPort] --> API[Spring Boot REST API /api/v1]
     API --> DB[(PostgreSQL 16<br/>tables + views)]
     API --> ST[AssetStorage<br/>LOCAL / URL / S3]
-    FE[Web dashboards / mobile later] --> API
+    FE[One web app: dashboards, capture, admin; native app far future] --> API
     ETL[migration/ legacy load: SQLite, SQL Server backup, sheets, Drive logos] --> DB
 ```
 

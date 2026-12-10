@@ -23,7 +23,7 @@ flowchart LR
   subgraph Clients["Clients (any of them can be replaced)"]
     WEB["Web dashboards<br/>leaderboard, profiles, finals"]:::plan
     BOT["Discord bot v1<br/>chat entry in one channel"]:::done
-    PHONE["Phone page<br/>roster in one tap"]:::plan
+    PHONE["Capture area (web app)<br/>phone-first, roster in one tap"]:::plan
     SW["Swagger UI"]:::done
   end
 
@@ -101,7 +101,7 @@ bot and the OCR engine can each be replaced without touching the others (ADR 000
 sequenceDiagram
   autonumber
   actor Player
-  participant Bot as Discord bot / phone page
+  participant Bot as Discord bot / web app capture area
   participant API as REST API
   participant Reader as Reader chain
   participant DB as PostgreSQL
@@ -129,7 +129,7 @@ flowchart TB
 
   H0["Horizon 0: foundation and real data<br/>schema, API, 228 scenarios, audit,<br/>3 imports, tournaments, records"]:::done
   H1["Horizon 1: usable every Thursday<br/>web dashboards, entry form,<br/>screenshots in the feed, restore drill"]:::plan
-  H2["Horizon 2: faster capture<br/>screenshot reader, Discord bot,<br/>phone page, roster changes"]:::wip
+  H2["Horizon 2: faster capture<br/>screenshot reader, Discord bot,<br/>web app capture area, roster changes"]:::wip
   H3["Horizon 3: access and hosting<br/>login and roles, move off one Mac,<br/>off-machine backups"]:::far
   H4["Horizon 4: automatic capture<br/>Stats API bridge, replay files, Ballchasing,<br/>replay-only records"]:::far
 
@@ -140,7 +140,7 @@ flowchart TB
     C12["C-1, C-2 drafts and reader strategy"]:::done
     C8["C-8, C-14 tokens and roles"]:::done
     C6["C-6 Discord bot v1"]:::done
-    C7["C-7 phone page"]:::plan
+    C7["C-7 capture area"]:::plan
     C10["C-10 roster changes in one tap"]:::plan
     C3["C-3 try a real reader<br/>Claude vision or Python OCR"]:::plan
     C5["C-5 accuracy test set<br/>(best-effort screenshots)"]:::plan
@@ -154,7 +154,7 @@ flowchart TB
 |---|---|---|
 | 0 Foundation | Real history in a clean schema with a stable contract | Done. Open only: some legacy screenshot files [DQ-2] |
 | 1 Usable weekly | Stop using the spreadsheet | Next: dashboards, entry form, restore drill |
-| 2 Faster capture | A night of matches in minutes | In progress: drafts, reader strategy, tokens and roles, Discord bot v1 and the session script done; phone page and a real-reader trial next |
+| 2 Faster capture | A night of matches in minutes | In progress: drafts, reader strategy, tokens and roles, Discord bot v1 and the session script done; the web app capture area and a real-reader trial next |
 | 3 Access and hosting | Login, roles, a host other than one Mac | Later |
 | 4 Automatic capture | Replays feed the same ingestion rules | Distant; also unlocks the eight replay-only records |
 

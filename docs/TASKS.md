@@ -94,7 +94,7 @@ Trail added now: every non-GET request (and any error) is logged on logger `acce
 | F-1 | `frontend/` scaffold (React + TS + Vite), generate API client from OpenAPI | A-1 | TODO |
 | F-2 | Leaderboard page (all-time / year / range) | F-1 | TODO |
 | F-3 | Player profile page (trends, streaks) | F-1,A-4 | TODO |
-| F-4 | Quick-entry form (roster preload, auto winner, auto rosca w/ override) | F-1 | TODO |
+| F-4 | Quick-entry form (roster preload, auto winner, auto rosca w/ override): the Capture area of the web app, same screen as C-7 (ADR 0004) | F-1 | TODO |
 | F-5 | Match feed with notes and image (review mode) | F-1,A-12 | TODO |
 | F-6 | Team and championship pages | F-1,A-6,A-7 | TODO |
 | F-8 | Crowning dialog after saving a final: ask name / logo / scene only for what `needs*` says | F-4,A-12 | TODO |
@@ -108,8 +108,8 @@ Trail added now: every non-GET request (and any error) is logged on logger `acce
 | C-2 | Reader as a configurable strategy (`ReaderChain`, `app.screenshots.reader` ordered list, failing engine skipped) and `CLAUDE_VISION` engine; no vendor is required | C-1 | DONE (untested against the real API: needs a key and real screenshots, see C-5) |
 | C-3 | Try `CLAUDE_VISION` on real screenshots (277 test images are in `legacy/data/screenshots/`, git-ignored; set the key in `.env`) (`ANTHROPIC_API_KEY`, `APP_SCREENSHOT_MODE=READ_AND_STORE`, `APP_SCREENSHOT_READER=CLAUDE_VISION`); other engines (local OCR) can be added as another `ScreenshotReader` | C-2,C-5 | TODO (you: key and screenshots) |
 | C-6 | Discord bot (separate small service using `spec/openapi.json`): screenshot in a channel -> `POST /matches/screenshot?source=DISCORD&externalRef=discord:<message id>` with `X-Actor: discord:<user id>` -> draft reply with confirm / edit / discard buttons -> `PUT` and `/confirm`; unknown player names resolved with an alias | C-1,C-2 | DONE v1 (`bot/`, Python `discord.py`; `!logo` / `!escena` still to do) |
-| C-7 | Mobile page (PWA, phone first): start a night from the roster, tap scores, "same players as last match", upload the screenshot, confirm drafts; same draft endpoints as the bot; players come and go during the night (see C-10) | C-1,F-1 | TODO |
-| C-10 | Roster changes during a night: players arrive late or leave early, so the phone page keeps a "here now" list that is one tap per player (arrive / leave, add a guest or sub), pre-fills each match from it and from the last match, and lets a match's players be swapped before confirming. Matches already carry their own player list, so no schema change is needed to start; an optional server-side attendance list per night (`/sessions/{date}/attendance`, so the bot and the app share it) is the next step | C-7 | TODO |
+| C-7 | Capture area of the web app (responsive, phone first, installable as a PWA; ADR 0004, replaces the separate "mobile page"): start a night from the roster, tap scores, "same players as last match", upload the screenshot, confirm drafts; same draft endpoints as the bot; players come and go during the night (see C-10) | C-1,F-1 | TODO |
+| C-10 | Roster changes during a night: players arrive late or leave early, so the Capture area keeps a "here now" list that is one tap per player (arrive / leave, add a guest or sub), pre-fills each match from it and from the last match, and lets a match's players be swapped before confirming. Matches already carry their own player list, so no schema change is needed to start; an optional server-side attendance list per night (`/sessions/{date}/attendance`, so the bot and the app share it) is the next step | C-7 | TODO |
 | C-11 | Capture a match before its photo: create an empty draft, attach the image later (`POST /matches/drafts/{id}/image`), accept partial updates. Command list: [discord-bot/COMMANDS.md](discord-bot/COMMANDS.md) | C-1 | DONE (V14, `POST/PATCH /matches/drafts`, `POST /matches/drafts/{id}/image`) |
 | C-12 | `GET /teams/resolve?players=...`: which team (and name) a roster is | A-1 | DONE |
 | C-13 | `GET /stats/matchup?blue=...&orange=...`: record, win chance, rosca / super rosca / mazapan chances, blue and orange counts, streaks, form (the `!previa` command) | C-12 | DONE (also `GET /stats/teams/{id}/profile`; bounds `date`, `from`, `to`, `finalsOnly`) |
@@ -119,7 +119,7 @@ Trail added now: every non-GET request (and any error) is logged on logger `acce
 | QA-1 | Bug hunt on the bot, REST API and runbook scripts: 400 instead of 500 for bad input, draft confirm locks the row, duplicate players across sides refused, bot never goes silent, replies split under 2000 characters, regression guards (`bug_hunt.feature`, `bot/tests/test_bugs.py`, `test_guards.py`, `scripts/tests/run.sh`) | C-6, OPS-1 | DONE |
 | QA-2 | Follow-ups of the bug hunt: `/teams/resolve?players=` splits on commas only, dates limited to years 1900 to 2100, V17 makes `external_match_id` unique among active matches (restore of a clashing match is 409), bot attendance ignores case and alias duplicates, scripts read `.env` with a safe dotenv parser (`scripts/lib/env.sh`) and `doctor` lints it | QA-1 | DONE |
 | C-14 | Roles for the bot: `APP_READONLY_TOKEN` (VIEWER, people outside the whitelist), `APP_SERVICE_TOKEN` (EDITOR, whitelist), optional `APP_CAPTURE_TOKEN` (CAPTURER: adds matches through drafts, screenshots or `POST /matches`, cannot edit or delete saved data); V15 adds the CAPTURER role. Checked with auth on in the throwaway stack | C-8 | DONE |
-| C-8 | Bot credential: a shared service token (`APP_SERVICE_TOKEN`, sent as `Authorization: Bearer <token>`) lets the bot and the phone page in as EDITOR when `APP_AUTH_ENABLED=true`; never ADMIN. `ServiceTokenFilter`, checked on the throwaway stack (no token 401, wrong 401, right 200, `/admin` still refused) | SEC-1 | DONE |
+| C-8 | Bot credential: a shared service token (`APP_SERVICE_TOKEN`, sent as `Authorization: Bearer <token>`) lets the bot and the web app in as EDITOR when `APP_AUTH_ENABLED=true`; never ADMIN. `ServiceTokenFilter`, checked on the throwaway stack (no token 401, wrong 401, right 200, `/admin` still refused) | SEC-1 | DONE |
 | C-9 | Drafts housekeeping: expire old PENDING drafts and delete their images (orphan cleanup already lists unreferenced assets) | C-1 | TODO |
 | C-4 | Side-by-side verify/approve UI -> `MatchIngestionPort` | C-1,F-1 | TODO |
 | C-5 | Extraction accuracy test set (20 real screenshots with expected JSON) | C-2 | TODO |
@@ -139,7 +139,8 @@ Trail added now: every non-GET request (and any error) is logged on logger `acce
 | L-2 | Auth: JWT login, user admin, enforce roles (`user_roles` exists) | A-2 | TODO |
 | L-3 | Backups: restore drill documented and tested; off-machine copy | P0-4 | TODO |
 | L-4 | Raspberry Pi / cloud deployment guide (multi-arch images, `buildx`) | P0-4 | TODO |
-| L-5 | Mobile client spike against OpenAPI | A-1 | TODO |
+| L-5 | Native mobile app (far future) against the published OpenAPI contract; a spike first | A-1 | TODO (far future) |
+| F-9 | Role-scoped areas in the one web app: Dashboards (VIEWER+), Capture (CAPTURER+), Admin (ADMIN); the role of the token decides what is shown, the API enforces it; a BFF only if login (L-2) or the native app needs one (ADR 0004) | F-1 | TODO |
 
 ## 7. Decisions needed from you
 

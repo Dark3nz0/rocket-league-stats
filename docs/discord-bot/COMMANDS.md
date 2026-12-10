@@ -122,7 +122,7 @@ Winner and draws, rosca and super rosca (team and player level), records and str
 | Player head to head | `GET /stats/head-to-head/players` | done |
 | Night summary | `GET /sessions/{date}` | done |
 | Soft delete and restore | `DELETE /matches/{id}`, restore | done |
-| Night roster shared by bot and phone page | none; the bot keeps it itself | optional: `/sessions/{date}/attendance` (C-10) |
+| Night roster shared by bot and web app | none; the bot keeps it itself | optional: `/sessions/{date}/attendance` (C-10) |
 
 Legacy source of the insight ideas: `dbo.duelohistorico`, `dbo.duelofecha`, `dbo.duels`, `dbo.comparativabyjugador` in
 [`legacy/sql/tournament_stored_procedures.sql`](../../legacy/sql/tournament_stored_procedures.sql).

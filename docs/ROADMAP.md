@@ -47,7 +47,7 @@ Goal: entering a night of matches takes minutes.
 ## Horizon 4 - Distant: automatic capture and other clients
 - Rocket League Stats API (local socket on the PC that runs the game): a small bridge turns each finished match into one `POST /matches`; it can also compute the mazapan and fill most NEEDS_DATA records (demolitions, goal speed, match length), not ping; feasibility and gaps in [integrations/ROCKET-LEAGUE-STATS-API.md](integrations/ROCKET-LEAGUE-STATS-API.md) [L-8]
 - The eight NEEDS_DATA records (replay-only stats such as ping, demolitions, goal speed) wait for this horizon; their hand-entered claims stand until then. Replay-driven capture through the same ingestion port: BakkesMod plugin and/or Ballchasing polling, deduplicated by `externalMatchId` [L-1]
-- Mobile app against the published OpenAPI contract [L-5]
+- Native mobile app against the published OpenAPI contract, far future [L-5]. The phone-sized capture and dashboards are the same web app, not a separate product (ADR 0004)
 - Fair-team suggestions for the next Thursday, share cards for the group chat
 
 ## Version 10 - Far future (not planned, only kept possible)
@@ -68,7 +68,7 @@ Collisions per session, demolitions per match, times demolished, ping, match dur
 
 ## Explicitly not now
 - Replay-file statistics (version 10)
-- Mobile app, public hosting, multi-tenant or multi-group support
+- Native mobile app, public hosting, multi-tenant or multi-group support
 - Real-time or live-match tracking
 - Rewriting the backend in another language (only the ability to do so is protected)
 - Rankings or ratings systems (Elo and similar); the data supports them later as views
