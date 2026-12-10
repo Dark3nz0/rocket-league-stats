@@ -156,6 +156,13 @@ public class MatchIngestionService implements MatchIngestionPort {
                     org.springframework.http.HttpStatus.NOT_FOUND, "no deleted match " + matchId);
         }
         boolean isFinal = Boolean.TRUE.equals(row.get("is_final"));
+        Integer idTaken = jdbc.queryForObject("""
+                SELECT COUNT(*) FROM matches d JOIN matches a ON a.external_match_id = d.external_match_id
+                 AND a.deleted_at IS NULL AND a.id <> d.id WHERE d.id = :id""", Map.of("id", matchId), Integer.class);
+        if (idTaken != null && idTaken > 0) {
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,
+                    "Cannot restore: another active match already uses this match's external id; delete it first");
+        }
         if (isFinal) {
             Integer sameDay = jdbc.queryForObject(
                     "SELECT COUNT(*) FROM matches WHERE is_final AND played_on = :d AND deleted_at IS NULL",

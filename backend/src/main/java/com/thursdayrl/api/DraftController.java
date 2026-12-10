@@ -103,7 +103,7 @@ public class DraftController {
         changes.fields().forEachRemaining(e -> { if (e.getValue().isNull()) merged.remove(e.getKey()); else merged.set(e.getKey(), e.getValue()); });
         LocalDate day;
         try {
-            day = merged.hasNonNull("playedOn") ? LocalDate.parse(merged.get("playedOn").asText()) : null;
+            day = merged.hasNonNull("playedOn") ? com.thursdayrl.config.DateRangeConfig.check(LocalDate.parse(merged.get("playedOn").asText())) : null;
         } catch (java.time.format.DateTimeParseException e) {
             throw new IllegalArgumentException("playedOn must be a date like 2026-01-31");
         }

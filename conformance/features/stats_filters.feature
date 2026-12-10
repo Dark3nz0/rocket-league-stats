@@ -92,12 +92,12 @@ Feature: Leaderboard filters
   Scenario: The last sessions
     Given I send POST to "/api/v1/matches" with JSON
       """
-      {"playedOn": "9999-12-30", "blueScore": 1, "orangeScore": 0,
+      {"playedOn": "2100-12-30", "blueScore": 1, "orangeScore": 0,
        "players": [{"playerName": "{{uid}}-ls1", "side": "BLUE"}, {"playerName": "{{uid}}-ls2", "side": "ORANGE"}]}
       """
     And I send POST to "/api/v1/matches" with JSON
       """
-      {"playedOn": "9999-12-31", "blueScore": 1, "orangeScore": 0,
+      {"playedOn": "2100-12-31", "blueScore": 1, "orangeScore": 0,
        "players": [{"playerName": "{{uid}}-ls3", "side": "BLUE"}, {"playerName": "{{uid}}-ls2", "side": "ORANGE"}]}
       """
     When I send GET to "/api/v1/stats/players?lastSessions=1"

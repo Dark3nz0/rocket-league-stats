@@ -12,7 +12,7 @@ Guiding rules
 - Dates are intentionally absent: order and dependencies matter, not calendar promises.
 
 ## Horizon 0 - Done: foundation and real data (PRs #5, #8, #9)
-Normalized schema, views for every metric, REST API, finals and crowning, unnamed teams, bots, team name and logo history, asset storage abstraction, audit log, OpenAPI contract, 221 BDD conformance scenarios, CI workflow. The real history is imported from three sources (SQLite, champions sheet, SQL Server backup) with skills, records, player and team logos, former team names and side tournaments (no stats).
+Normalized schema, views for every metric, REST API, finals and crowning, unnamed teams, bots, team name and logo history, asset storage abstraction, audit log, OpenAPI contract, 228 BDD conformance scenarios, CI workflow. The real history is imported from three sources (SQLite, champions sheet, SQL Server backup) with skills, records, player and team logos, former team names and side tournaments (no stats).
 
 Still open from this horizon
 - Legacy screenshot files: 7 of 234 paths still have no file [DQ-2]
