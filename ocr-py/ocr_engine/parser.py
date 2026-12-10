@@ -8,9 +8,12 @@ with no subtitle line under the name is a bot (human rows have one, e.g. "PASSEN
 """
 from __future__ import annotations
 
+import difflib
 import os
 import re
+from dataclasses import dataclass, field
 
+from .scoring import fold
 from .types import TextBox
 
 def _load_bot_names():
@@ -18,6 +21,35 @@ def _load_bot_names():
     return {re.sub(r"[^a-z0-9]", "", ln.strip().lower()) for ln in open(path, encoding="utf-8") if ln.strip() and not ln.startswith("#")}
 
 BOT_NAMES = _load_bot_names()
+
+
+@dataclass
+class Context:
+    """What the parser may know beyond the image: names seen before (snap OCR spellings to them) and AI bot names."""
+    known_names: list = field(default_factory=list)
+    bot_names: set = field(default_factory=set)
+    noise: list = field(default_factory=list)   # texts that are never a player (titles under names, UI labels), learned from many photos
+
+    def is_noise(self, text: str) -> bool:
+        key = fold(text)
+        if not key or self.snap(text) != text:      # looks like a known player name: never noise
+            return False
+        return any(key == n or difflib.SequenceMatcher(None, key, n).ratio() >= 0.88 for n in self.noise)
+
+    def snap(self, raw: str) -> str:
+        """Closest known name when it is clearly the same word (OCR confuses i/l/1 and 0/O); otherwise the raw text."""
+        key = fold(raw)
+        if not key or not self.known_names:
+            return raw
+        best, score = raw, 0.0
+        for k in self.known_names:
+            r = difflib.SequenceMatcher(None, key, fold(k)).ratio()
+            if r > score:
+                best, score = k, r
+        return best if score >= 0.8 else raw
+
+    def is_bot(self, name: str) -> bool:
+        return fold(name) in {fold(b) for b in self.bot_names} if self.bot_names else fold(name) in BOT_NAMES
 WINNER_WORDS = ("GANADOR", "WINNER")
 
 COLUMNS = {
@@ -54,7 +86,9 @@ def _team_of(text: str):
     return None
 
 
-def parse(boxes: list[TextBox]) -> dict:
+def parse(boxes: list[TextBox], ctx: Context | None = None) -> dict:
+    ctx = ctx or Context()
+    clean = [b for b in boxes if not ctx.noise or not ctx.is_noise(b.text)]   # for names only: titles/UI text are not players
     # header lines: a team word plus column titles on the same line
     headers = []
     for b in boxes:
@@ -66,11 +100,15 @@ def parse(boxes: list[TextBox]) -> dict:
             col = _col_of(c.text)
             if col and abs(c.cy - b.cy) < max(14, b.height) and c.x0 > b.x1:
                 cols[col] = c.cx
-        if len(cols) >= 3:
+        if len(cols) >= 2:
             headers.append({"side": side, "box": b, "cols": cols})
     if not headers:
         return {}
     headers.sort(key=lambda h: h["box"].cy)
+    _fill_columns(headers)
+    headers = [h for h in headers if len(h["cols"]) == len(COLUMNS)]
+    if not headers:
+        return {}
 
     players = []
     scores = {"BLUE": 0, "ORANGE": 0}
@@ -97,9 +135,10 @@ def parse(boxes: list[TextBox]) -> dict:
                     continue
                 hit = [c for c in boxes if _is_int(c.text) and abs(c.cx - x) < tol * 0.7 and abs(c.cy - a.cy) < max(12, a.height * 0.9)]
                 row[col] = int(min(hit, key=lambda c: abs(c.cy - a.cy)).text) if hit else 0
-            name, has_sub = _name_for(boxes, a, names_x_max, b.x0 - 30, anchors)
+            name, has_sub = _name_for(clean, a, names_x_max, b.x0 - 30, anchors)
+            name = ctx.snap(name)
             row["playerName"] = name
-            row["bot"] = re.sub(r"[^a-z0-9]", "", name.lower()) in BOT_NAMES
+            row["bot"] = ctx.is_bot(name)
             row["_anchor"] = a
             players.append(row)
 
@@ -125,6 +164,40 @@ def parse(boxes: list[TextBox]) -> dict:
     per_side = max(sum(1 for p in players if p["side"] == s) for s in ("BLUE", "ORANGE"))
     mode = {2: "2V2", 3: "3V3", 4: "4V4"}.get(per_side)
     return {"mode": mode, "blueScore": scores["BLUE"], "orangeScore": scores["ORANGE"], "players": players}
+
+
+def _fill_columns(headers: list) -> None:
+    """A title the OCR missed ("GOLES" read as "6ole") is placed from another header, shifted by what the two share;
+    with no header to copy from, from the usual spacing of the five columns."""
+    order = list(COLUMNS)
+    for h in headers:
+        missing = [c for c in order if c not in h["cols"]]
+        if not missing:
+            continue
+        for other in headers:
+            if other is h:
+                continue
+            shared = [c for c in h["cols"] if c in other["cols"]]
+            if not shared:
+                continue
+            shift = sum(h["cols"][c] - other["cols"][c] for c in shared) / len(shared)
+            for c in missing:
+                if c in other["cols"]:
+                    h["cols"][c] = other["cols"][c] + shift
+            missing = [c for c in order if c not in h["cols"]]
+            if not missing:
+                break
+        if missing and len(h["cols"]) >= 2:
+            # spacing from the known titles: fit x = a + b * index on what we have
+            idx = [order.index(c) for c in h["cols"]]
+            xs = list(h["cols"].values())
+            n = len(idx); mi = sum(idx) / n; mx = sum(xs) / n
+            den = sum((i - mi) ** 2 for i in idx)
+            if den:
+                b = sum((i - mi) * (x - mx) for i, x in zip(idx, xs)) / den
+                a = mx - b * mi
+                for c in missing:
+                    h["cols"][c] = a + b * order.index(c)
 
 
 def _col_tolerance(cols: dict) -> float:
