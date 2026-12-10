@@ -89,7 +89,7 @@ def _is_int(s: str) -> bool:
 
 
 def _close(t: str, words, cutoff: float) -> bool:
-    return any(t == w or (len(t) >= 4 and (difflib.SequenceMatcher(None, t, w).ratio() >= cutoff or (len(w) >= 4 and t.endswith(w))))
+    return any(t == w or (len(t) >= 4 and (difflib.SequenceMatcher(None, t, w).ratio() >= cutoff or (len(w) >= 4 and (t.endswith(w) or t.startswith(w)))))
                for w in words)
 
 
@@ -107,6 +107,47 @@ def _team_of(text: str):
         if _close(t, words, 0.75):
             return side
     return None
+
+
+def _find_headers(boxes: list[TextBox]) -> list[dict]:
+    """A header is a line of column titles. Its team word (AZUL / NARANJA / BLUE / ORANGE) sits just left of the titles, but
+    OCR sometimes misses or glues it to a name ("NARANJAVICTH"); then the side is the opposite of the other header's."""
+    titles = sorted((c for c in boxes if _col_of(c.text)), key=lambda c: c.cy)
+    groups: list[list[TextBox]] = []
+    for c in titles:
+        if groups and abs(c.cy - groups[-1][-1].cy) < 18:
+            groups[-1].append(c)
+        else:
+            groups.append([c])
+    headers = []
+    for g in groups:
+        cols = {}
+        for c in g:
+            cols.setdefault(_col_of(c.text), c.cx)
+        left = min(c.x0 for c in g)
+        cy = sum(c.cy for c in g) / len(g)
+        word = None
+        for w in boxes:
+            if _team_of(w.text) and w.x1 <= left + 6 and abs(w.cy - cy) < 40 and (word is None or abs(w.cy - cy) < abs(word.cy - cy)):
+                word = w
+        if len(cols) < 3 and not word:
+            continue
+        box = word or TextBox("?", left - 190, g[0].y0, left - 30, g[0].y1)
+        headers.append({"side": _team_of(word.text) if word else None, "box": box, "cols": cols if len(cols) >= 2 else {}})
+    # a team word with no readable titles at all: take the columns from where the numbers sit
+    for w in boxes:
+        side = _team_of(w.text)
+        if side and not any(h["box"] is w for h in headers) and not any(abs(h["box"].cy - w.cy) < 30 for h in headers):
+            guess = _columns_from_numbers(w, boxes)
+            if guess:
+                headers.append({"side": side, "box": w, "cols": guess})
+    headers.sort(key=lambda h: h["box"].cy)
+    known = {h["side"] for h in headers if h["side"]}
+    for h in headers:
+        if h["side"] is None:
+            rest = {"BLUE", "ORANGE"} - known
+            h["side"] = rest.pop() if len(rest) == 1 else None
+    return [h for h in headers if h["side"] and h["cols"]]
 
 
 def _slope(boxes: list[TextBox]) -> float:
@@ -137,22 +178,7 @@ def parse(boxes: list[TextBox], ctx: Context | None = None) -> dict:
         boxes = _straighten(boxes, k)
     clean = [b for b in boxes if not ctx.noise or not ctx.is_noise(b.text)]   # for names only: titles/UI text are not players
     # header lines: a team word plus column titles on the same line
-    headers = []
-    for b in boxes:
-        side = _team_of(b.text)
-        if not side:
-            continue
-        cols = {}
-        for c in boxes:
-            col = _col_of(c.text)
-            if col and abs(c.cy - b.cy) < max(14, b.height) and c.x0 > b.x1:
-                cols[col] = c.cx
-        if len(cols) >= 2:
-            headers.append({"side": side, "box": b, "cols": cols})
-        else:
-            guess = _columns_from_numbers(b, boxes)
-            if guess:
-                headers.append({"side": side, "box": b, "cols": guess})
+    headers = _find_headers(boxes)
     if not headers:
         return {}
     headers.sort(key=lambda h: h["box"].cy)
@@ -163,14 +189,21 @@ def parse(boxes: list[TextBox], ctx: Context | None = None) -> dict:
 
     players = []
     scores = {"BLUE": 0, "ORANGE": 0}
+    big: dict = {}   # the big team score as read, when readable
     for i, h in enumerate(headers):
         b = h["box"]
         # team score: the big number just left of the team name
         # the big stylised digit is often read with junk attached ("2A"), so only its leading digits are used
         near = [c for c in boxes if re.match(r"\d{1,2}", c.text.strip()) and c.x1 <= b.x0 + 2 and b.x0 - c.x1 < 90
                 and abs(c.cy - b.cy) < 40 and (c.height > 1.1 * b.height or _is_int(c.text))]
-        if near:
-            scores[h["side"]] = int(re.match(r"\d{1,2}", max(near, key=lambda c: c.x1).text.strip()).group())
+        read = None
+        m = re.match(r"\s*(\d{1,2})\s*[A-Za-z]", b.text)          # "2 AZUL": the digit glued to the team word
+        if m:
+            read = int(m.group(1))
+        elif near:
+            read = int(re.match(r"\d{1,2}", max(near, key=lambda c: c.x1).text.strip()).group())
+        if read is not None:
+            big[h["side"]] = read
         y_end = headers[i + 1]["box"].cy - 5 if i + 1 < len(headers) else float("inf")
         pts_x = h["cols"].get("points")
         if pts_x is None:
@@ -197,8 +230,11 @@ def parse(boxes: list[TextBox], ctx: Context | None = None) -> dict:
     if not players:
         return {}
     # team score = goals of its rows (true in all labeled photos); the big stylised digit is too unreliable to read
+    # The big digit counts only when it is plausible: own goals add to a team's score, so it is never below the goals of its rows
+    # and rarely more than a few above.
     for side in scores:
-        scores[side] = sum(p.get("goals", 0) for p in players if p["side"] == side)
+        g = sum(p.get("goals", 0) for p in players if p["side"] == side)
+        scores[side] = big[side] if side in big and g <= big[side] <= g + 3 else g
     winner = None
     for h in headers:   # the label GANADOR/WINNER sits just above the winning team's header
         b = h["box"]
