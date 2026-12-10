@@ -80,3 +80,6 @@ backups/*
 backend/target/
 .venv/
 __pycache__/
+ocr-py/.venv/
+__pycache__/
+ocr-py/.cache/

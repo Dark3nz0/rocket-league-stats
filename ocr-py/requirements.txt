@@ -1,0 +1,5 @@
+# Install ONE engine per virtualenv (they pull different heavy dependencies); opencv is shared.
+# paddleocr:  paddlepaddle paddleocr
+# rapidocr:   rapidocr_onnxruntime
+# easyocr:    easyocr   (installs PyTorch)
+opencv-python-headless
