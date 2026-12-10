@@ -178,3 +178,28 @@ class StateFile(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Attendance(unittest.TestCase):
+    def test_here_ignores_case_and_alias_duplicates(self):
+        bot, _ = make()
+        bot.handle(5, 1, "m", "!aqui Hugo hugo HUGO pp Pepe")
+        out = bot.handle(5, 1, "m", "!quienes")[0]
+        self.assertEqual(1, out.lower().count("hugo"))
+        self.assertEqual(1, out.count("Pepe"))        # pp is the alias of Pepe
+
+    def test_guest_already_here_is_not_listed_twice(self):
+        bot, _ = make()
+        bot.handle(5, 1, "m", "!aqui Hugo")
+        bot.handle(5, 1, "m", "!invitado hugo Rafa")
+        out = bot.handle(5, 1, "m", "!quienes")[0]
+        self.assertEqual(1, out.lower().count("hugo"))
+        self.assertIn("Rafa", out)
+
+    def test_seva_removes_whatever_the_case(self):
+        bot, _ = make()
+        bot.handle(5, 1, "m", "!aqui Hugo Krane")
+        bot.handle(5, 1, "m", "!seva HUGO")
+        out = bot.handle(5, 1, "m", "!quienes")[0]
+        self.assertNotIn("Hugo", out)
+        self.assertIn("Krane", out)

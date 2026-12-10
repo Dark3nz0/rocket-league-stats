@@ -407,26 +407,31 @@ class Bot:
         self.api.write("DELETE", f"/matches/{mid}", actor)
         return [t("undone", id=mid)]
 
+    @staticmethod
+    def _listed(c, name):
+        """Already in tonight's list (here or guest), ignoring case: 'hugo' and 'Hugo' are one person."""
+        return name.lower() in {x.lower() for x in c["here"] + c["guests"]}
+
     def c_aqui(self, ch, actor, args, text):
         c = self.store.ch(ch)
         for n in map(S.canon, args):
-            if n not in c["here"]:
+            if not self._listed(c, n):
                 c["here"].append(n)
         self.store.save()
         return [t("here", list=", ".join(c["here"] + c["guests"]))]
 
     def c_seva(self, ch, actor, args, text):
         c = self.store.ch(ch)
-        gone = {S.canon(a) for a in args}
-        c["here"] = [x for x in c["here"] if x not in gone]
-        c["guests"] = [x for x in c["guests"] if x not in gone]
+        gone = {S.canon(a).lower() for a in args}
+        c["here"] = [x for x in c["here"] if x.lower() not in gone]
+        c["guests"] = [x for x in c["guests"] if x.lower() not in gone]
         self.store.save()
         return [t("here", list=", ".join(c["here"] + c["guests"]) or t("nobody"))]
 
     def c_invitado(self, ch, actor, args, text):
         c = self.store.ch(ch)
         for n in map(S.canon, args):
-            if n not in c["guests"]:
+            if not self._listed(c, n):
                 c["guests"].append(n)
         self.store.save()
         return [t("here", list=", ".join(c["here"] + c["guests"]))]

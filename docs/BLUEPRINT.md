@@ -66,12 +66,13 @@ A frontend only depends on `spec/openapi.json`: generate its API client from tha
 - BR-INGEST-2 A player appears once per match (ignoring case); otherwise 400.
 - BR-INGEST-3 Players are found by name ignoring case; unknown names create the player.
 - BR-INGEST-4 `mode` is upper-cased; missing means `UNKNOWN`.
-- BR-INGEST-5 `externalMatchId` is imported once; a second time is 409 (idempotent capture from tools).
+- BR-INGEST-5 `externalMatchId` is imported once; a second time is 409 (idempotent capture from tools). The id is unique among active matches only (V17): a soft-deleted match frees it, and restoring that match while another active one uses the id is 409.
 - BR-INGEST-6 Success is 201 with `Location`, body is the full match including derived fields (`winner`, `roscaSide`, `mazapanSide`).
 - BR-INGEST-7 `imageUrl` becomes an asset (see assets).
 - BR-INGEST-9 `PUT /matches/{id}` replaces the whole match with the same body and rules as POST (a typo in a name, a score, the players on a side). The champion of a final is re-evaluated; a second final on the date is 409. Unknown id is 404 and a rejected edit changes nothing.
 - BR-INGEST-10 `DELETE /matches/{id}` is a soft delete (204): the match leaves every list, statistic, record and champion list but stays in the database. `POST /matches/{id}/restore` undoes it (a final needs its night to be free). Deleting twice or restoring a match that is not deleted is 404. Matches are never removed for good.
 - BR-INGEST-11 `GET /matches`: `from` after `to` is 400; page size is capped at 100.
+- BR-INGEST-12 Dates in bodies and filters (`playedOn`, `from`, `to`, `date`, session day) must fall in years 1900 to 2100; anything else is 400.
 - Gap: unknown `ingestionSource` value handling.
 
 ### Leaderboard filters `@BR-STATS-FILTERS`
@@ -201,7 +202,7 @@ Port 8080, base path `/api/v1`, OpenAPI document at `/v3/api-docs`.
 ## 5. Keeping the blueprint alive
 - CI (`.github/workflows/conformance.yml`) builds the reference implementation, applies the migrations, runs the conformance suite and the OpenAPI drift check on every PR and on `main`. Red CI means code and blueprint disagree.
 - A change in behaviour is made in this order: scenario (fails) -> implementation -> contract export -> this document if a rule changed. The PR template has the checklist.
-- Schema changes are new migrations in `db/migrations` (never edit applied ones). `V1` was edited in place while no shared database existed; it is now frozen and every change is a new numbered file (V16 is the latest).
+- Schema changes are new migrations in `db/migrations` (never edit applied ones). `V1` was edited in place while no shared database existed; it is now frozen and every change is a new numbered file (V17 is the latest).
 - Every bug found by a user gets a scenario first.
 
 ## 6. Roadmap hooks (not implemented)

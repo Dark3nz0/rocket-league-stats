@@ -20,7 +20,7 @@ Status legend: DONE = already in the repo (scaffold PR), TODO = open, ASK = bloc
 
 | ID | Task | Deps | AC | Status |
 |---|---|---|---|---|
-| BP-1 | Shared migrations folder, OpenAPI export + drift check, conformance suite (now 221 scenarios), CI workflow | - | suite green locally on the reference implementation | DONE |
+| BP-1 | Shared migrations folder, OpenAPI export + drift check, conformance suite (now 228 scenarios), CI workflow | - | suite green locally on the reference implementation | DONE |
 | BP-2 | `.github/workflows/conformance.yml` as a required check | P0-6 | red when a scenario or the contract breaks | DONE (ruleset `require-conformance`) |
 | BP-3 | Close the "Gap" lines in BLUEPRINT.md with scenarios (pagination, ingestion source, asset migrate with a writable provider). One final per date is done | - | no Gap left | PARTIAL |
 | BP-4 | Typed response schemas for `/stats/*` (A-16), then regenerate `openapi.json` | A-16 | no generic objects in the contract | TODO |
@@ -28,7 +28,7 @@ Status legend: DONE = already in the repo (scaffold PR), TODO = open, ASK = bloc
 | BP-6 | Rename env vars to implementation-neutral names (`DB_URL`...) with the old ones as aliases | - | compose and docs updated | TODO |
 | BP-7 | Second reference implementation spike (FastAPI or .NET minimal) that passes the suite, to prove portability | BP-3 | suite green against it in CI | TODO |
 | BP-8 | Frontend client generated from `spec/openapi.json` (no imports from backend code) | F-1 | | TODO |
-| BP-9 | Run the suite against auth enabled (`API_TOKEN`) once login exists | L-2 | | DONE: all 221 scenarios pass with auth on (`auth.feature` checks the roles); CI runs the suite with auth off and on and `APP_ADMIN_TOKEN` |
+| BP-9 | Run the suite against auth enabled (`API_TOKEN`) once login exists | L-2 | | DONE: all 228 scenarios pass with auth on (`auth.feature` checks the roles); CI runs the suite with auth off and on and `APP_ADMIN_TOKEN` |
 | BP-10 | Conformance against a throwaway stack: `docker-compose.test.yml` (in-memory database, port 18080) and `conformance/run_isolated.sh`, so local runs stop writing test rows into the real database | BP-1 | live database unchanged after a full run | DONE |
 
 ## 2. Phase 1 - Data migration (backend MVP)
@@ -83,6 +83,7 @@ Existing: matches, players, teams (names, logos, members, logo gaps), stats and 
 | SEC-5 | External asset URLs are stored as given (`registerExternalUrl`); safe while the backend never fetches them | Low | if a fetch/copy feature is added (AssetMigrationService, A-12), allow only http(s) hosts on a list, block private ranges, validate type/size | TODO |
 | SEC-6 | `audit_log` has no retention and no retention rule (read endpoint exists, A-15) | Low | add a retention rule | TODO |
 | SEC-7 | Python ETL writes are not audited (they bypass the app) | Low | log run id and counts to `audit_log` at the end of each load, or accept | TODO |
+| SEC-8 | The backend and bot containers run as root (`backend/Dockerfile`, `bot/Dockerfile` have no `USER`); on a LAN-only setup the exposure is small, but a compromised container would have root inside it | Low | add a non-root `USER` to both images; check the upload folder (`match_uploads` volume) and the bot data volume (`bot_data`) stay writable, then rebuild and run `scripts/session.sh doctor` | TODO (after Thursday) |
 
 Trail added now: every non-GET request (and any error) is logged on logger `access` with method, path, status, actor, client IP, forwarded IP and user agent; the same origin is stored in `audit_log.changed_from` (V9).
 
@@ -116,6 +117,7 @@ Trail added now: every non-GET request (and any error) is logged on logger `acce
 | C-15 | Bot texts in language catalogs (`bot/rlbot/i18n.py`: Spanish default, English with `BOT_LANG=en`, English command aliases), `!ayuda` as a described table, `!equipos`, `!mz` inferred from the score, `!ver` with MVP, rosca, super rosca and mazapan | C-6 | DONE |
 | OPS-1 | `scripts/session.sh`: start, stop, restart, status, logs, doctor, update, backup, rebuild, reset-bot, open, autostart (documented in CONTRIBUTING-SETUP) | C-6 | DONE |
 | QA-1 | Bug hunt on the bot, REST API and runbook scripts: 400 instead of 500 for bad input, draft confirm locks the row, duplicate players across sides refused, bot never goes silent, replies split under 2000 characters, regression guards (`bug_hunt.feature`, `bot/tests/test_bugs.py`, `test_guards.py`, `scripts/tests/run.sh`) | C-6, OPS-1 | DONE |
+| QA-2 | Follow-ups of the bug hunt: `/teams/resolve?players=` splits on commas only, dates limited to years 1900 to 2100, V17 makes `external_match_id` unique among active matches (restore of a clashing match is 409), bot attendance ignores case and alias duplicates, scripts read `.env` with a safe dotenv parser (`scripts/lib/env.sh`) and `doctor` lints it | QA-1 | DONE |
 | C-14 | Roles for the bot: `APP_READONLY_TOKEN` (VIEWER, people outside the whitelist), `APP_SERVICE_TOKEN` (EDITOR, whitelist), optional `APP_CAPTURE_TOKEN` (CAPTURER: adds matches through drafts, screenshots or `POST /matches`, cannot edit or delete saved data); V15 adds the CAPTURER role. Checked with auth on in the throwaway stack | C-8 | DONE |
 | C-8 | Bot credential: a shared service token (`APP_SERVICE_TOKEN`, sent as `Authorization: Bearer <token>`) lets the bot and the phone page in as EDITOR when `APP_AUTH_ENABLED=true`; never ADMIN. `ServiceTokenFilter`, checked on the throwaway stack (no token 401, wrong 401, right 200, `/admin` still refused) | SEC-1 | DONE |
 | C-9 | Drafts housekeeping: expire old PENDING drafts and delete their images (orphan cleanup already lists unreferenced assets) | C-1 | TODO |

@@ -43,8 +43,9 @@ public class TeamLookupController {
         }
         List<Long> playerIds = new java.util.ArrayList<>();
         List<String> shown = new java.util.ArrayList<>();
-        for (String raw : players.split("[,\\s]+")) {
-            if (raw.isBlank()) continue;
+        for (String item : players.split(",")) {
+            if (item.isBlank()) continue;
+            String raw = item.trim();
             List<Map<String, Object>> found = jdbc.queryForList("""
                 SELECT p.id, p.name FROM players p WHERE lower(p.name) = lower(:n) AND NOT p.is_bot
                 UNION SELECT p.id, p.name FROM player_aliases a JOIN players p ON p.id = a.player_id

@@ -18,6 +18,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 ROOT="$(pwd)"
+. "$ROOT/scripts/lib/env.sh"
 DC="docker compose --profile bot"
 URL="${BASE_URL:-http://localhost:8080}"
 LABEL="com.thursdayrl.session"
@@ -37,7 +38,7 @@ need_docker() {
 
 load_env() {
   [ -f .env ] || { echo "Missing .env. Copy .env.example and fill it (docs/CONTRIBUTING-SETUP.md)." >&2; exit 1; }
-  set -a; . ./.env; set +a
+  load_dotenv .env
 }
 
 check_env() {
@@ -89,7 +90,13 @@ doctor() {
   done
   echo ".env"
   if [ -f .env ]; then
-    ok ".env present"; set -a; . ./.env; set +a
+    ok ".env present"; load_dotenv .env
+    problems="$(dotenv_lint .env)"
+    if [ -n "$problems" ]; then
+      while IFS= read -r pl; do bad ".env $pl"; done <<EOP
+$problems
+EOP
+    else ok ".env format"; fi
     for v in DISCORD_TOKEN DISCORD_CHANNEL_ID DISCORD_ALLOWED_USERS APP_SERVICE_TOKEN APP_READONLY_TOKEN APP_ADMIN_TOKEN; do
       [ -n "${!v:-}" ] && ok "$v set" || bad "$v empty"
     done

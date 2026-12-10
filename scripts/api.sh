@@ -6,7 +6,8 @@
 # Reads APP_ADMIN_TOKEN (falls back to APP_SERVICE_TOKEN) from the git-ignored .env; BASE_URL defaults to http://localhost:8080.
 set -eu
 cd "$(dirname "$0")/.."
-if [ -f .env ]; then set -a; . ./.env; set +a; fi
+. scripts/lib/env.sh
+load_dotenv .env
 TOKEN="${APP_ADMIN_TOKEN:-${APP_SERVICE_TOKEN:-}}"
 METHOD="${1:?usage: api.sh METHOD /path [json body]}"; PATH_="${2:?path}"; BODY="${3:-}"
 ARGS=(-sS -X "$METHOD" -H "X-Actor: ${API_ACTOR:-script:${USER:-$(id -un)}}")

@@ -20,14 +20,39 @@ def before_all(context):
         context.http.headers["Authorization"] = f"Bearer {token}"
 
 
+def _pools():
+    """Dates the API accepts are years 1900..2100; 2000-2032 hold fixed scenario data and are never drawn. A run with auth on and
+    a run with auth off share one CI database, so each draws from its own block of years."""
+    block = range(1900, 2000) if os.getenv("AUTH_ON") == "1" else range(2033, 2100)
+    years = list(block)
+    year_pool, day_years = years[:30], years[30:]            # whole years for {{year}}, the rest for single days
+    days = [datetime.date(y, 1, 1) + datetime.timedelta(days=d) for y in day_years for d in range(365)]
+    random.shuffle(year_pool)
+    random.shuffle(days)
+    return year_pool, days
+
+
+_YEARS, _DAYS = _pools()
+
+
+class Fresh(dict):
+    """{{year}} and {{day}}, {{day2}}, {{day3}} resolve on first use to a value nobody else in this run has used."""
+    def __missing__(self, key):
+        if key == "year":
+            self[key] = _YEARS.pop()
+        elif key in ("day", "day2", "day3"):
+            self[key] = _DAYS.pop().isoformat()
+        else:
+            raise KeyError(key)
+        return self[key]
+
+
 def before_scenario(context, scenario):
     # run = same for the whole run; uid = new for every scenario (use it with Background so each scenario gets fresh data)
     context.vars = {"run": context.run_id, "uid": uuid.uuid4().hex[:8]}
-    # day, day2, day3: random distinct dates in 1000-9999, so scenarios that need a free session date (one final per date) never collide
-    base = datetime.date(1000, 1, 1)
-    context.vars["year"] = random.randrange(1000, 10000)   # a whole year to itself, for scenarios that filter by year
-    for name in ("day", "day2", "day3"):
-        context.vars[name] = (base + datetime.timedelta(days=random.randrange(3280000))).isoformat()
+    # day, day2, day3 and year are handed out lazily and never twice in one run (see Fresh below), so scenarios that need a free
+    # session date (one final per date) or a whole year to themselves never collide.
+    context.vars = Fresh(context.vars)
     for role in ("viewer", "capturer", "editor", "admin"):
         context.vars["token_" + role] = os.getenv("TOKEN_" + role.upper(), "")
     if "auth" in scenario.effective_tags and os.getenv("AUTH_ON") != "1":
