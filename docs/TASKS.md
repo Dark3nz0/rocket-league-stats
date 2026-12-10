@@ -71,6 +71,7 @@ Existing: matches, players, teams (names, logos, members, logo gaps), stats and 
 | AS-1 | Upload limits (`app.assets.max-size-bytes`, `allowed-types`, file signature check) and orphan assets: `GET /admin/assets/orphans` reports, `DELETE ...?confirm=true` removes (older than 24 h) | A-2 | `assets.feature`, `screenshots.feature` | DONE |
 | AS-2 | Google Drive share links are stored as direct links (`DriveLinks`) | A-2 | `assets.feature` | DONE |
 | AS-3 | Implement `S3AssetStorage` (AWS SDK v2, works with MinIO/R2), then flip `writable()` | A-2 | upload + migrate LOCAL -> S3 tested with MinIO in compose | TODO |
+| AS-4 | Google Drive storage provider for files (screenshots and logos), a new `AssetStorage` class plus a `GDRIVE` row in `storage_providers`; migrate with `AssetMigrationService`. Images stay out of the DB (only `assets` rows) | AS-3 | upload + migrate LOCAL -> GDRIVE tested | TODO (not started, decided 2026-12-09) |
 | A-13 | Actuator health + readiness for compose and future Pi/cloud | P0-4 | `/actuator/health` used by compose | TODO: `scripts/session.sh doctor` checks `/v3/api-docs` meanwhile; the backend has no actuator and compose has no backend healthcheck |
 
 ## 3b. Security backlog (review of the app-audit change; not a priority: about 8 trusted users on a LAN)
@@ -137,7 +138,7 @@ Trail added now: every non-GET request (and any error) is logged on logger `acce
 |---|---|---|---|
 | L-1 | `ExternalReplaySource` port + `POST /ports/external-replay` stub (BakkesMod / Ballchasing) | A-2 | TODO |
 | L-2 | Auth: JWT login, user admin, enforce roles (`user_roles` exists) | A-2 | TODO |
-| L-3 | Backups: restore drill documented and tested; off-machine copy | P0-4 | a dump restores into an empty database and the copy lives off this Mac | TODO: the daily sidecar and `scripts/session.sh backup` already write dumps; the restore drill and the off-machine copy are missing |
+| L-3 | Backups: restore drill documented and tested; off-machine copy | P0-4 | a dump restores into an empty database and the copy lives off this Mac | TODO: the daily sidecar and `scripts/session.sh backup` already write dumps; the restore drill and the off-machine copy are missing; the uploads volume (`rocket-league-stats_match_uploads`, screenshot files) is not in any backup until AS-3/AS-4 move files off the Mac or a volume archive is added |
 | L-4 | Raspberry Pi / cloud deployment guide (multi-arch images, `buildx`) | P0-4 | TODO |
 | L-5 | Native mobile app (far future) against the published OpenAPI contract; a spike first | A-1 | TODO (far future) |
 | F-9 | Role-scoped areas in the one web app: Dashboards (VIEWER+), Capture (CAPTURER+), Admin (ADMIN); the role of the token decides what is shown, the API enforces it; a BFF only if login (L-2) or the native app needs one (ADR 0004) | F-1 | TODO |
