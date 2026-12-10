@@ -5,7 +5,7 @@ A small set of real screenshots with the answer written by a person, so the read
 ## What is needed
 1. **About 20 photos** from `legacy/data/screenshots/` (git-ignored). Pick a mix: 2v2, 3v3 and 4v4, a match with AI bots,
    overtime, a 0-0 side (rosca), a tilted or glary photo, a dark one, and at least one where a name is hard to read.
-2. **One CSV** with the true values, one row per player per photo, using [ground-truth.template.csv](ground-truth.template.csv)
+2. **One CSV** (the template already lists 20 photos, spread across the whole set; the two examples are filled in, the other 18 only have the file name: fill their rows, add one row per player, or swap the photo for another) with the true values, one row per player per photo, using [ground-truth.template.csv](ground-truth.template.csv)
    (the two photos in it are examples already checked by eye). Save yours as `legacy/data/ocr_truth.csv` (git-ignored, because
    it holds real names and the photos are private).
 
