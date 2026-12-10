@@ -252,3 +252,8 @@ The pull request title follows the same format (`type: Subject`).
 - Never edit an existing Flyway migration. `V1` was edited in place only while no shared database existed; it is frozen now, add `V2__...sql`.
 - API change = update DTOs, check `/v3/api-docs`, mention it in the PR so frontend can regenerate types.
 - Do not commit `.env`, `*.db`, backups, or uploaded images.
+
+
+## Thursday night: one command
+
+`scripts/session.sh` starts Colima if Docker is down, then the database, API and Discord bot, and waits until the API answers and the bot is connected. `scripts/session.sh status|logs|stop` do what they say; data stays in Docker volumes. It needs the git-ignored `.env` described above and prints no secrets.
