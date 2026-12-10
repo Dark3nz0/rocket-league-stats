@@ -20,6 +20,8 @@ jobs:
           ACTION: ${{ github.event.action }}
           IS_MERGED: ${{ github.event.pull_request.merged }}
         run: |
+          # forks and unconfigured repos have no secret: nothing to notify, do not fail the PR check
+          [ -n "$DISCORD_WEBHOOK" ] || { echo "DISCORD_WEBHOOK not set; skipping"; exit 0; }
           if [ "$IS_MERGED" == "true" ]; then
             STATUS="Merged"
             COLOR=10181046 # Purple
@@ -46,4 +48,4 @@ jobs:
               }]
             }')
 
-          curl -H "Content-Type: application/json" -d "$PAYLOAD" "$DISCORD_WEBHOOK"
+          curl -fsS -H "Content-Type: application/json" -d "$PAYLOAD" "$DISCORD_WEBHOOK"

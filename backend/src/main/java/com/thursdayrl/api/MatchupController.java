@@ -52,6 +52,7 @@ public class MatchupController {
                                @RequestParam(required = false) LocalDate from, @RequestParam(required = false) LocalDate to,
                                @RequestParam(defaultValue = "false") boolean finalsOnly) {
         requireTeam(id);
+        checkRange(from, to);
         return summarize(id, rows(id, null, date, from, to, finalsOnly));
     }
 
@@ -65,6 +66,7 @@ public class MatchupController {
                            @RequestParam(defaultValue = "false") boolean finalsOnly) {
         if (team1 == team2) throw new IllegalArgumentException("team1 and team2 must differ");
         requireTeam(team1); requireTeam(team2);
+        checkRange(from, to);
         List<Row> a = rows(team1, team2, date, from, to, finalsOnly);
         List<Row> b = rows(team2, team1, date, from, to, finalsOnly);
         TeamSummary s1 = summarize(team1, a), s2 = summarize(team2, b);
@@ -89,6 +91,10 @@ public class MatchupController {
 
     private static Rate rate(int matches, int count) { return new Rate(matches, count, matches == 0 ? null : round((double) count / matches)); }
     private static Double round(double v) { return Math.round(v * 1000.0) / 1000.0; }
+
+    private static void checkRange(LocalDate from, LocalDate to) {
+        if (from != null && to != null && from.isAfter(to)) throw new IllegalArgumentException("from must not be after to");
+    }
 
     private void requireTeam(long id) {
         Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM teams WHERE id = :id", Map.of("id", id), Integer.class);

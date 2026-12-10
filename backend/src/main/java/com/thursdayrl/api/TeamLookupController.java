@@ -53,6 +53,7 @@ public class TeamLookupController {
             long id = ((Number) found.get(0).get("id")).longValue();
             if (!playerIds.contains(id)) { playerIds.add(id); shown.add((String) found.get(0).get("name")); }
         }
+        if (playerIds.isEmpty()) throw new IllegalArgumentException("players needs at least one name");
         String arr = "{" + playerIds.stream().sorted().map(String::valueOf).collect(Collectors.joining(",")) + "}";
         List<Map<String, Object>> teams = jdbc.queryForList("""
             SELECT x.team_id, COUNT(*) AS times FROM (

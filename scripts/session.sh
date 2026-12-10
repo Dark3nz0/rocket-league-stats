@@ -61,9 +61,10 @@ wait_api() {
 }
 
 wait_bot() {
+  local since="${1:-}"   # only look at log lines after this time (a restarted container keeps its old log)
   printf "Waiting for the bot"
   for _ in $(seq 1 30); do
-    if docker logs rl_bot 2>&1 | grep -q "connected as"; then echo " ok"; docker logs rl_bot 2>&1 | grep "connected as" | tail -1; return; fi
+    if docker logs ${since:+--since "$since"} rl_bot 2>&1 | grep -q "connected as"; then echo " ok"; docker logs ${since:+--since "$since"} rl_bot 2>&1 | grep "connected as" | tail -1; return; fi
     printf "."; sleep 2
   done
   echo; echo "Bot did not connect. Look: scripts/session.sh logs bot" >&2; exit 1
@@ -120,17 +121,20 @@ autostart() {
   case "${1:-status}" in
     on)
       mkdir -p "$(dirname "$PLIST")"
+      # paths go into XML: escape & < > (a folder like "R&D" would make the plist invalid)
+      xml() { printf '%s' "$1" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'; }
+      XROOT="$(xml "$ROOT")"; XHOME="$(xml "$HOME")"
       cat > "$PLIST" <<P
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>Label</key><string>$LABEL</string>
-  <key>ProgramArguments</key><array><string>$ROOT/scripts/session.sh</string><string>start</string></array>
-  <key>WorkingDirectory</key><string>$ROOT</string>
+  <key>ProgramArguments</key><array><string>$XROOT/scripts/session.sh</string><string>start</string></array>
+  <key>WorkingDirectory</key><string>$XROOT</string>
   <key>EnvironmentVariables</key><dict><key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string></dict>
   <key>RunAtLoad</key><true/>
-  <key>StandardOutPath</key><string>$HOME/Library/Logs/thursdayrl-session.log</string>
-  <key>StandardErrorPath</key><string>$HOME/Library/Logs/thursdayrl-session.log</string>
+  <key>StandardOutPath</key><string>$XHOME/Library/Logs/thursdayrl-session.log</string>
+  <key>StandardErrorPath</key><string>$XHOME/Library/Logs/thursdayrl-session.log</string>
 </dict></plist>
 P
       plutil -lint "$PLIST" >/dev/null
@@ -172,7 +176,7 @@ case "$cmd" in
     svc="bot"; since=""
     while [ "$#" -gt 0 ]; do
       case "$1" in
-        --since) since="${2:?--since needs a value like 1h}"; shift 2 ;;
+        --since) [ "$#" -ge 2 ] || { echo "--since needs a value like 1h" >&2; exit 2; }; since="$2"; shift 2 ;;
         bot|backend|db|db-backup) svc="$1"; shift ;;
         *) echo "usage: scripts/session.sh logs [bot|backend|db|db-backup] [--since 1h]" >&2; exit 2 ;;
       esac
@@ -193,7 +197,10 @@ case "$cmd" in
     need_docker; load_env
     mkdir -p backups/manual
     out="backups/manual/${POSTGRES_DB:-rocket_league}-$(date +%Y%m%d-%H%M%S).sql.gz"
-    docker exec rl_postgres pg_dump -U "${POSTGRES_USER:-rl_admin}" "${POSTGRES_DB:-rocket_league}" | gzip > "$out"
+    # pipefail: gzip of an empty stream is still ~20 bytes, so a failed pg_dump would otherwise pass the -s check
+    if ! ( set -o pipefail; docker exec rl_postgres pg_dump -U "${POSTGRES_USER:-rl_admin}" "${POSTGRES_DB:-rocket_league}" | gzip > "$out" ); then
+      rm -f "$out"; echo "pg_dump failed; is rl_postgres running?" >&2; exit 1
+    fi
     [ -s "$out" ] || { rm -f "$out"; echo "Backup came out empty; is rl_postgres running?" >&2; exit 1; }
     echo "Backup written: $out ($(du -h "$out" | cut -f1))"
     ;;
@@ -208,10 +215,13 @@ case "$cmd" in
       printf "Forget the bot's saved state (open draft pointer, who is here, last saved matches)? Drafts in the API are kept. [y/N] "
       read -r a; [ "$a" = "y" ] || { echo "Cancelled."; exit 0; }
     fi
+    vol="$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Name}}{{end}}{{end}}' rl_bot 2>/dev/null || true)"
+    [ -n "$vol" ] || { echo "Cannot find the bot's data volume (is the rl_bot container created? run scripts/session.sh start first)." >&2; exit 1; }
     $DC stop bot
-    docker run --rm -v "$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Name}}{{end}}{{end}}' rl_bot):/data" alpine rm -f /data/state.json
+    docker run --rm -v "$vol:/data" alpine rm -f /data/state.json
+    since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     $DC start bot
-    wait_bot
+    wait_bot "$since"
     echo "Bot state cleared."
     ;;
   open)
@@ -222,7 +232,7 @@ case "$cmd" in
     autostart "$@"
     ;;
   -h|help)
-    sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'
     ;;
   *)
     echo "usage: scripts/session.sh [start|stop|restart|status|logs|doctor|update|backup|rebuild|reset-bot|open|autostart|help]" >&2; exit 2

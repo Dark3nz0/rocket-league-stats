@@ -5,6 +5,9 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   conformance:
     runs-on: ubuntu-latest
@@ -83,5 +86,6 @@ jobs:
         with: { python-version: "3.12" }
       - name: Bot unit tests (no Discord, no network)
         run: |
+          bash scripts/tests/run.sh
           pip install -r bot/requirements.txt
           cd bot && python -m unittest discover -s tests -t . -v

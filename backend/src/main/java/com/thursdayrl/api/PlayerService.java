@@ -41,7 +41,8 @@ public class PlayerService {
 
     public List<HistoryDto> history(long id, int page, int size) {
         profile(id);
-        int cap = Math.max(1, Math.min(size, 100));
+        if (page < 0 || size < 1) throw new IllegalArgumentException("page must be 0 or more and size at least 1");
+        int cap = Math.min(size, 100);
         return jdbc.query("""
             SELECT match_id, played_on, side, result, team_goals, opponent_goals, points, goals, assists, saves, shots, mvp, is_final
             FROM v_player_match_results WHERE player_id = :id ORDER BY played_on DESC, match_id DESC

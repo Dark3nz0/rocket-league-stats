@@ -29,7 +29,7 @@ public class StatsController {
                                               @RequestParam(required = false) String side,
                                               @RequestParam(required = false) Integer quarter,
                                               @RequestParam(required = false) Integer lastSessions) {
-        if (year != null) { from = LocalDate.of(year, 1, 1); to = LocalDate.of(year, 12, 31); }
+        if (year != null) { checkYear(year); from = LocalDate.of(year, 1, 1); to = LocalDate.of(year, 12, 31); }
         return stats.playerLeaderboard(StatsFilter.of(from, to, mode, finalsOnly, side, quarter, lastSessions), bots);
     }
 
@@ -49,7 +49,7 @@ public class StatsController {
                                                      @RequestParam(required = false) String side,
                                                      @RequestParam(required = false) Integer quarter,
                                                      @RequestParam(required = false) Integer lastSessions) {
-        if (year != null) { from = LocalDate.of(year, 1, 1); to = LocalDate.of(year, 12, 31); }
+        if (year != null) { checkYear(year); from = LocalDate.of(year, 1, 1); to = LocalDate.of(year, 12, 31); }
         return stats.teamTotals(StatsFilter.of(from, to, mode, finalsOnly, side, quarter, lastSessions));
     }
 
@@ -63,7 +63,8 @@ public class StatsController {
     public List<java.util.Map<String, Object>> finalsByTeam(@RequestParam(required = false) Integer year,
                                                             @RequestParam(required = false) LocalDate from,
                                                             @RequestParam(required = false) LocalDate to) {
-        if (year != null) { from = LocalDate.of(year, 1, 1); to = LocalDate.of(year, 12, 31); }
+        if (year != null) { checkYear(year); from = LocalDate.of(year, 1, 1); to = LocalDate.of(year, 12, 31); }
+        if (from != null && to != null && from.isAfter(to)) throw new IllegalArgumentException("from must not be after to");
         return stats.finalsByTeam(from, to);
     }
 
@@ -72,8 +73,13 @@ public class StatsController {
                                                               @RequestParam(required = false) LocalDate from,
                                                               @RequestParam(required = false) LocalDate to,
                                                               @RequestParam(defaultValue = "EXCLUDE") String bots) {
-        if (year != null) { from = LocalDate.of(year, 1, 1); to = LocalDate.of(year, 12, 31); }
+        if (year != null) { checkYear(year); from = LocalDate.of(year, 1, 1); to = LocalDate.of(year, 12, 31); }
+        if (from != null && to != null && from.isAfter(to)) throw new IllegalArgumentException("from must not be after to");
         return stats.finalsByPlayer(from, to, bots);
+    }
+
+    private static void checkYear(int year) {
+        if (year < 1 || year > 9999) throw new IllegalArgumentException("year must be between 1 and 9999");
     }
 
     /** Champions whose team still needs a name, logo or scene. */

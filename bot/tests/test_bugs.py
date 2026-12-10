@@ -1,0 +1,180 @@
+"""Regression tests for bugs found hunting through the bot: malformed input, API failures, long replies, concurrency, state file."""
+import json
+import os
+import tempfile
+import threading
+import time
+import unittest
+
+import requests
+
+from rlbot import state as S
+from rlbot.api import ApiError
+from rlbot.commands import Bot, Store, chunk
+from tests.test_flow import FakeApi, make
+
+
+def open_match(bot, blue="Hugo", orange="Krane"):
+    bot.handle(5, 1, "m", "!nuevo"); bot.handle(5, 1, "m", f"!azul {blue}"); bot.handle(5, 1, "m", f"!naranja {orange}")
+
+
+class Malformed(unittest.TestCase):
+    def test_negative_stats_are_rejected(self):
+        bot, api = make(); open_match(bot)
+        for cmd in ("!goles Hugo -3", "!stats Hugo 1 -2", "!puntos Hugo -1"):
+            self.assertIn("No entendi", bot.handle(5, 1, "m", cmd)[0], cmd)
+        self.assertEqual(0, S.find(api.drafts[1]["payload"], "Hugo")["goals"])
+
+    def test_stats_with_too_many_values_is_rejected(self):
+        bot, _ = make(); open_match(bot)
+        self.assertIn("No entendi", bot.handle(5, 1, "m", "!stats Hugo 1 2 3 4 5 6")[0])
+
+    def test_bot_count_is_bounded(self):
+        bot, api = make(); open_match(bot)
+        for cmd in ("!bot azul 0", "!bot azul -2", "!bot azul 1000000000"):
+            self.assertIn("No entendi", bot.handle(5, 1, "m", cmd)[0], cmd)
+        self.assertEqual(2, len(api.drafts[1]["payload"]["players"]))
+        self.assertIn("1 bot", bot.handle(5, 1, "m", "!bot azul")[0])
+
+    def test_ganador_on_a_draw_is_refused_for_both_sides(self):
+        bot, _ = make(); open_match(bot)
+        bot.handle(5, 1, "m", "!marcador 0-0")
+        for side in ("azul", "naranja"):
+            self.assertIn("marcador", bot.handle(5, 1, "m", f"!ganador {side}")[0].lower(), side)
+
+    def test_fecha_is_stored_normalised(self):
+        bot, api = make()
+        self.assertIn("No entendi", bot.handle(5, 1, "m", "!fecha manana")[0])
+        bot.handle(5, 1, "m", "!fecha 2026-12-03")
+        bot.handle(5, 1, "m", "!nuevo")
+        self.assertEqual("2026-12-03", api.drafts[1]["matchDate"])
+
+    def test_commands_that_need_a_name_or_both_sides_say_bad_args(self):
+        bot, _ = make(); open_match(bot)
+        for cmd in ("!equipo azul", "!finales", "!historial vs", "!historial Hugo vs", "!previa vs Krane", "!duelo vs", "!borrar abc",
+                    "!marcador -1-2", "!marcador 3", "!modo 9v9", "!ganador", "!mvp", "!quitar", "!goles Hugo", "!stats"):
+            out = bot.handle(5, 1, "m", cmd)
+            self.assertEqual(1, len(out), cmd)
+            self.assertIn("No entendi", out[0], cmd)
+
+    def test_unbalanced_quotes_and_unicode_do_not_crash(self):
+        bot, api = make(); bot.handle(5, 1, "m", "!nuevo")
+        for cmd in ("!nota it's \"broken", "!azul O'Neil Ñandú", "!campeon ‮\U0001F680", "!Ñ", "!", "!   "):
+            self.assertIsInstance(bot.handle(5, 1, "m", cmd), list, cmd)
+
+    def test_double_ok_second_one_says_no_open_match(self):
+        bot, _ = make(); open_match(bot); bot.handle(5, 1, "m", "!marcador 2-1")
+        self.assertIn("Guardado", bot.handle(5, 1, "m", "!ok")[0])
+        self.assertIn("No hay partido abierto", bot.handle(5, 1, "m", "!ok")[0])
+
+
+class ApiFailures(unittest.TestCase):
+    def test_network_errors_and_surprise_exceptions_still_get_a_reply(self):
+        for exc in (requests.ConnectionError("down"), requests.Timeout("slow"), KeyError("x"), TypeError("y")):
+            bot, api = make(); open_match(bot)
+
+            def boom(path, **p):
+                raise exc
+            api.get = boom
+            for cmd in ("!ver", "!partidos", "!previa Hugo vs Krane", "!resumen", "!duelo Hugo vs Krane", "!borradores"):
+                out = bot.handle(5, 2, "x", cmd)
+                self.assertEqual(1, len(out), (cmd, exc))
+                self.assertTrue(out[0])
+            api.write = lambda *a, **k: (_ for _ in ()).throw(exc)
+            self.assertTrue(bot.handle(5, 1, "m", "!goles Hugo 1")[0])
+
+    def test_server_error_reading_the_draft_does_not_forget_it(self):
+        bot, api = make(); open_match(bot)
+        real = api.get
+
+        def flaky(path, **p):
+            if path.startswith("/matches/drafts/"):
+                raise ApiError(500, "boom")
+            return real(path, **p)
+        api.get = flaky
+        self.assertIn("500", bot.handle(5, 1, "m", "!goles Hugo 1")[0])
+        api.get = real
+        self.assertEqual(1, bot.store.ch("5")["draft"])                   # still the same draft, not orphaned
+        self.assertEqual([c for c in api.calls if c[1] == "/matches/drafts" and c[0] == "POST"].__len__(), 1)
+
+    def test_photo_with_network_error_replies(self):
+        bot, api = make()
+        api.write = lambda *a, **k: (_ for _ in ()).throw(requests.ConnectionError("down"))
+        out = bot.photo(5, 1, "m", 10, "a.png", "image/png", b"x")
+        self.assertEqual(1, len(out))
+
+    def test_photo_too_big_and_read_only_user(self):
+        bot, api = make()
+        self.assertIn("pesa", bot.photo(5, 1, "m", 10, "a.png", "image/png", b"x" * (10 * 1024 * 1024 + 1))[0])
+        self.assertIn("Solo puedo", bot.photo(5, 2, "m", 10, "a.png", "image/png", b"x")[0])
+        self.assertEqual([], [c for c in api.calls if c[0] != "GET"])
+
+
+class LongReplies(unittest.TestCase):
+    def test_chunk_splits_on_lines_and_keeps_everything(self):
+        text = "\n".join(f"line {i} " + "x" * 50 for i in range(200))
+        parts = chunk(text)
+        self.assertTrue(len(parts) > 1)
+        self.assertTrue(all(len(p) <= 1900 for p in parts))
+        self.assertEqual(text, "\n".join(parts))
+        self.assertEqual(["a" * 1900, "a" * 100], chunk("a" * 2000))      # one giant line is cut, never dropped
+
+    def test_long_reply_is_split_by_handle(self):
+        bot, api = make(); open_match(bot)
+        api.get_orig = api.get
+        rows = [{"id": i, "status": "PENDING", "matchDate": "2026-12-10", "source": "DISCORD"} for i in range(200)]
+        real = api.get
+        api.get = lambda path, **p: rows if path == "/matches/drafts" else real(path, **p)
+        out = bot.handle(5, 2, "x", "!borradores")
+        self.assertTrue(len(out) > 1 and all(len(m) <= 1900 for m in out))
+        self.assertEqual(200, sum(len(m.splitlines()) for m in out))
+
+    def test_long_note_is_not_lost_in_ver(self):
+        bot, _ = make(); open_match(bot)
+        bot.handle(5, 1, "m", "!nota " + "palabra " * 600)
+        out = bot.handle(5, 1, "m", "!ver")
+        self.assertTrue(all(len(m) <= 1900 for m in out))
+        self.assertIn("palabra", out[-1])
+
+
+class Concurrency(unittest.TestCase):
+    def test_two_simultaneous_edits_do_not_lose_updates(self):
+        bot, api = make(); open_match(bot, "Hugo", "Krane")
+        real = api.get
+
+        def slow(path, **p):
+            r = real(path, **p)
+            if path.startswith("/matches/drafts/"):
+                time.sleep(0.05)
+            return r
+        api.get = slow
+        ts = [threading.Thread(target=bot.handle, args=(5, 1, "m", c)) for c in ("!goles Hugo 3", "!goles Krane 4")]
+        [x.start() for x in ts]; [x.join() for x in ts]
+        p = api.drafts[1]["payload"]
+        self.assertEqual((3, 4), (S.find(p, "Hugo")["goals"], S.find(p, "Krane")["goals"]))
+
+
+class StateFile(unittest.TestCase):
+    def path(self):
+        return os.path.join(tempfile.mkdtemp(), "state.json")
+
+    def test_corrupt_or_wrong_shape_file_starts_empty(self):
+        for content in ("{not json", "[]", "null", "42", '{"5": 3}', '{"5": {"draft": 7}}', "\xff\xfe"):
+            p = self.path()
+            open(p, "wb").write(content.encode("latin-1"))
+            st = Store(p)
+            c = st.ch(5)
+            self.assertEqual([], c["saved"], content)
+            self.assertEqual([], c["here"], content)
+            self.assertIn("guests", c)
+
+    def test_save_is_atomic_and_roundtrips(self):
+        p = self.path()
+        st = Store(p); st.ch(5)["here"].append("Hugo"); st.save()
+        self.assertEqual(["Hugo"], json.load(open(p))["5"]["here"])
+        self.assertEqual(["state.json"], os.listdir(os.path.dirname(p)))   # no tmp file left behind
+        self.assertEqual(["Hugo"], Store(p).ch(5)["here"])
+
+
+if __name__ == "__main__":
+    unittest.main()

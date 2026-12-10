@@ -17,7 +17,7 @@ SPEC = pathlib.Path(__file__).resolve().parent.parent / "openapi.json"
 
 def fetch(base):
     url = base if base.endswith(".json") else base.rstrip("/") + "/v3/api-docs"
-    with urllib.request.urlopen(url) as r:
+    with urllib.request.urlopen(url, timeout=30) as r:
         doc = json.load(r)
     doc["servers"] = [{"url": "/"}]          # the host is not part of the contract
     return doc
@@ -30,6 +30,8 @@ def dump(doc):
 def main():
     cmd = sys.argv[1] if len(sys.argv) > 1 else "check"
     base = sys.argv[2] if len(sys.argv) > 2 else "http://localhost:8080"
+    if cmd not in ("export", "check"):
+        sys.exit(__doc__)
     live = dump(fetch(base))
     if cmd == "export":
         SPEC.write_text(live)

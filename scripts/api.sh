@@ -9,7 +9,7 @@ cd "$(dirname "$0")/.."
 if [ -f .env ]; then set -a; . ./.env; set +a; fi
 TOKEN="${APP_ADMIN_TOKEN:-${APP_SERVICE_TOKEN:-}}"
 METHOD="${1:?usage: api.sh METHOD /path [json body]}"; PATH_="${2:?path}"; BODY="${3:-}"
-ARGS=(-sS -X "$METHOD" -H "X-Actor: ${API_ACTOR:-script:$USER}")
+ARGS=(-sS -X "$METHOD" -H "X-Actor: ${API_ACTOR:-script:${USER:-$(id -un)}}")
 [ -n "$TOKEN" ] && ARGS+=(-H "Authorization: Bearer $TOKEN")
 [ -n "$BODY" ] && ARGS+=(-H "Content-Type: application/json" -d "$BODY")
 curl "${ARGS[@]}" "${BASE_URL:-http://localhost:8080}$PATH_"

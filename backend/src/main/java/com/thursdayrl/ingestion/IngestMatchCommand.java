@@ -25,9 +25,14 @@ public record IngestMatchCommand(
         String imageUrl,
         String ingestionSource,
         String externalMatchId,
-        @NotEmpty @Valid List<PlayerStatInput> players,
+        @NotEmpty List<@NotNull @Valid PlayerStatInput> players,
         /** only used when finalMatch = true: name / logo / scene for the winning team if it has none yet */
         @Valid Crowning crowning) {
+
+    /** A blank external id means "none" (two blank ids must not collide on the unique index). */
+    public IngestMatchCommand {
+        if (externalMatchId != null) { externalMatchId = externalMatchId.trim(); if (externalMatchId.isEmpty()) externalMatchId = null; }
+    }
 
     public record Crowning(String teamName, Long logoAssetId, String logoUrl, Long sceneAssetId, String sceneUrl) {}
 

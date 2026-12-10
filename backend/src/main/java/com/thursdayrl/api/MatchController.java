@@ -67,6 +67,7 @@ public class MatchController {
                                @RequestParam(defaultValue = "0") int page,
                                @RequestParam(defaultValue = "20") int size) {
         if (from != null && to != null && from.isAfter(to)) throw new IllegalArgumentException("from must not be after to");
+        if ((long) page * Math.min(Math.max(size, 1), 100) > Integer.MAX_VALUE) throw new IllegalArgumentException("page is out of range");
         var pageable = PageRequest.of(page, Math.min(size, 100), Sort.by(Sort.Direction.DESC, "playedOn", "id"));
         return matches.findAll(MatchRepository.filter(from, to, finalsOnly), pageable).map(this::dto);
     }

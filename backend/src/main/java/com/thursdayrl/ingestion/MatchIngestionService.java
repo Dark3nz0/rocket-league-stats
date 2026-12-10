@@ -66,6 +66,7 @@ public class MatchIngestionService implements MatchIngestionPort {
                 rosters.computeIfAbsent(p.side(), k -> new ArrayList<>()).add(player.getId());
             }
         }
+        checkResolved(resolved);
         Team blue = team(cmd.blueTeamName(), cmd.playedOn(), rosters.get(Side.BLUE));
         Team orange = team(cmd.orangeTeamName(), cmd.playedOn(), rosters.get(Side.ORANGE));
 
@@ -112,6 +113,7 @@ public class MatchIngestionService implements MatchIngestionPort {
             resolved.put(p, player);
             if (!player.isBot()) rosters.computeIfAbsent(p.side(), k -> new ArrayList<>()).add(player.getId());
         }
+        checkResolved(resolved);
         Team blue = team(cmd.blueTeamName(), cmd.playedOn(), rosters.get(Side.BLUE));
         Team orange = team(cmd.orangeTeamName(), cmd.playedOn(), rosters.get(Side.ORANGE));
         match.replaceWith(cmd.playedOn(), cmd.playedAt(), mode, blue, orange, cmd.blueScore(), cmd.orangeScore(),
@@ -181,6 +183,17 @@ public class MatchIngestionService implements MatchIngestionPort {
 
     private static org.springframework.web.server.ResponseStatusException notFound(long id) {
         return new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "match " + id);
+    }
+
+    /** Names and aliases can point at one player: a human cannot be listed twice or on both sides, whatever the spelling. */
+    private static void checkResolved(Map<IngestMatchCommand.PlayerStatInput, Player> resolved) {
+        Set<String> seen = new HashSet<>();
+        resolved.forEach((p, player) -> {
+            if (!seen.add(player.getId() + "|" + p.side())) throw new IllegalArgumentException("Player listed twice: " + p.playerName());
+            if (!player.isBot() && seen.contains(player.getId() + "|" + (p.side() == Side.BLUE ? Side.ORANGE : Side.BLUE))) {
+                throw new IllegalArgumentException("Player listed on both sides: " + p.playerName());
+            }
+        });
     }
 
     private void validate(IngestMatchCommand cmd) { validate(cmd, null); }

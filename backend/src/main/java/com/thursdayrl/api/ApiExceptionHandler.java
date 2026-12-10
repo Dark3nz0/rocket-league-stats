@@ -56,6 +56,11 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     /** e.g. overlapping team name / logo periods (exclusion constraints) or unique violations */
     @ExceptionHandler(DataIntegrityViolationException.class)
     ProblemDetail conflict(DataIntegrityViolationException e) {
+        // a value that does not fit its column (too long, out of range, bad format) is the client's input, not a clash
+        if (e.getMostSpecificCause() instanceof java.sql.SQLException sql && sql.getSQLState() != null
+                && (sql.getSQLState().startsWith("22"))) {
+            return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "A value is too long or out of range");
+        }
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "Conflicts with existing data (overlapping dates or duplicate)");
     }
 
