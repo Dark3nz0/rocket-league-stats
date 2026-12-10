@@ -108,13 +108,12 @@ Weeks, quarters and years also come with the **difference against the previous p
 ### Skills, player logos and the record wall
 - **Skill radar** per player: nine skills graded 0 to 5 (Fundamentos, Precisión, Vuelo, Demolición, Defensa, Definición, Cazagoleo, Vendepatriotismo, Asistencias), with the history so you can see who improved.
 - **Player card**: representative logo (it can change), skills, totals, titles.
-- **Record wall**: the 26 named records (As, Rompe Redes, Presumido, Traidor, Just Win Baby, Voodoo People, Champion...). Seventeen are computed and show who holds them today next to the old sheet value (Cruz Azul and Tournament Champion count side-tournament podiums entered by hand, so they stay empty until then); eight (Bumper, Kill them all, Estas ahi?, Que siga la fiesta, Venado, Lentiña, Precoz, The Shadow) cannot be computed because the data is not captured yet, so they are kept by hand.
+- **Record wall**: the 25 named records (As, Rompe Redes, Presumido, Traidor, Just Win Baby, Voodoo People, Champion...). Seventeen are computed and show who holds them today next to the old sheet value (Cruz Azul and Tournament Champion count side-tournament podiums entered by hand, so they stay empty until then); eight (Bumper, Kill them all, Estas ahi?, Que siga la fiesta, Venado, Lentiña, Precoz, The Shadow) cannot be computed because the data is not captured yet, so they are kept by hand.
 
 ## 5. Later (not planned yet)
 - Full replay-file statistics (possession, idle time, air goals, boost...) as a late version; the design leaves room for it
 
 ## 6. Ideas that the same data supports later
-- Head-to-head records between two players or two teams
 - "Rivalry of the month" and "most dramatic match" (overtime, mazapan, biggest swing)
 - Fair-team suggestions for the next Thursday from past performance
 - Share cards for the group chat: weekly winners, new records, "donut alert"

@@ -12,10 +12,10 @@ Guiding rules
 - Dates are intentionally absent: order and dependencies matter, not calendar promises.
 
 ## Horizon 0 - Done: foundation and real data (PRs #5, #8, #9)
-Normalized schema, views for every metric, REST API, finals and crowning, unnamed teams, bots, team name and logo history, asset storage abstraction, audit log, OpenAPI contract, 184 BDD conformance scenarios, CI workflow. The real history is imported from three sources (SQLite, champions sheet, SQL Server backup) with skills, records, player and team logos, former team names and side tournaments (no stats).
+Normalized schema, views for every metric, REST API, finals and crowning, unnamed teams, bots, team name and logo history, asset storage abstraction, audit log, OpenAPI contract, 203 BDD conformance scenarios, CI workflow. The real history is imported from three sources (SQLite, champions sheet, SQL Server backup) with skills, records, player and team logos, former team names and side tournaments (no stats).
 
 Still open from this horizon
-- Legacy screenshot files (234 paths) [DQ-2]
+- Legacy screenshot files: 7 of 234 paths still have no file [DQ-2]
 - Done since: tournament sheet loaded (podiums, dates, links), CI conformance check required on `main`, bot names seeded, stored procedures ported, conformance runs on a throwaway stack
 
 ## Horizon 1 - Next: make it usable every Thursday
@@ -24,7 +24,7 @@ Goal: stop using the spreadsheet.
 - Fast manual entry form with roster preload, crowning dialog, "was ahead" checkbox, bot toggle [F-4, F-8, L-7]
 - API editing is done (match edit/soft delete/restore, player edit and merge, aliases, filters, championships list); typed stats responses are left [A-16]
 - Match screenshots uploaded and shown in the review feed [A-12, F-5]
-- Test base with a real database (Testcontainers) and close the gaps listed in BLUEPRINT [A-2, BP-3]
+- Close the gaps listed in BLUEPRINT; the conformance suite already runs against a real database, so Testcontainers is not needed [A-2 closed, BP-3]
 - Backups verified by an actual restore drill [L-3]
 
 ## Horizon 2 - Later: faster capture
@@ -39,7 +39,7 @@ Goal: entering a night of matches takes minutes.
 - Audit history viewer for maintainers [A-15]
 
 ## Horizon 3 - Later still: access and hosting
-- Login and roles: ADMIN / EDITOR / VIEWER. Tables, rules and URL protection already exist and are dormant; missing piece is JWT login and user admin [L-2, BP-9]
+- Login and roles: ADMIN / EDITOR / VIEWER. Role tables, rules and shared service / read-only / capture tokens (off by default, `APP_AUTH_ENABLED`) already work and the suite passes with auth on; missing piece is JWT login and user admin [L-2, BP-9]
 - Move beyond one Mac: Raspberry Pi or a cloud host. Images are multi-arch, configuration is by environment variables; needs a deployment guide and off-machine backups [L-4, Q11]
 - Object storage (S3-compatible) for images; migration between storage backends already exists [AS-3]
 - Rename configuration variables to implementation-neutral names [BP-6]
@@ -55,7 +55,7 @@ Goal: entering a night of matches takes minutes.
 
 ## Portability track (runs in parallel, low priority until the product is stable)
 - Prove the blueprint: a second minimal implementation (e.g. FastAPI or .NET) that passes the whole conformance suite in CI [BP-7]
-- Decided (ADR 0003): no stored procedures or functions in the database; views plus application code. Remove the few left [DB-1]
+- Decided (ADR 0003): no stored procedures or functions in the database; views plus application code. Done, except the exclusion constraints kept on purpose [DB-1]
 - Frontend client always generated from `spec/openapi.json`, never from backend code [BP-8]
 
 ## Data needed for the records the system cannot compute yet
@@ -64,7 +64,7 @@ Collisions per session, demolitions per match, times demolished, ping, match dur
 ## Bots
 - Tracked as individuals today, never part of a team, hidden from rankings by default (`bots=INCLUDE|ONLY` to show them).
 - Bots have fixed names. Names are kept in a registry (`known_bot_names`); anything created with a registered name becomes a bot automatically.
-- Pending: the list itself. Either you provide it, or it is collected from the game (a web search found no official list, so it is not being guessed). Load it with `POST /api/v1/admin/bots`, the migration option `--bot-names-file`, or a seed migration.
+- The list was provided and is seeded by `V2__seed_known_bot_names.sql` [L-9]. More names can be added with `POST /api/v1/admin/bots` or the migration option `--bot-names-file`.
 
 ## Explicitly not now
 - Replay-file statistics (version 10)

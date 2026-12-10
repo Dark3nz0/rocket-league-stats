@@ -2,11 +2,11 @@
 
 PR title: `type: Subject` (feat, fix, refactor, chore, perf, ci, ops, build, docs, style, revert, test)
 
-## Blueprint checklist
-- [ ] Behaviour change? A scenario in `conformance/features` was added or updated (and failed before the fix)
-- [ ] API change? `python spec/tools/openapi.py export` was run and `spec/openapi.json` is committed
-- [ ] Schema change? New file in `db/migrations` (applied migrations are never edited; `V1` is frozen, use `V2__...`)
-- [ ] New or changed rule? `docs/BLUEPRINT.md` updated
-- [ ] Nothing in the frontend depends on backend code, only on `spec/openapi.json`
+## Checklist
+- [ ] Behaviour change? A test was added or updated (and failed before the fix)
+- [ ] API or contract change? The contract file was regenerated and committed
+- [ ] Schema change? New numbered migration file (applied migrations are never edited)
+- [ ] New or changed business rule? The rules document was updated
+- [ ] Task file and docs updated in this PR
 
 ## Testing

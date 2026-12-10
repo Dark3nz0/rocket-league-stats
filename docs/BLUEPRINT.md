@@ -13,7 +13,7 @@ The blueprint is these four artifacts. If they pass together, an implementation 
 
 | Artifact | Location | Answers |
 |---|---|---|
-| Database schema (tables, views, constraints, triggers) | `db/migrations/` | what is stored and which numbers are derived |
+| Database schema (tables, views, constraints) | `db/migrations/` | what is stored and which numbers are derived |
 | REST contract | `spec/openapi.json` | what can be asked, request/response shapes |
 | Behaviour (BDD scenarios) | `conformance/features/*.feature` | what must happen, in business terms |
 | Rules and conventions | this document | everything the three above do not say |
@@ -137,7 +137,7 @@ A frontend only depends on `spec/openapi.json`: generate its API client from tha
 - BR-ERR-1 Errors are RFC 9457 problem documents: 400 invalid input, 404 unknown id, 409 conflict (duplicates, overlapping periods). See BR-ERRORS-1.
 - BR-AUDIT-1 Every insert/update/delete on core tables is recorded in `audit_log` by the application (table, row key, action, old/new row as JSON, `changed_by`). The actor is the request header `X-Actor` when present. Bulk ETL loads are not audited. Read with `GET /api/v1/admin/audit` (filters table, rowPk, changedBy, limit).
 - BR-AUTH-2 Machine clients use bearer tokens, one per role: `APP_READONLY_TOKEN` VIEWER, `APP_CAPTURE_TOKEN` CAPTURER (add matches via drafts, screenshots or POST /matches; no edit or delete), `APP_SERVICE_TOKEN` EDITOR, `APP_ADMIN_TOKEN` ADMIN (maintenance scripts only, never a bot). Only the admin token reaches `/admin`.
-- BR-AUTH-1 Auth is dormant (`APP_AUTH_ENABLED=false`). When enabled: reads need a role in VIEWER/EDITOR/ADMIN, writes EDITOR/ADMIN, `/api/v1/admin/**` ADMIN. Roles live in `user_roles`.
+- BR-AUTH-1 Auth is dormant (`APP_AUTH_ENABLED=false`). When enabled: reads need any role (VIEWER/CAPTURER/EDITOR/ADMIN), writes EDITOR/ADMIN (CAPTURER may also add matches, see BR-AUTH-2), `/api/v1/admin/**` ADMIN. Roles live in `user_roles`.
 - Gap: response shapes of `/stats/*/periods`, `/stats/teams` and `/stats/finals/*` are generic JSON objects in the contract (snake_case keys from the views). Typed schemas are task A-16; until then the keys in the scenarios are the contract.
 
 ### Sessions `@BR-SESSION`
@@ -191,7 +191,7 @@ Any implementation reads the same environment variables so deployment files stay
 | `APP_AUTH_ENABLED` | `false` (default) or `true` |
 | `APP_ASSETS_PROVIDER` | provider for new uploads: `LOCAL` or `S3` |
 | `APP_UPLOAD_DIR` | folder for the `LOCAL` provider |
-| `APP_ASSETS_S3_BUCKET`, `APP_ASSETS_S3_BASE_URL` | enable and link the `S3` provider |
+| `APP_ASSETS_S3_BUCKET`, `APP_ASSETS_S3_BASE_URL` | settings for the `S3` provider, which is a placeholder today (`S3AssetStorage` is not implemented yet) |
 | `APP_ASSETS_MAX_BYTES` | largest accepted upload (default 10485760) |
 | `APP_SCREENSHOT_MODE` | `STORE_ONLY` (default) or `READ_AND_STORE` |
 | `APP_SCREENSHOT_READER` | engine for `READ_AND_STORE` (`NONE` until one is installed) |
@@ -201,13 +201,13 @@ Port 8080, base path `/api/v1`, OpenAPI document at `/v3/api-docs`.
 ## 5. Keeping the blueprint alive
 - CI (`.github/workflows/conformance.yml`) builds the reference implementation, applies the migrations, runs the conformance suite and the OpenAPI drift check on every PR and on `main`. Red CI means code and blueprint disagree.
 - A change in behaviour is made in this order: scenario (fails) -> implementation -> contract export -> this document if a rule changed. The PR template has the checklist.
-- Schema changes are new migrations in `db/migrations` (never edit applied ones). `V1` was edited in place while no shared database existed; since PRs #8 and #9 were merged it is frozen and changes go in `V2__...`.
+- Schema changes are new migrations in `db/migrations` (never edit applied ones). `V1` was edited in place while no shared database existed; it is now frozen and every change is a new numbered file (V16 is the latest).
 - Every bug found by a user gets a scenario first.
 
 ## 6. Roadmap hooks (not implemented)
 - **Replay-file stats (version 10)**: possession time, idle time, air goals, boost, etc. Planned shape: a 1:1 side table `match_player_replay_stats (match_id, player_id, ...)` filled by a replay-source adapter through the existing ingestion port (`externalMatchId` already dedupes). Classic stats stay the system of record; replay stats only add. No schema or API change is needed before then.
 
 ## 7. Design options for later
-- **More logic in the database** (e.g. a `fn_ingest_match(jsonb)` that validates, resolves teams and crowns): shrinks section 3 to almost nothing and makes a new implementation mostly HTTP plumbing, at the cost of SQL-heavy code. Worth deciding before a second implementation is written. See ADR 0002.
+- **More logic in the database** (e.g. a `fn_ingest_match(jsonb)` that validates, resolves teams and crowns): shrinks section 3 to almost nothing and makes a new implementation mostly HTTP plumbing, at the cost of SQL-heavy code. **Decided: no** (ADR 0003, no logic in the database). Kept here as history. See ADR 0002.
 - **Second reference implementation** (e.g. FastAPI or .NET) in CI, to prove the claim continuously. Cheap once the suite is green on one.
 - **Contract tests for the frontend** against a mock server generated from `spec/openapi.json`.

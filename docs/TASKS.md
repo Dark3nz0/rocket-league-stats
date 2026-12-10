@@ -11,7 +11,7 @@ Status legend: DONE = already in the repo (scaffold PR), TODO = open, ASK = bloc
 | P0-1 | Folder structure, compose, env template, gitignore | - | `docker compose config` valid | DONE |
 | P0-2 | V1 normalized schema | - | applies clean on PG16; views queryable | DONE |
 | P0-3 | Spring skeleton: entities, repos, ingestion port, controllers, stats query | P0-2 | `mvn package` passes; app boots, Flyway + Hibernate validate OK | DONE |
-| P0-4 | Run `docker compose up` on a Mac and fix whatever breaks (healthcheck, backend startup order, ports) | P0-1,3 | stack up from clean clone using README only | DONE (Colima, conformance 69/69) |
+| P0-4 | Run `docker compose up` on a Mac and fix whatever breaks (healthcheck, backend startup order, ports) | P0-1,3 | stack up from clean clone using README only | DONE (Colima; the suite now has 203 scenarios) |
 | P0-5 | CI: conformance workflow on PR (build, API up, OpenAPI check, behave) | P0-3 | required check on `main` | DONE for conformance; `mvn verify` and Python lint TODO |
 | P0-6 | Branch protection + CODEOWNERS review per folder | - | rules active | DONE (rulesets `pull-request-rule` and `require-conformance`; CODEOWNERS all `@Dark3nz0`) |
 | P0-7 | CI check of commit messages and PR title (commitlint or a small script): `type: Subject`, 50-character subject, no trailing period | P0-5 | bad message fails the check | TODO |
@@ -58,12 +58,12 @@ Existing: matches, players, teams (names, logos, members, logo gaps), stats and 
 | A-6 | Teams endpoints: list, names, logos, members, `GET /stats/teams` with the leaderboard filters | A-2 | covered by teams_history and stats_filters features | DONE |
 | A-7 | `GET /championships` list with roster (from/to/year, limit). Creating or deleting by hand is not offered: a final creates the champion, editing or deleting the final fixes it | A-2 | `championships.feature` | DONE |
 | A-8 | Leaderboard filters on `/stats/players` and `/stats/teams`: `mode` (2V2, 3V3, 4V4), `finalsOnly`, `side` (team colour), `quarter` (1-4), `lastSessions` (N) besides from/to/year | A-2 | `stats_filters.feature` | DONE |
-| A-9 | Session view: `GET /sessions` and `GET /sessions/{date}` (summary, players, teams, champion, best and worst of the night) | DONE |
+| A-9 | Session view: `GET /sessions` and `GET /sessions/{date}` (summary, players, teams, champion, best and worst of the night) | A-2 | `sessions.feature` | DONE |
 | A-10 | Custom "assumption" metrics: extension point `MetricDefinition` (SQL view + name + description) exposed via `GET /stats/metrics` | A-2,Q7 | add a metric without touching controllers | ASK |
 | A-11 | Error model: every error is RFC 9457 `application/problem+json` (type, title, status, detail, instance); validation failures add `errors: [{field, message}]`; unexpected errors are a generic 500 with the detail only in the log | A-2 | conformance step `the response is a problem document` on every error scenario | DONE |
 | A-12 | `POST /matches/screenshot` stores a screenshot (mode STORE_ONLY, or READ_AND_STORE to also get a draft), `POST /matches/{id}/image` attaches one to a match. Limits and provider are configuration | A-2 | `screenshots.feature`, `assets.feature` | DONE |
 | A-18 | Finals: one final per session date (409, also when editing or restoring); sessions may have none; editing or deleting a final re-evaluates the champion | A-2 | `finals.feature`, `matches_edit.feature` | DONE |
-| A-19 | Estimated dates: `datesEstimated` in names and logos, `PUT` to replace their dates, `GET /estimated-dates` worklist | DONE |
+| A-19 | Estimated dates: `datesEstimated` in names and logos, `PUT` to replace their dates, `GET /estimated-dates` worklist | A-2 | `teams_history.feature` | DONE |
 | A-14 | Team merge endpoint | A-2 | not needed: every duplicate found while loading the data was merged by `migration/merge_teams.py` (DQ-1); the unnamed roster variants are intentional | CLOSED |
 | A-15 | `GET /api/v1/admin/audit` change history (filters table, rowPk, changedBy, limit; ADMIN when auth is on), covered by `audit.feature` | A-2 | | DONE |
 | A-16 | `blue_led / orange_led / went_overtime` on match create and edit: DONE. Typed DTOs for `/stats/*/periods` and the team leaderboard (currently generic maps) | A-2 | OpenAPI shows real schema | PARTIAL |
@@ -126,7 +126,7 @@ Trail added now: every non-GET request (and any error) is logged on logger `acce
 | ID | Task | Deps | Status |
 |---|---|---|---|
 | L-6 | (version 10) Replay-file stats: `match_player_replay_stats` side table + replay adapter via the ingestion port. Not needed before | L-1 | LATER |
-| L-8 | Load the fixed Rocket League bot names into `known_bot_names` (seed migration `V2__seed_known_bot_names.sql`, 54 names + `Bot`) | Q17 | DONE |
+| L-9 | Load the fixed Rocket League bot names into `known_bot_names` (seed migration `V2__seed_known_bot_names.sql`, 54 names + `Bot`) | Q17 | DONE |
 | L-7 | Bot handling in capture: mark bots in the entry form and in screenshot extraction (bots show a name but no platform) | F-4,C-2 | TODO |
 
 
@@ -167,7 +167,7 @@ Trail added now: every non-GET request (and any error) is logged on logger `acce
 | Q24 | ANSWERED: matches are never hard deleted: delete is soft (`deleted_at`) and can be restored; mistakes are fixed by editing the whole match, players included | A-3 |
 | Q25 | ANSWERED: screenshots are never stored in the database; the provider (local, S3, a Drive link) and the behaviour (store only, or read and store) are configuration | `app.assets`, `app.screenshots` |
 | Q26 | ANSWERED: merging two players keeps the old name as an alias so typing it again finds the same player | A-5 |
-| Q27 | ANSWERED (2026-12-10): super rosca ignores points: only goals, assists, saves and shots at 0 for everyone on the side. Done in V16 (`v_player_match_results`, `v_team_match_results`), the bot `!ver` and the conformance suite | BR-METRICS-2b | DONE |
+| Q27 | ANSWERED (2026-12-09): super rosca ignores points: only goals, assists, saves and shots at 0 for everyone on the side. Done in V16 (`v_player_match_results`, `v_team_match_results`), the bot `!ver` and the conformance suite | BR-METRICS-2b | DONE |
 | Q20 | ANSWERED: per-team scores stay stored, the 4v4 total (Todo terreno) is derived | BR-RECORDS-4 |
 
 ### Skills, logos and records tasks

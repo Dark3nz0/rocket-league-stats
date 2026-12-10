@@ -29,7 +29,7 @@ flowchart LR
 
 ## 2. Key concepts
 - **Final ("la final final")**: last match of a session, flagged `matches.is_final`. It cannot be a draw. Ingesting a final **crowns** the winner in the same transaction: a `championships` row + roster is created, and the optional `crowning` payload (`teamName`, logo/scene asset or URL) names and decorates the team **only if it has none yet**. The response says what is still missing (`needsName`, `needsLogo`, `needsScene`); `GET /stats/finals/crowning-todo` lists every champion still incomplete.
-- **Unnamed teams**: a team is an identity, not a name. When a side has no team name, the team is the one that already fielded exactly that roster, else a new unnamed team is created. It accumulates stats like any other; `team_label()` shows its roster (`Ana / Cy`) until someone names it. If a name arrives later (e.g. at the crowning), the existing team is named, history stays attached.
+- **Unnamed teams**: a team is an identity, not a name. When a side has no team name, the team is the one that already fielded exactly that roster, else a new unnamed team is created. It accumulates stats like any other; the team label (`v_team_roster_label`, `TeamLabelSql`) shows its roster (`Ana / Cy`) until someone names it. If a name arrives later (e.g. at the crowning), the existing team is named, history stays attached.
 - **Mazapan is manual**: never computed from score. Humans enter `blue_led / orange_led` ("was ahead at some point"; NULL = unknown). The API/DB reject impossible input (the winner cannot be `led = false`). The UI calls "mazapan" the team that led and lost.
 - **Finals-only stats**: every result view carries `is_final`; `v_team_final_stats`, `v_player_final_stats` and `/stats/finals/*` answer "how many finals reached / won".
 
@@ -80,6 +80,7 @@ erDiagram
 | Table | Purpose | Notes |
 |---|---|---|
 | `players` | people | name unique case-insensitively |
+| `player_aliases` | old names of merged players | typing an old name finds the same player |
 | `teams` | team identity only | name and logo are history tables |
 | `team_names` | names with `valid_from/valid_to` | NULL = unbounded; gist exclusion blocks overlaps per team and per name |
 | `team_logos` | logos with validity, kind `LOGO`, `SCENE`, `LOGO_ALT` or `SCENE_ALT` | no overlap per (team, kind) |
@@ -152,7 +153,7 @@ Storing them would add transitive dependencies (3NF) and they would drift when a
 | Championship week streak | consecutive championship weeks in which the player took part, win = in winning roster | `v_player_championship_streaks` |
 | Week / quarter / year | `date_trunc` of `played_on`; weeks start Monday | views |
 
-To change a definition, change the view in a new migration (`V2__...`) and the number changes everywhere; no data rewrite.
+To change a definition, change the view in a new migration (as V16 did for super rosca) and the number changes everywhere; no data rewrite.
 
 ## 5. Time dimension rules
 - Every fact has a business date (`played_on`, `won_on`, `valid_from`, `match_date`) or `created_at`.
@@ -188,6 +189,6 @@ Nights and rivalries: `GET /sessions`, `GET /sessions/{date}`, `GET /stats/head-
 
 ## 8. Operational notes
 - Local stack: `docker compose up -d` (Postgres, daily `pg_dump` sidecar into `./backups`, backend).
-- Schema changes: new Flyway file, never edit an applied one. V1 is frozen since PRs #8 and #9 were merged (it was edited in place before that); changes go in a new numbered file (`V2` seeds the bot names, `V3` adds tournament podiums and finishes the records, `V4` lets a bot play for both sides of a match, `V5` flags estimated dates, `V6` adds the night and head-to-head views).
+- Schema changes: new Flyway file, never edit an applied one. V1 is frozen since PRs #8 and #9 were merged (it was edited in place before that); changes go in a new numbered file (`V2` seeds the bot names, `V3` adds tournament podiums and finishes the records, `V4` lets a bot play for both sides of a match, `V5` flags estimated dates, `V6` adds the night and head-to-head views, `V7` and `V8` remove the database functions and audit triggers, `V9` adds the audit origin, `V10` soft-deletes matches, `V11` adds player aliases, `V12` tournament bracket types and summary, `V13` and `V14` capture drafts, `V15` the CAPTURER role, `V16` makes super rosca ignore points).
 - Legacy import: `migration/profile_sqlite.py`, `migrate_sqlite_to_pg.py --dry-run`, then `migration/load_all.sh` (SQLite ETL, skills and records, SQL Server gap, declared teams, former names, logos, tournaments); issues land in `migration/out/etl_issues.csv`; the audit log records the load as `etl-migration`.
 - Known gaps are tracked in [REVIEW.md](REVIEW.md) "Not yet done / risks".

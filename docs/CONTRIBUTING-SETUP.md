@@ -104,18 +104,18 @@ docker compose ps
 cd backend
 mvn verify                                        # build + tests
 SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/rocket_league \
-  mvn spring-boot:run                             # Flyway applies V1 on startup
+  mvn spring-boot:run                             # Flyway applies db/migrations on startup
 ```
 Check it works:
 ```sh
 curl -s localhost:8080/api/v1/stats/players          # [] on an empty DB
 open http://localhost:8080/swagger-ui.html           # xdg-open on Linux
 ```
-Credential for the Discord bot and the phone page: generate a secret (`openssl rand -hex 32`), put `APP_SERVICE_TOKEN=<secret>` and `APP_AUTH_ENABLED=true` in `.env` (git-ignored) and restart the backend. The clients send `Authorization: Bearer <secret>` and get the EDITOR role (read and write, not `/api/v1/admin`). Optional second and third secrets: `APP_READONLY_TOKEN` (VIEWER, read only) and `APP_CAPTURE_TOKEN` (CAPTURER, may only add matches through drafts). Your own scripts and the conformance suite use a fourth secret, `APP_ADMIN_TOKEN` (ADMIN): `scripts/api.sh GET /api/v1/records` reads it from `.env`, and `API_TOKEN=<admin token> behave conformance/features` runs all 203 scenarios with auth on (`TEST_AUTH=true TEST_ADMIN_TOKEN=... conformance/run_isolated.sh` does it on the throwaway stack). The ETL scripts in `migration/` write straight to PostgreSQL and need no token. The Discord bot uses the EDITOR token for users on its allow-list and the read-only token for everybody else. With auth off (the default) the token is ignored and the API stays open on the LAN. The bot should also send `X-Actor: discord:<user>` so the audit log names who entered each match.
+Credential for the Discord bot and the phone page: generate a secret (`openssl rand -hex 32`), put `APP_SERVICE_TOKEN=<secret>` and `APP_AUTH_ENABLED=true` in `.env` (git-ignored) and restart the backend. The clients send `Authorization: Bearer <secret>` and get the EDITOR role (read and write, not `/api/v1/admin`). Optional second and third secrets: `APP_READONLY_TOKEN` (VIEWER, read only) and `APP_CAPTURE_TOKEN` (CAPTURER, may only add matches through drafts). Your own scripts and the conformance suite use a fourth secret, `APP_ADMIN_TOKEN` (ADMIN): `scripts/api.sh GET /api/v1/records` reads it from `.env`, and `API_TOKEN=<admin token> behave conformance/features` runs the 185 normal scenarios with auth on; the 18 role scenarios also need `TOKEN_VIEWER`, `TOKEN_CAPTURER`, `TOKEN_EDITOR` and `TOKEN_ADMIN` (`AUTH_ON=1 conformance/run_isolated.sh` sets everything up on the throwaway stack and runs all 203). The ETL scripts in `migration/` write straight to PostgreSQL and need no token. The Discord bot uses the EDITOR token for users on its allow-list and the read-only token for everybody else. With auth off (the default) the token is ignored and the API stays open on the LAN. The bot should also send `X-Actor: discord:<user>` so the audit log names who entered each match.
 
-Run the bot: with the four tokens and the three `DISCORD_*` values in `.env` and `APP_AUTH_ENABLED=true`, `docker compose --profile bot up -d --build bot`. It gets only the editor and read-only tokens. Logs: `docker compose logs -f bot` (look for "connected as ... listening in channel"). Unit tests: `cd bot && python3 -m unittest discover -s tests -t .` (needs `requests`). The open match and the night's roster survive restarts (volume `bot_data`); the match itself lives in the API as a draft.
+Run the bot: with `APP_SERVICE_TOKEN`, `APP_READONLY_TOKEN` and the three `DISCORD_*` values in `.env` and `APP_AUTH_ENABLED=true`, `docker compose --profile bot up -d --build bot`. It gets only the editor and read-only tokens. Logs: `docker compose logs -f bot` (look for "connected as ... listening in channel"). Unit tests: `cd bot && python3 -m unittest discover -s tests -t .` (needs `requests`). The open match and the night's roster survive restarts (volume `bot_data`); the match itself lives in the API as a draft.
 
-Discord side (for the bot, C-6): in the Discord Developer Portal create an application and a bot, copy the bot token into the bot's own `.env` (never into the repo), enable the Message Content intent, invite the bot to the server with the permissions View Channel, Send Messages, Read Message History and Attach Files, and create one private text channel (for example `#💻-rl-capture`) that only the players and the bot can see. The bot listens only in that channel.
+Discord side (for the bot, C-6): in the Discord Developer Portal create an application and a bot, copy the bot token into `.env` as `DISCORD_TOKEN` (never into the repo), enable the Message Content intent, invite the bot to the server with the permissions View Channel, Send Messages, Read Message History and Attach Files, and create one private text channel (for example `#💻-rl-capture`) that only the players and the bot can see. The bot listens only in that channel.
 
 Screenshot reading with a Claude vision model: put `ANTHROPIC_API_KEY=...`, `APP_SCREENSHOT_MODE=READ_AND_STORE` and `APP_SCREENSHOT_READER=CLAUDE_VISION` in `.env` (git-ignored; `.env.example` shows the names), then `docker compose up -d --build backend`. Test screenshots for trying a reader live in `legacy/data/screenshots/` (git-ignored, never committed).
 
@@ -124,7 +124,7 @@ Full stack in containers instead: `docker compose up -d --build` (verified on ma
 Smoke test of the containerized stack:
 ```sh
 docker compose ps                                      # db healthy, backend running
-curl -s localhost:8080/actuator/health || curl -s localhost:8080/api/v1/stats/players
+curl -s localhost:8080/api/v1/stats/players
 conformance/run_isolated.sh                                   # 185 scenarios pass (18 auth-only ones are skipped; AUTH_ON=1 runs all 203); own throwaway database, nothing written to yours
 BASE_URL=http://localhost:8080 behave conformance/features   # 185 scenarios pass with auth off   # alternative: writes test rows into the database behind :8080
 ```
@@ -249,7 +249,7 @@ The pull request title follows the same format (`type: Subject`).
 
 ## 4. Working agreements
 - Branch names: `feat/<task-id>-short-name` (e.g. `feat/a-4-player-profile`).
-- Never edit an existing Flyway migration. `V1` was edited in place only while no shared database existed; it is frozen now, add `V2__...sql`.
+- Never edit an existing Flyway migration. `V1` was edited in place only while no shared database existed; it is frozen now; add the next number (`V<n+1>__...sql`, after the highest file in `db/migrations`).
 - API change = update DTOs, check `/v3/api-docs`, mention it in the PR so frontend can regenerate types.
 - Do not commit `.env`, `*.db`, backups, or uploaded images.
 

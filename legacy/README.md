@@ -25,14 +25,14 @@ Rules
 |---|---|---|---|---|
 | SQLite schema of the previous system | `schema/rocket_ia.db.sql` | previous system built outside this repo | `migration/` (the ETL reads this system's tables) | reference |
 | SQLite database with all matches so far | `data/rocket_ia.db` (not in git) | previous system; owner: the group admin | `migration/profile_sqlite.py`, `migration/migrate_sqlite_to_pg.py` | needed for task P1-1; place it here |
-| Stored procedures of the SQL Server project | `sql/tournament_stored_procedures.sql` | the `backuptournament20261204` database | `migration/import_sqlserver_gap.py` (data); procedures to be ported (task SRC-4) | reference |
+| Stored procedures of the SQL Server project | `sql/tournament_stored_procedures.sql` | the `backuptournament20261204` database | `migration/import_sqlserver_gap.py` (data); procedures ported as views and endpoints (task SRC-4, see `docs/SRC-4-STORED-PROCEDURES.md`) | reference |
 | SQL Server backup of that project | `data/backuptournament20261204` and the corrected `data/backuptournament20261209` (not in git) | another project of the group | `migration/export_sqlserver.sh`, `migration/import_sqlserver_gap.py` | imported (see REAL-DATA-FINDINGS) |
 | Local toy version, other scripts | `code/` | to be added by team members | - | none yet |
 
 ## How the migration finds the data
 `migration/profile_sqlite.py` and `migration/migrate_sqlite_to_pg.py` default to `legacy/data/rocket_ia.db`. Pass `--sqlite <path>` (or the path as first argument to the profiler) to use another file.
 
-## SQL Server backup `data/backuptournament20261204` (git-ignored)
+## SQL Server backup `data/backuptournament20261204` (git-ignored, superseded by 20261209 below)
 Native SQL Server backup of another project (database `Tournament`, up to 2026-12-03); its stored procedures are in `sql/tournament_stored_procedures.sql`. To open it on Apple Silicon, SQL Server needs x86 emulation that the default Colima VM cannot do, so use a second Colima profile with Rosetta:
 ```sh
 colima start mssql --vm-type vz --vz-rosetta --cpu 4 --memory 6 --disk 20
