@@ -42,15 +42,30 @@ cd ocr-py && .venv/bin/python -m unittest discover -s tests -t .
 | mode | rows per team |
 | overtime | not readable, left to the person |
 
-## Measurements (18 labeled photos, same parser, `scripts/ocr_eval.py --reader-cmd`)
+## Measurements on `legacy/data/final.csv` (277 photos; tuned on 184 "dev" photos, scored on 93 held-out photos the tuning never saw)
 
-| Engine | Fully correct photos | Cells (5 numbers + MVP + bot) | Install | Notes |
+Every third photo (by name) is held out. Names, bot names and recurring UI texts are learned from the dev photos only.
+Raw OCR output of each engine is cached (`tools/cache_boxes.py`), so a parser change is scored in seconds (`tools/tune.py`).
+
+| Engine | Start (holdout cells) | After 10 rounds (dev / holdout cells) | Fully correct photos (holdout) | Cost |
 |---|---|---|---|---|
-| Claude vision (API, for reference) | 16 / 18 | 99.8% | none | about $0.28 per 18 photos |
-| PaddleOCR (`es`) | 12 / 18 | 87.5% | about 1 GB | reads headers and digits well, even the Spanish photo's saves; failures are layout |
-| RapidOCR (ONNX) | 0 / 18 | 66.8% | about 100 MB | same family, smaller models; drops many lone "0" digits and misreads names |
-| EasyOCR | 0 / 18 | 25.2% | PyTorch, about 2 GB | garbles the column titles and small digits; 8 photos not readable at all |
+| PaddleOCR (`es`) | 92.9% | 98.1% / 98.0% | 85 of 93 (91%) | none, about 13 s per photo on CPU |
+| RapidOCR | 82.0% | 90.8% / 91.2% | 17 of 93 | none, about 1 s per photo |
+| EasyOCR (3x upscale) | 44.2% | 48.5% / 44.2% at 1x; about 82% / 66% on a 40-photo sample at 3x (not yet cached for all 277) | 0 | none, about 7 s per photo at 3x |
+| Claude vision (reference, 18 photos only) | | 99.8% | 16 of 18 | about $0.28 per 18 photos |
 
-PaddleOCR is the only one close enough to be worth tuning. Failures left in Paddle: a name row mixed up with its subtitle line,
-one header not found (all rows of a team lost), subtitles such as PASSENGER PRINCESS read as players. Parser rules for what text
-cannot give (team score, winner, MVP, bot, mode) are in the table above.
+Rounds (what changed, kept or rejected):
+1. Names: skip icon glyphs ("AI", stars), an AI icon marks a bot, anyone not a known human is a bot. PaddleOCR 92.9 -> 95.8.
+2. Fuzzy team and column titles ("HAZUL" is AZUL). 95.8 -> 97.4.
+3. Straighten tilted photos from the slope of the header line, so names pair with their own numbers. 97.4 -> 98.0.
+4. Letters that look like digits (l, I, O, S) read as digits. RapidOCR 90.5 -> 91.2.
+5. Preprocessing on RapidOCR (2x, 1.5x, contrast): all worse, rejected.
+6. Column positions from number clusters when titles are unreadable: no change, kept as a safety net.
+7. EasyOCR upscale 2x: 30.9% -> 64.3% (sample holdout). Kept.
+8. EasyOCR 3x (65.6%) kept; lower detector thresholds rejected.
+9. PaddleOCR upscale 2x: no gain (96.6% vs 97.1%), rejected.
+10. Combining engines by weighted vote per cell, with unread cells counting as no vote: same accuracy as PaddleOCR alone (98.0%) but gives a per-row certainty.
+
+What is left in PaddleOCR (about 2% of cells): a whole team header not found in a few photos, own goals (the team score is
+higher than the goals of its rows), and a few misreads of small digits. Suspected typos in `final.csv` where PaddleOCR and
+RapidOCR agree with each other against it: see `docs/TASKS.md` C-16.

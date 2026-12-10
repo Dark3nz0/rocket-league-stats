@@ -13,12 +13,14 @@ class RapidEngine(OcrEngine):
         self._ocr = RapidOCR()
 
     def read(self, image_path: str) -> list[TextBox]:
-        result, _ = self._ocr(image_path)
+        from ..preprocess import load
+        img, k = load(image_path)
+        result, _ = self._ocr(img)
         boxes: list[TextBox] = []
         for poly, text, score in result or []:
             if not text.strip():
                 continue
             xs = [float(p[0]) for p in poly]
             ys = [float(p[1]) for p in poly]
-            boxes.append(TextBox(text.strip(), min(xs), min(ys), max(xs), max(ys), float(score)))
+            boxes.append(TextBox(text.strip(), min(xs) / k, min(ys) / k, max(xs) / k, max(ys) / k, float(score)))
         return boxes

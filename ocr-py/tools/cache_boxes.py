@@ -21,10 +21,11 @@ def main() -> None:
     ap.add_argument("--out", required=True)
     ap.add_argument("--shots-dir", default=os.path.join(ROOT, "legacy/data/screenshots"))
     ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--every", type=int, default=1, help="only every Nth photo (a spread-out sample for quick experiments)")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     engine = get_engine(a.engine)
-    names = sorted(os.listdir(a.shots_dir))[: a.limit or None]
+    names = sorted(os.listdir(a.shots_dir))[:: a.every][: a.limit or None]
     t0 = time.time(); done = 0
     for n in names:
         dst = os.path.join(a.out, n + ".json")

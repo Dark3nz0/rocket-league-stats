@@ -28,6 +28,7 @@ class Context:
     """What the parser may know beyond the image: names seen before (snap OCR spellings to them) and AI bot names."""
     known_names: list = field(default_factory=list)
     bot_names: set = field(default_factory=set)
+    human_names: set = field(default_factory=set)   # when given, a name that is not one of these is a bot
     noise: list = field(default_factory=list)   # texts that are never a player (titles under names, UI labels), learned from many photos
 
     def is_noise(self, text: str) -> bool:
@@ -48,8 +49,15 @@ class Context:
                 best, score = k, r
         return best if score >= 0.8 else raw
 
-    def is_bot(self, name: str) -> bool:
-        return fold(name) in {fold(b) for b in self.bot_names} if self.bot_names else fold(name) in BOT_NAMES
+    def is_bot(self, name: str, ai_icon: bool = False) -> bool:
+        if ai_icon:
+            return True
+        key = fold(name)
+        if key in {fold(b) for b in self.bot_names}:
+            return True
+        if self.human_names:
+            return key not in {fold(h) for h in self.human_names}
+        return key in BOT_NAMES
 WINNER_WORDS = ("GANADOR", "WINNER")
 
 COLUMNS = {
@@ -66,14 +74,29 @@ def _norm(s: str) -> str:
     return re.sub(r"[^A-Z]", "", s.upper().replace("Í", "I").replace("Ó", "O").replace("Ú", "U"))
 
 
+_DIGIT_FIX = str.maketrans({"O": "0", "o": "0", "Q": "0", "D": "0", "I": "1", "l": "1", "i": "1", "|": "1", "!": "1",
+                            "S": "5", "s": "5", "B": "8", "Z": "2", "z": "2", "g": "9"})
+
+
+def _to_int(s: str):
+    """Digits as OCR returns them: letters that look like digits (l, I, O, S...) are read as digits. None when not a number."""
+    t = s.strip().translate(_DIGIT_FIX)
+    return int(t) if re.fullmatch(r"\d{1,4}", t) and len(s.strip()) <= 4 else None
+
+
 def _is_int(s: str) -> bool:
-    return bool(re.fullmatch(r"\d{1,4}", s.strip()))
+    return _to_int(s) is not None
+
+
+def _close(t: str, words, cutoff: float) -> bool:
+    return any(t == w or (len(t) >= 4 and (difflib.SequenceMatcher(None, t, w).ratio() >= cutoff or (len(w) >= 4 and t.endswith(w))))
+               for w in words)
 
 
 def _col_of(text: str):
     t = _norm(text)
     for col, words in COLUMNS.items():
-        if t in words:
+        if _close(t, words, 0.8):
             return col
     return None
 
@@ -81,13 +104,37 @@ def _col_of(text: str):
 def _team_of(text: str):
     t = _norm(text)
     for side, words in TEAMS.items():
-        if t in words:
+        if _close(t, words, 0.75):
             return side
     return None
 
 
+def _slope(boxes: list[TextBox]) -> float:
+    """Tilt of the photo: how much y grows per pixel of x along a header line (team name + column titles)."""
+    slopes = []
+    for b in boxes:
+        if not _team_of(b.text):
+            continue
+        pts = [(b.cx, b.cy)] + [(c.cx, c.cy) for c in boxes if _col_of(c.text) and c.x0 > b.x1 and abs(c.cy - b.cy) < 45]
+        if len(pts) < 4:
+            continue
+        mx = sum(x for x, _ in pts) / len(pts); my = sum(y for _, y in pts) / len(pts)
+        den = sum((x - mx) ** 2 for x, _ in pts)
+        if den:
+            slopes.append(sum((x - mx) * (y - my) for x, y in pts) / den)
+    slopes.sort()
+    return slopes[len(slopes) // 2] if slopes else 0.0
+
+
+def _straighten(boxes: list[TextBox], k: float) -> list[TextBox]:
+    return [TextBox(b.text, b.x0, b.y0 - k * b.cx, b.x1, b.y1 - k * b.cx, b.confidence) for b in boxes]
+
+
 def parse(boxes: list[TextBox], ctx: Context | None = None) -> dict:
     ctx = ctx or Context()
+    k = _slope(boxes)
+    if abs(k) > 0.004:
+        boxes = _straighten(boxes, k)
     clean = [b for b in boxes if not ctx.noise or not ctx.is_noise(b.text)]   # for names only: titles/UI text are not players
     # header lines: a team word plus column titles on the same line
     headers = []
@@ -102,6 +149,10 @@ def parse(boxes: list[TextBox], ctx: Context | None = None) -> dict:
                 cols[col] = c.cx
         if len(cols) >= 2:
             headers.append({"side": side, "box": b, "cols": cols})
+        else:
+            guess = _columns_from_numbers(b, boxes)
+            if guess:
+                headers.append({"side": side, "box": b, "cols": guess})
     if not headers:
         return {}
     headers.sort(key=lambda h: h["box"].cy)
@@ -129,16 +180,17 @@ def parse(boxes: list[TextBox], ctx: Context | None = None) -> dict:
                          key=lambda c: c.cy)
         names_x_max = min(h["cols"].values()) - tol
         for a in anchors:
-            row = {"side": h["side"], "points": int(a.text)}
+            row = {"side": h["side"], "points": _to_int(a.text)}
             for col, x in h["cols"].items():
                 if col == "points":
                     continue
                 hit = [c for c in boxes if _is_int(c.text) and abs(c.cx - x) < tol * 0.7 and abs(c.cy - a.cy) < max(12, a.height * 0.9)]
-                row[col] = int(min(hit, key=lambda c: abs(c.cy - a.cy)).text) if hit else 0
-            name, has_sub = _name_for(clean, a, names_x_max, b.x0 - 30, anchors)
-            name = ctx.snap(name)
+                row[col] = _to_int(min(hit, key=lambda c: abs(c.cy - a.cy)).text) if hit else 0
+                if not hit:
+                    row.setdefault("unread", []).append(col)   # shown as 0, but the engine never saw a digit here
+            name, has_sub, ai = _name_for(clean, a, names_x_max, b.x0 - 30, anchors, ctx)
             row["playerName"] = name
-            row["bot"] = ctx.is_bot(name)
+            row["bot"] = ctx.is_bot(name, ai)
             row["_anchor"] = a
             players.append(row)
 
@@ -163,7 +215,28 @@ def parse(boxes: list[TextBox], ctx: Context | None = None) -> dict:
         p.pop("_anchor")
     per_side = max(sum(1 for p in players if p["side"] == s) for s in ("BLUE", "ORANGE"))
     mode = {2: "2V2", 3: "3V3", 4: "4V4"}.get(per_side)
-    return {"mode": mode, "blueScore": scores["BLUE"], "orangeScore": scores["ORANGE"], "players": players}
+    return {"mode": mode, "blueScore": scores["BLUE"], "orangeScore": scores["ORANGE"], "winner": winner, "players": players}
+
+
+def _columns_from_numbers(team: TextBox, boxes: list[TextBox]) -> dict:
+    """Column order never changes (points, goals, assists, saves, shots, ping), so when the titles are unreadable the columns
+    are the x-clusters of the numbers right of the team name and below it. Needs the five columns to be visible."""
+    nums = [c for c in boxes if _is_int(c.text) and c.x0 > team.x1 + 40 and 0 < c.cy - team.cy < 230]
+    if len(nums) < 8:
+        return {}
+    xs = sorted(c.cx for c in nums)
+    clusters, cur = [], [xs[0]]
+    for x in xs[1:]:
+        if x - cur[-1] > 14:
+            clusters.append(cur); cur = [x]
+        else:
+            cur.append(x)
+    clusters.append(cur)
+    clusters = [c for c in clusters if len(c) >= 2]
+    if len(clusters) < 5:
+        return {}
+    centers = [sum(c) / len(c) for c in clusters][:5]
+    return dict(zip(COLUMNS, centers))
 
 
 def _fill_columns(headers: list) -> None:
@@ -206,14 +279,20 @@ def _col_tolerance(cols: dict) -> float:
     return (min(gaps) / 2) if gaps else 20
 
 
-def _name_for(boxes, anchor, x_max, x_min, anchors):
-    """Name = text left of the numbers on the anchor's line; has_sub = a second text line right under it."""
-    line = [c for c in boxes if x_min < c.x0 and c.x1 < x_max and abs(c.cy - anchor.cy) < max(14, anchor.height * 1.1) and not _is_int(c.text)]
+def _name_for(boxes, anchor, x_max, x_min, anchors, ctx):
+    """Name = the real text left of the numbers on the anchor's line (icons like "AI" or a glyph are not names);
+    has_sub = a second text line right under it; ai = the AI icon text was seen on the line (a bot)."""
+    line = [c for c in boxes if x_min < c.x0 and c.x1 < x_max and abs(c.cy - anchor.cy) < max(14, anchor.height * 1.1) and not re.fullmatch(r"\d+", c.text.strip())]
     if not line:
-        return "", False
-    # the main name is the line text closest to the anchor's own height; the subtitle sits lower and is smaller
-    name_box = min(line, key=lambda c: (abs(c.cy - anchor.cy), -c.height))
+        return "", False, False
+    ai = any(_norm(c.text) == "AI" for c in line)
+    words = [c for c in line if len(re.sub(r"[^A-Za-z0-9]", "", c.text)) >= 3 or ctx.snap(c.text) != c.text]
+    if not words:
+        return "", False, ai
+    known = [c for c in words if ctx.snap(c.text) != c.text or fold(c.text) in {fold(n) for n in ctx.known_names}]
+    name_box = min(known or words, key=lambda c: (abs(c.cy - anchor.cy), -c.height))
     nxt = min((a.cy for a in anchors if a.cy > anchor.cy), default=anchor.cy + 60)
     sub = [c for c in boxes if c is not name_box and x_min < c.x0 and c.x1 < x_max and abs(c.x0 - name_box.x0) < 30
            and name_box.cy + 3 < c.cy < nxt - 6 and c.cy - name_box.cy < 28]
-    return re.sub(r"^\s*\[[^\]]*\]\s*", "", name_box.text).strip(), bool(sub)
+    raw = re.sub(r"^\s*\[[^\]]*\]\s*", "", name_box.text).strip()
+    return ctx.snap(raw), bool(sub), ai

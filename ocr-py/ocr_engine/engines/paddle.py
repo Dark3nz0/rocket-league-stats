@@ -22,11 +22,13 @@ class PaddleEngine(OcrEngine):
 
     def read(self, image_path: str) -> list[TextBox]:
         boxes: list[TextBox] = []
-        for res in self._ocr.predict(image_path):
+        from ..preprocess import load
+        img, k = load(image_path)
+        for res in self._ocr.predict(img):
             for text, score, poly in zip(res["rec_texts"], res["rec_scores"], res["rec_polys"]):
                 if not text.strip():
                     continue
                 xs = [float(p[0]) for p in poly]
                 ys = [float(p[1]) for p in poly]
-                boxes.append(TextBox(text.strip(), min(xs), min(ys), max(xs), max(ys), float(score)))
+                boxes.append(TextBox(text.strip(), min(xs) / k, min(ys) / k, max(xs) / k, max(ys) / k, float(score)))
         return boxes
