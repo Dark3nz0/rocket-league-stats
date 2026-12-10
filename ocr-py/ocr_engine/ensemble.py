@@ -31,7 +31,7 @@ def combine(drafts: list[dict], weights: list[float]) -> dict:
         for cell in NUM + ["mvp", "bot"]:
             votes = defaultdict(float)
             for r, w in items:
-                if cell in r.get("unread", []):
+                if cell in r.get("unread", {}):
                     continue              # the engine never saw this digit: no vote (its 0 is a default, not a reading)
                 votes[r.get(cell)] += w
             if not votes:

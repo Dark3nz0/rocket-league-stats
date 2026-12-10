@@ -32,3 +32,10 @@ class PaddleEngine(OcrEngine):
                 ys = [float(p[1]) for p in poly]
                 boxes.append(TextBox(text.strip(), min(xs) / k, min(ys) / k, max(xs) / k, max(ys) / k, float(score)))
         return boxes
+
+    def read_digits(self, crop):
+        if not hasattr(self, "_rec"):
+            from paddleocr import TextRecognition
+            self._rec = TextRecognition(model_name="PP-OCRv5_mobile_rec")
+        res = self._rec.predict(crop)
+        return res[0]["rec_text"] if res else None

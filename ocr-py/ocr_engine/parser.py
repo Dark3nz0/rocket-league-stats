@@ -150,32 +150,43 @@ def _find_headers(boxes: list[TextBox]) -> list[dict]:
     return [h for h in headers if h["side"] and h["cols"]]
 
 
-def _slope(boxes: list[TextBox]) -> float:
-    """Tilt of the photo: how much y grows per pixel of x along a header line (team name + column titles)."""
-    slopes = []
-    for b in boxes:
-        if not _team_of(b.text):
-            continue
-        pts = [(b.cx, b.cy)] + [(c.cx, c.cy) for c in boxes if _col_of(c.text) and c.x0 > b.x1 and abs(c.cy - b.cy) < 45]
-        if len(pts) < 4:
-            continue
-        mx = sum(x for x, _ in pts) / len(pts); my = sum(y for _, y in pts) / len(pts)
-        den = sum((x - mx) ** 2 for x, _ in pts)
-        if den:
-            slopes.append(sum((x - mx) * (y - my) for x, y in pts) / den)
-    slopes.sort()
-    return slopes[len(slopes) // 2] if slopes else 0.0
+def _title_lines(boxes: list[TextBox]) -> list[list[TextBox]]:
+    titles = sorted((c for c in boxes if _col_of(c.text)), key=lambda c: c.cy)
+    groups: list[list[TextBox]] = []
+    for c in titles:
+        if groups and abs(c.cy - groups[-1][-1].cy) < 30:
+            groups[-1].append(c)
+        else:
+            groups.append([c])
+    return [g for g in groups if len({_col_of(c.text) for c in g}) >= 3]
 
 
-def _straighten(boxes: list[TextBox], k: float) -> list[TextBox]:
-    return [TextBox(b.text, b.x0, b.y0 - k * b.cx, b.x1, b.y1 - k * b.cx, b.confidence) for b in boxes]
+def _fit(pts):
+    """Least squares y = a + k x over (x, y) points -> (k, a)."""
+    n = len(pts)
+    mx = sum(x for x, _ in pts) / n; my = sum(y for _, y in pts) / n
+    den = sum((x - mx) ** 2 for x, _ in pts)
+    k = sum((x - mx) * (y - my) for x, y in pts) / den if den else 0.0
+    return k, my - k * mx
+
+
+def _rectify(boxes: list[TextBox]):
+    """Undo the tilt of a photographed screen: the median slope of the header lines (y per pixel of x) is removed from every box.
+    Tested and rejected (round 13): interpolating the slope between headers (a keystone model) and leaning the columns by the
+    same title seen in two headers. Both lowered accuracy because five title points per line give a noisy slope."""
+    lines = _title_lines(boxes)
+    if not lines:
+        return boxes, 0.0
+    slopes = sorted(_fit([(c.cx, c.cy) for c in g])[0] for g in lines)
+    k = slopes[len(slopes) // 2]
+    if abs(k) < 0.004:
+        return boxes, 0.0
+    return [TextBox(b.text, b.x0, b.y0 - k * b.cx, b.x1, b.y1 - k * b.cx, b.confidence) for b in boxes], k
 
 
 def parse(boxes: list[TextBox], ctx: Context | None = None) -> dict:
     ctx = ctx or Context()
-    k = _slope(boxes)
-    if abs(k) > 0.004:
-        boxes = _straighten(boxes, k)
+    boxes, tilt = _rectify(boxes)
     clean = [b for b in boxes if not ctx.noise or not ctx.is_noise(b.text)]   # for names only: titles/UI text are not players
     # header lines: a team word plus column titles on the same line
     headers = _find_headers(boxes)
@@ -220,7 +231,8 @@ def parse(boxes: list[TextBox], ctx: Context | None = None) -> dict:
                 hit = [c for c in boxes if _is_int(c.text) and abs(c.cx - x) < tol * 0.7 and abs(c.cy - a.cy) < max(12, a.height * 0.9)]
                 row[col] = _to_int(min(hit, key=lambda c: abs(c.cy - a.cy)).text) if hit else 0
                 if not hit:
-                    row.setdefault("unread", []).append(col)   # shown as 0, but the engine never saw a digit here
+                    # shown as 0, but the engine never saw a digit here; where to look on the ORIGINAL photo, for a second read
+                    row.setdefault("unread", {})[col] = (round(x, 1), round(a.cy + tilt * x, 1))
             name, has_sub, ai = _name_for(clean, a, names_x_max, b.x0 - 30, anchors, ctx)
             row["playerName"] = name
             row["bot"] = ctx.is_bot(name, ai)

@@ -18,3 +18,7 @@ class OcrEngine(ABC):
     @abstractmethod
     def read(self, image_path: str) -> list[TextBox]:
         """Return every text box found, in any order. Must not raise for an image with no text (return [])."""
+
+    def read_digits(self, crop) -> str | None:
+        """Optional: read one small cropped cell (BGR array) as digits. Engines that cannot return None and are skipped by reread."""
+        return None

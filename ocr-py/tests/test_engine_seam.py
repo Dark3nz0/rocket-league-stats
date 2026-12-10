@@ -43,6 +43,16 @@ class Seam(unittest.TestCase):
         self.assertFalse(by["bob"]["mvp"])
         self.assertFalse(by["alice"]["bot"])
 
+    def test_unread_cell_reports_where_to_look(self):
+        class Missing(FakeEngine):
+            def read(self, image_path):
+                return [b for b in super().read(image_path) if not (b.text == "1" and b.x0 > 480 and b.cy < 250)]   # alice's saves
+        d = read_photo("ignored.jpg", Missing(), reread=False)
+        alice = next(p for p in d["players"] if p["playerName"] == "alice")
+        self.assertIn("saves", alice["unread"])
+        x, y = alice["unread"]["saves"]
+        self.assertTrue(480 < x < 520 and 230 < y < 250)
+
     def test_registry_unknown_engine(self):
         with self.assertRaises(ValueError):
             registry.get_engine("nope")

@@ -34,3 +34,7 @@ class EasyEngine(OcrEngine):
             ys = [float(p[1]) for p in poly]
             boxes.append(TextBox(text.strip(), min(xs) / k, min(ys) / k, max(xs) / k, max(ys) / k, float(score)))
         return boxes
+
+    def read_digits(self, crop):
+        out = self._reader.readtext(crop, allowlist="0123456789", detail=0)
+        return "".join(out) if out else None

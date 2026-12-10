@@ -24,3 +24,7 @@ class RapidEngine(OcrEngine):
             ys = [float(p[1]) for p in poly]
             boxes.append(TextBox(text.strip(), min(xs) / k, min(ys) / k, max(xs) / k, max(ys) / k, float(score)))
         return boxes
+
+    def read_digits(self, crop):
+        result, _ = self._ocr(crop, use_det=False, use_cls=False, use_rec=True)
+        return result[0][0] if result else None

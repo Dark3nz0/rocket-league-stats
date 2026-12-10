@@ -8,8 +8,13 @@ from .engines.registry import get_engine
 from .parser import parse
 
 
-def read_photo(path: str, engine=None) -> dict:
-    return parse((engine or get_engine()).read(path))
+def read_photo(path: str, engine=None, reread: bool = True) -> dict:
+    engine = engine or get_engine()
+    draft = parse(engine.read(path))
+    if reread and draft:
+        from .reread import reread as second_look
+        second_look(draft, path, engine)
+    return draft
 
 
 def main() -> None:

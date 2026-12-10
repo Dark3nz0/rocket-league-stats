@@ -49,8 +49,8 @@ Raw OCR output of each engine is cached (`tools/cache_boxes.py`), so a parser ch
 
 | Engine | Start (holdout cells) | After 10 rounds (dev / holdout cells) | Fully correct photos (holdout) | Cost |
 |---|---|---|---|---|
-| PaddleOCR (`es`) | 92.9% | 98.9% / 98.8% (after round 11-12 and the truth corrections) | 86 of 93 (92%) | none, about 13 s per photo on CPU |
-| RapidOCR | 82.0% | 90.8% / 91.2% | 17 of 93 | none, about 1 s per photo |
+| PaddleOCR (`es`) | 92.9% | 98.9% / 99.0% | 87 of 93 (94%) | none, about 13 s per photo on CPU |
+| RapidOCR | 82.0% | 95.2% / 96.1% | 46 of 93 (49%) | none, about 1 s per photo |
 | EasyOCR (3x upscale) | 44.2% | 48.5% / 44.2% at 1x; about 82% / 66% on a 40-photo sample at 3x (not yet cached for all 277) | 0 | none, about 7 s per photo at 3x |
 | Claude vision (reference, 18 photos only) | | 99.8% | 16 of 18 | about $0.28 per 18 photos |
 
@@ -67,6 +67,8 @@ Rounds (what changed, kept or rejected):
 10. Combining engines by weighted vote per cell, with unread cells counting as no vote: same accuracy as PaddleOCR alone (98.0%) but gives a per-row certainty.
 
 11. Header found from the title line even when the team word is missing or glued to a name; own goals via the big team score when readable and plausible. PaddleOCR 98.0 -> 98.8.
+12. Perspective: a median slope of the header lines (one number per photo). Interpolating the slope between headers and leaning the columns were tested and made it worse (98.3%), so they are not used. PaddleOCR 98.8 -> 99.0.
+13. Second read of unread cells: the parser says where on the photo a digit should be, the engine reads that cropped, 4x enlarged cell with a digit-only pass (`ocr_engine/reread.py`). PaddleOCR +4 fully correct photos on dev; RapidOCR 92.5% -> 96.1% of cells and 19% -> 49% of photos on holdout. Not measured for EasyOCR yet.
 
 What is left in PaddleOCR (about 1% of cells: the most tilted photos, where rows pair with the wrong name, plus a few missed digits and own goals): a whole team header not found in a few photos, own goals (the team score is
 higher than the goals of its rows), and a few misreads of small digits. Suspected typos in `final.csv` where PaddleOCR and
