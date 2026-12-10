@@ -77,6 +77,6 @@ The real file has been profiled and loaded (see REAL-DATA-FINDINGS.md). The lega
 - Renamed squads are linked through former names (placeholder dates) and `migration/merge_teams.py` merges duplicate teams from the hint file; there is still no API to merge two teams (task A-14).
 - `blue_led / orange_led` are unknown (NULL) for all legacy matches, so historic mazapans cannot be computed.
 - S3 provider is a stub; Drive "view" links cannot be copied to LOCAL (direct-download links can).
-- The conformance suite and OpenAPI check were run locally against the reference implementation (184 scenarios green). The GitHub workflow runs them on every PR and passes; making it a required check is task BP-2. No unit tests (Testcontainers needs Docker).
+- The conformance suite and OpenAPI check were run locally against the reference implementation (202 scenarios green, auth on). The GitHub workflow runs them on every PR and passes; making it a required check is task BP-2. No unit tests (Testcontainers needs Docker).
 - Docker compose was verified on macOS with Colima (db, backup and backend start; conformance green).
 - `JWT` login is a stub (httpBasic placeholder when auth is enabled).
