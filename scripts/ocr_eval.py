@@ -53,6 +53,8 @@ def main():
     ap.add_argument("--shots-dir", default=os.path.join(ROOT, "legacy/data/screenshots"))
     ap.add_argument("--base", default=os.environ.get("BASE_URL", "http://localhost:8080"))
     ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--reader-cmd", help="local reader instead of the API: a command that takes photo paths and prints "
+                    "{path: draft} JSON, e.g. 'ocr-py/.venv/bin/python -m ocr_engine.cli' (run with cwd=ocr-py; no token cost)")
     ap.add_argument("--price-in", type=float, default=3.0, help="USD per million input tokens (assumption, check your plan)")
     ap.add_argument("--price-out", type=float, default=15.0, help="USD per million output tokens (assumption)")
     a = ap.parse_args()
@@ -66,10 +68,20 @@ def main():
     run = "ocr-eval-%d" % int(time.time())
     tot = dict(photos=0, full=0, head_ok=0, rows_t=0, rows_found=0, cells=0, cells_ok=0, names_ok=0, unread=0)
     problems = []
+    local = {}
+    if a.reader_cmd:
+        import shlex
+        paths = [os.path.join(a.shots_dir, s_) for s_, _ in items]
+        r = subprocess.run(shlex.split(a.reader_cmd) + paths, capture_output=True, text=True, cwd=os.path.join(ROOT, "ocr-py"))
+        try: local = json.loads(r.stdout.strip().splitlines()[-1])
+        except Exception: sys.exit("local reader failed:\n" + r.stderr[-1500:])
     for i, (shot, truth) in enumerate(items, 1):
         t0 = truth[0]
         try:
-            d = upload(a.base, token, os.path.join(a.shots_dir, shot), f"{run}-{i}")
+            if a.reader_cmd:
+                d = {"draft": local.get(os.path.join(a.shots_dir, shot)) or {}, "readerStatus": "LOCAL"}
+            else:
+                d = upload(a.base, token, os.path.join(a.shots_dir, shot), f"{run}-{i}")
         except Exception as e:
             problems.append(f"{shot}: upload failed: {e}"); tot["photos"] += 1; tot["unread"] += 1; continue
         draft = d.get("draft") or {}

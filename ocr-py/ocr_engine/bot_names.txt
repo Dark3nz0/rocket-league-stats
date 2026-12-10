@@ -1,0 +1,16 @@
+# Rocket League AI bot names, one per line (seed: bots seen in the labeled photos). Add more as they appear.
+Armstrong
+armstrong
+C-Block
+Fury
+Gerwin
+Heater
+Iceman
+Imp
+Marley
+Merlin
+Roundhouse
+Slider
+Sundown
+Wolfman
+Yuri

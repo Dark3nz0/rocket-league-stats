@@ -1,0 +1,18 @@
+from __future__ import annotations
+import importlib
+import os
+
+from .base import OcrEngine
+
+# name -> "module:Class". Imported lazily so an engine's heavy dependency is only needed when it is selected.
+ENGINES = {
+    "paddleocr": "ocr_engine.engines.paddle:PaddleEngine",
+}
+
+
+def get_engine(name: str | None = None) -> OcrEngine:
+    name = (name or os.environ.get("OCR_ENGINE") or "paddleocr").lower()
+    if name not in ENGINES:
+        raise ValueError(f"unknown OCR engine '{name}', available: {', '.join(sorted(ENGINES))}")
+    module, cls = ENGINES[name].split(":")
+    return getattr(importlib.import_module(module), cls)()

@@ -124,6 +124,7 @@ Trail added now: every non-GET request (and any error) is logged on logger `acce
 | C-9 | Drafts housekeeping: expire old PENDING drafts and delete their images (orphan cleanup already lists unreferenced assets) | C-1 | TODO |
 | C-4 | Side-by-side verify/approve UI -> `MatchIngestionPort` | C-1,F-1 | TODO |
 | C-5 | Extraction accuracy test set (20 real screenshots with expected JSON) | C-2 | TODO |
+| C-16 | EXPERIMENT: local Python OCR reader in `ocr-py/` (PaddleOCR behind an `OcrEngine` strategy so the library can be swapped), measured with `scripts/ocr_eval.py --reader-cmd`. First result 12/18 photos, 87.5% cells vs Claude vision 16/18, 99.8% | C-3, C-5 | decide after the larger labeled set (about 50 photos) whether to keep it, make it a fallback reader, or drop it | EXPERIMENT |
 
 ## 6. Phase 4 - Later (ports only; no work until needed)
 
