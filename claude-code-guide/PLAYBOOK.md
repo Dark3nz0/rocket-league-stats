@@ -1,7 +1,7 @@
 # Playbook: working on a project with Claude Code
 
 For a team that wants to repeat what worked in this repository, on a different project. It is written for people. Nothing
-here is specific to Rocket League, Java or PostgreSQL. The story of the original project is in [README.md](README.md), the
+here depends on Rocket League, Java or PostgreSQL; places that use this project as an example say "(example)". The story of the original project is in [README.md](README.md), the
 milestones in [TIMELINE.md](TIMELINE.md), the tools in [TOOLS.md](TOOLS.md), and starter files in [templates/](templates/).
 
 How to adopt it, in this order:
@@ -24,8 +24,19 @@ Humans decide business questions and when anything outward-facing happens (push,
 - [ ] One file for tasks, one for open questions, one for decisions/ADRs (templates provided).
 - [ ] PR template and commit-message convention ([templates/pull_request_template.md](templates/pull_request_template.md)).
 - [ ] Secrets only in a git-ignored `.env`, with a committed `.env.example` that lists every variable with an empty value.
-- [ ] A one-command way to start and check the system locally (this project: `scripts/session.sh start|stop|restart|doctor`).
+- [ ] A one-command way to start and check the system locally (example: `scripts/session.sh start|stop|restart|doctor`).
 - [ ] Memory: tell Claude the standing facts once (aliases, who decides what, preferred language) so they survive sessions.
+
+## 2b. Your first week, step by step
+Each step ends with something you can check. Do not skip ahead; the later steps lean on the earlier ones.
+| Day | Do | Done when |
+|---|---|---|
+| 1 | Run the section 2 checklist. Write `CLAUDE.md` with the build and test commands and the "never" list. Open a throwaway PR so the CI check appears, then mark it required. | A PR cannot merge without green CI, and Claude can run the tests from a fresh clone |
+| 2 | First prompt: context, constraints, "provide a plan and ask me what I overlooked". Do not ask for code. Review the plan documents as a team. | `TASKS.md` and `QUESTIONS.md` exist and every question has an owner |
+| 3 | Answer the questions in one batch. Write the one or two decisions that must never change as ADRs. | Questions show a decision and a date; ADRs are merged |
+| 4 | Pick the smallest task. Run the loop in section 4 end to end, including the human merge. | One merged PR with a test, updated docs and a ticked task |
+| 5 | Retrospective: what did Claude ask that it should not have, what did it do that needed asking? Update the table in section 3 and `CLAUDE.md`. | The next task needs fewer corrections |
+| 6 onward | Repeat the loop. Add the runbook script once you start the system by hand twice. Think about skills (section 8) only when a step has repeated three times. | |
 
 ## 3. Who may do what
 | Claude may do on its own | Claude asks first (or is told explicitly) |
@@ -51,7 +62,7 @@ Write this table into `CLAUDE.md`. The permission system of Claude Code is the s
    overlooked". The output is documents people review before anything is built.
 2. **Questions live in a file, with ids.** Answers come in batches ("1 yes, 2 no, 3 ...") and Claude records each one in the
    same file. Nothing exists only in the chat.
-3. **Freeze the immovable parts early.** An ADR names what must not change (here: the database schema and the REST contract);
+3. **Freeze the immovable parts early.** An ADR names what must not change (example: the database schema and the REST contract);
    a conformance suite proves any implementation honours it. Everything else can be replaced.
 4. **Small PRs, normal workflow.** Branch, conventional commit, PR, CI, merge. Claude does the git and `gh` work; people
    decide when to push and merge.
@@ -83,7 +94,7 @@ the language of the docs can all be different. Put that in `CLAUDE.md` so a long
 - Numbers in docs are claims. Re-verify them whenever data or code changes.
 - Shared-service state (a live Discord bot, a production database) is not undone by `git revert`; treat restarts, resets and
   migrations as outward-facing and ask.
-- Tests that "pass" while the product is wrong: add one end-to-end check through the real entry point (here: the bot flow
+- Tests that "pass" while the product is wrong: add one end-to-end check through the real entry point (example: the Discord bot flow
   against the real API in CI).
 
 ## 8. Skills and automation, after the playbook is in use

@@ -13,6 +13,8 @@ timeline
     2026-12-07 : ER diagram generated from SQL (PR 12) : Remote Control and projects explained
     2026-12-08 : Pending decisions answered : Bots, records, podiums, data fixes, estimated dates (PR 13 to 17)
     2026-12-08 late : No logic in the DB, app audit, RFC 9457, soft delete, aliases, filters, screenshots config : Migrations V7 to V11 (PR 19 to 28)
+    2026-12-09 : Tournament sheet, corrected SQL Server backup, tokens and roles, drafts before the photo : Discord bot design (PR 32 to 47)
+    2026-12-10 : Bot tests and auth-on suite in CI, bot i18n, bot refinements, one-command runbook script : Reusable playbook and templates (PR 48 to 52)
 ```
 
 ## The conversation loop (repeated all along)
@@ -42,7 +44,9 @@ flowchart TD
     T --> D1[Docs checked against the database]
     D1 --> V[Schema V2 to V15: bot names, podiums, estimated dates, no DB logic, app audit, soft delete, aliases, drafts, roles]
     V --> F[Data fixes and decisions DQ-1 to DQ-4]
-    F --> N[Next: stored procedures to views, frontend]
+    F --> B[Discord bot v1, roles and tokens, bot tests in CI]
+    B --> G[Runbook script and the reusable playbook]
+    G --> N[Next: real-photo reader, frontend]
 ```
 
 ## Milestones and what was asked
@@ -74,9 +78,13 @@ flowchart TD
 | 12-09 | "Fixed SQL Server backup arrived (colors and finals); fill what is pending" | restored next to the old one, 4 matches without stats filled, 2026-01-15 final fixed (Terapia de choque), notes cleaned, every estimated date accepted as real | 37, 38 |
 | 12-09 | "Prepare the Discord bot: credential, commands, roles" | service, read-only and capture tokens (CAPTURER role, V15), drafts before the photo (V14), team lookup, matchup and team profile endpoints, command reference in Spanish, Stats API findings | 39-44 |
 | 12-09 | "Pictures for the roadmap and the architecture" | `docs/VISUAL-OVERVIEW.md` (Mermaid) | 40 |
+| 12-09 | "Bot v1: connect it, enable auth locally, start it" | admin token and `scripts/api.sh`; whole suite passes with auth on; Discord bot v1 (typed-first flow, photo, mazapan, previa, finales, historial, duelo, undo) | 45-47 |
+| 12-09 | "Which tests do we need beyond conformance?" | bot unit tests and an auth-on conformance run as CI jobs, bot texts moved to es/en catalogs, `bot-tests` made a required check | 48 |
+| 12-10 | "Refine `!ayuda`, send both teams in one line, mazapan from the score, `!ver` shows MVP and roscas" | help table (one command per line), `!equipos`, `!mz` without arguments, richer `!ver` | 49 |
+| 12-10 | "A script to start everything on Thursday, with start/stop/restart and what else is common" | `scripts/session.sh` with start, stop, restart, status, logs, doctor, update, backup, rebuild, reset-bot, open, autostart | 50, 51 |
+| 12-10 | "Can the guide be shared with another team? Split it" | `PLAYBOOK.md`, `templates/`, README as index (no skill yet) | 52 |
 | 12-08 | "How are estimated dates managed?" (found a gap) | `datesEstimated` on names and logos, PUT endpoints, `/estimated-dates` worklist | 19 |
 
 ## What the numbers looked like at the end of the second week
-- 43 merged pull requests, 15 Flyway migrations, 184 conformance scenarios, about 1,320 matches loaded.
-- Open on purpose: porting SQL Server stored procedures (SRC-4), screenshot files (DQ-2, now configurable storage), real dates and podiums for side
-  tournaments (entered by hand later), frontend.
+- 49 merged pull requests (numbers go to 52; some were closed unmerged), 15 Flyway migrations, 202 conformance scenarios (184 with auth off, 18 more that need auth on), 21 bot unit tests, about 1,320 matches loaded.
+- Open on purpose: the screenshot reader (C-3, C-5), the frontend, a mobile page, missing legacy screenshot files (DQ-2), the Rocket League Stats API bridge (future).
