@@ -41,7 +41,7 @@ Status legend: DONE = already in the repo (scaffold PR), TODO = open, ASK = bloc
 | P1-4 | Decide ASK items Q1-Q6 and encode them (tie/streak rule, rosca definition, timezone, outcome meaning, "me") | P1-1 | decisions recorded here (section 7) and in BLUEPRINT | PARTLY: Q2, Q3 (BR-SESSION-1), Q15, Q18 answered; Q1, Q4-Q6 keep their defaults |
 | P1-5 | Real migration run + backup of the SQLite file + pg_dump snapshot | P1-3,P1-4 | reconciliation shows all players match | DONE (`migration/load_all.sh`); pg_dump snapshot TODO |
 | P1-6 | Unit tests for ETL helpers (`parse_date`, `parse_player_entries`, `norm_side`) | - | pytest green in CI | TODO |
-| P1-7 | Seed `game_modes` from real data (V2 migration if needed) | P1-1 | modes table matches real modes | TODO |
+| P1-7 | Seed `game_modes` from real data | P1-1 | modes table matches real modes | DONE: V1 seeds UNKNOWN, 2V2, 3V3, 4V4 |
 
 ## 3. Phase 1 - REST API (contract first)
 
@@ -71,12 +71,12 @@ Existing: matches, players, teams (names, logos, members, logo gaps), stats and 
 | AS-1 | Upload limits (`app.assets.max-size-bytes`, `allowed-types`, file signature check) and orphan assets: `GET /admin/assets/orphans` reports, `DELETE ...?confirm=true` removes (older than 24 h) | A-2 | `assets.feature`, `screenshots.feature` | DONE |
 | AS-2 | Google Drive share links are stored as direct links (`DriveLinks`) | A-2 | `assets.feature` | DONE |
 | AS-3 | Implement `S3AssetStorage` (AWS SDK v2, works with MinIO/R2), then flip `writable()` | A-2 | upload + migrate LOCAL -> S3 tested with MinIO in compose | TODO |
-| A-13 | Actuator health + readiness for compose and future Pi/cloud | P0-4 | `/actuator/health` used by compose | TODO |
+| A-13 | Actuator health + readiness for compose and future Pi/cloud | P0-4 | `/actuator/health` used by compose | TODO: `scripts/session.sh doctor` checks `/v3/api-docs` meanwhile; the backend has no actuator and compose has no backend healthcheck |
 
 ## 3b. Security backlog (review of the app-audit change; not a priority: about 8 trusted users on a LAN)
 | ID | Finding | Severity | Plan | Status |
 |---|---|---|---|---|
-| SEC-1 | `app.auth.enabled=false` by default: every read and write endpoint is open to anyone who can reach port 8080 | Medium (LAN only) | turn auth on before any exposure outside the LAN; JWT login task | TODO |
+| SEC-1 | `app.auth.enabled=false` is still the default in the code and `.env.example`; with it on (as in the local `.env` and CI) tokens and roles protect every endpoint (VIEWER, CAPTURER, EDITOR, ADMIN), but swagger and `/v3/api-docs` stay open | Medium (LAN only) | keep auth on for any real run; make it the default; JWT login (L-2) | PARTLY DONE: tokens and roles exist, default still off |
 | SEC-2 | `X-Actor` header is client supplied, so `audit_log.changed_by` can be forged | Low | when auth is on, take the actor from the authenticated user and ignore the header | TODO |
 | SEC-3 | `changed_from` (IP, X-Forwarded-For, user agent) is recorded unverified; behind a proxy the IP is the proxy's and XFF is spoofable | Low | configure trusted proxy (`server.forward-headers-strategy`) when a reverse proxy is added | TODO |
 | SEC-4 | `/swagger-ui`, `/v3/api-docs` and write endpoints are open when auth is off; CSRF is disabled (fine for header/basic auth, revisit if cookies are ever used) | Low | restrict docs in prod profile | TODO |
@@ -106,7 +106,7 @@ Trail added now: every non-GET request (and any error) is logged on logger `acce
 |---|---|---|---|
 | C-1 | Persistent drafts: every screenshot is a draft; list, get, correct, confirm, discard; `externalRef` dedupe; `source` DISCORD / MOBILE_APP; `requestedBy` from `X-Actor` (V13, BR-DRAFTS, 7 scenarios) | A-12 | DONE |
 | C-2 | Reader as a configurable strategy (`ReaderChain`, `app.screenshots.reader` ordered list, failing engine skipped) and `CLAUDE_VISION` engine; no vendor is required | C-1 | DONE (untested against the real API: needs a key and real screenshots, see C-5) |
-| C-3 | Try `CLAUDE_VISION` on real screenshots (277 test images are in `legacy/data/screenshots/`, git-ignored; set the key in `.env`) (`ANTHROPIC_API_KEY`, `APP_SCREENSHOT_MODE=READ_AND_STORE`, `APP_SCREENSHOT_READER=CLAUDE_VISION`); other engines (local OCR) can be added as another `ScreenshotReader` | C-2,C-5 | TODO (you: key and screenshots) |
+| C-3 | Try `CLAUDE_VISION` on real screenshots (277 test images are in `legacy/data/screenshots/`, git-ignored). Put `ANTHROPIC_API_KEY=<your key>` in the root `.env` (git-ignored), set `APP_SCREENSHOT_MODE=READ_AND_STORE` and `APP_SCREENSHOT_READER=CLAUDE_VISION,NONE`, then `scripts/session.sh restart`; other engines (local OCR) can be added as another `ScreenshotReader` | C-2,C-5 | a real photo posted in the Discord channel fills sides, score and stats in the draft | TODO (you: key; then try screenshots) |
 | C-6 | Discord bot (separate small service using `spec/openapi.json`): screenshot in a channel -> `POST /matches/screenshot?source=DISCORD&externalRef=discord:<message id>` with `X-Actor: discord:<user id>` -> draft reply with confirm / edit / discard buttons -> `PUT` and `/confirm`; unknown player names resolved with an alias | C-1,C-2 | DONE v1 (`bot/`, Python `discord.py`; `!logo` / `!escena` still to do) |
 | C-7 | Capture area of the web app (responsive, phone first, installable as a PWA; ADR 0004, replaces the separate "mobile page"): start a night from the roster, tap scores, "same players as last match", upload the screenshot, confirm drafts; same draft endpoints as the bot; players come and go during the night (see C-10) | C-1,F-1 | TODO |
 | C-10 | Roster changes during a night: players arrive late or leave early, so the Capture area keeps a "here now" list that is one tap per player (arrive / leave, add a guest or sub), pre-fills each match from it and from the last match, and lets a match's players be swapped before confirming. Matches already carry their own player list, so no schema change is needed to start; an optional server-side attendance list per night (`/sessions/{date}/attendance`, so the bot and the app share it) is the next step | C-7 | TODO |
@@ -130,14 +130,14 @@ Trail added now: every non-GET request (and any error) is logged on logger `acce
 |---|---|---|---|
 | L-6 | (version 10) Replay-file stats: `match_player_replay_stats` side table + replay adapter via the ingestion port. Not needed before | L-1 | LATER |
 | L-9 | Load the fixed Rocket League bot names into `known_bot_names` (seed migration `V2__seed_known_bot_names.sql`, 54 names + `Bot`) | Q17 | DONE |
-| L-7 | Bot handling in capture: mark bots in the entry form and in screenshot extraction (bots show a name but no platform) | F-4,C-2 | TODO |
+| L-7 | Bot handling in capture: mark bots in the entry form and in screenshot extraction (bots show a name but no platform) | F-4,C-2 | bots flagged without typing | PARTLY DONE: Discord `!bot azul 1`; the Capture area form and the screenshot reader are TODO |
 
 
 | ID | Task | Deps | Status |
 |---|---|---|---|
 | L-1 | `ExternalReplaySource` port + `POST /ports/external-replay` stub (BakkesMod / Ballchasing) | A-2 | TODO |
 | L-2 | Auth: JWT login, user admin, enforce roles (`user_roles` exists) | A-2 | TODO |
-| L-3 | Backups: restore drill documented and tested; off-machine copy | P0-4 | TODO |
+| L-3 | Backups: restore drill documented and tested; off-machine copy | P0-4 | a dump restores into an empty database and the copy lives off this Mac | TODO: the daily sidecar and `scripts/session.sh backup` already write dumps; the restore drill and the off-machine copy are missing |
 | L-4 | Raspberry Pi / cloud deployment guide (multi-arch images, `buildx`) | P0-4 | TODO |
 | L-5 | Native mobile app (far future) against the published OpenAPI contract; a spike first | A-1 | TODO (far future) |
 | F-9 | Role-scoped areas in the one web app: Dashboards (VIEWER+), Capture (CAPTURER+), Admin (ADMIN); the role of the token decides what is shown, the API enforces it; a BFF only if login (L-2) or the native app needs one (ADR 0004) | F-1 | TODO |
@@ -186,7 +186,7 @@ Trail added now: every non-GET request (and any error) is logged on logger `acce
 | SRC-3 | Reconcile the SQL Server rows with SQLite and import the missing matches and session | DONE (`import_sqlserver_gap.py`) |
 | SRC-4 | The 28 SQL Server stored procedures analysed and ported as views plus application code (nothing is ported as a procedure): see `docs/SRC-4-STORED-PROCEDURES.md` | DONE |
 | DB-1 | Remove database logic listed in ADR 0003. V7: functions + one-side trigger. V8: audit triggers (app audit, X-Actor header). Left: exclusion constraints, kept on purpose | DONE (except exclusion constraints) |
-| SK-5 | Apply the session-day rule (BR-SESSION-1) in screenshot and replay capture | TODO |
+| SK-5 | Apply the session-day rule (BR-SESSION-1: Mexico City local time minus 6 hours) wherever a capture channel picks the match date | BR-SESSION-1 | a match played after midnight lands on Thursday | PARTLY DONE: the Discord bot uses it (`session_day`, the container clock is UTC); screenshot reader and replay capture still TODO |
 
 ### Side tournaments, player logos and open data items
 | ID | Task | Status |
