@@ -8,6 +8,7 @@ python spec/tools/er_diagram.py   # copy the output into the mermaid block below
 
 The lighter diagram in [SYSTEM-OVERVIEW.md](SYSTEM-OVERVIEW.md) shows only the main relationships. `audit_log` has no foreign keys on purpose: it records the primary key of any table as text.
 
+```mermaid
 erDiagram
     players ||--o{ player_aliases : "player_id"
     storage_providers ||--o{ assets : "provider_code"

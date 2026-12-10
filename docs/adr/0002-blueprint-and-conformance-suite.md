@@ -15,7 +15,7 @@ A written description is not enough to prove a rebuilt system behaves the same. 
 ## Alternatives considered
 - Cucumber-JVM next to the Java code: couples the tests to the stack we want to leave.
 - Contract tests only (Schemathesis / Dredd): catch shape drift but not business rules.
-- Moving business rules into the database (a function per use case): attractive, decide before a second implementation (see BLUEPRINT section 6).
+- Moving business rules into the database (a function per use case): attractive, but rejected by ADR 0003 (no logic in the database).
 
 ## Consequences
 - New behaviour starts as a failing scenario. Bugs get a scenario before the fix.

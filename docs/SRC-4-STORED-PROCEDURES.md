@@ -1,6 +1,6 @@
 # SRC-4: what happened to the 28 SQL Server stored procedures
 
-Source: [`legacy/sql/tournament_stored_procedures.sql`](../legacy/sql/tournament_stored_procedures.sql) (3,300 lines).
+Source: [`legacy/sql/tournament_stored_procedures.sql`](../legacy/sql/tournament_stored_procedures.sql) (3,334 lines).
 Rule (ADR 0003): nothing is ported as a procedure. Each one became a **view**, an **application endpoint** on top of a
 view, or was **dropped** because something we already have does the same.
 

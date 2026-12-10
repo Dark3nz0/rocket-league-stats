@@ -6,7 +6,7 @@ recorded once and every number (wins, goals, saves, roscas, mazapans, streaks, f
 by player or by team, for any week, quarter or year.
 
 **Status:** the foundation is merged and the real history is imported (SQLite, spreadsheets and the SQL Server backup
-reconciled into one database). Dashboards and automatic capture are next (see the [roadmap](docs/ROADMAP.md)).
+reconciled into one database). The Discord bot captures matches live. Dashboards and automatic capture from screenshots/replays are next (see the [roadmap](docs/ROADMAP.md)).
 
 ## What it keeps
 - Every match: date, mode, teams, score, final or not, screenshot, notes, "was ahead" flags (for mazapan)
@@ -91,4 +91,4 @@ Have a file from the previous system, a stored procedure or a toy version? Put i
 
 One task = one pull request; branch names like `feat/<task-id>-short-name`. Commits and PR titles use `type: Subject` (feat, fix, refactor, chore, perf, ci, ops, build, docs, style, revert, test; subject max 50 characters, imperative, capitalized, no period): [commit rules](docs/CONTRIBUTING-SETUP.md#3-commit-messages). The pull request template has the
 blueprint checklist: behaviour change means a scenario, API change means `python spec/tools/openapi.py export`,
-schema change means a new migration file. `V1` was edited in place while no shared database existed; it is now frozen, so every schema change from here is `V2__...`.
+schema change means a new migration file. `V1` was edited in place while no shared database existed; it is now frozen, so every schema change from here is a new file with the next number (see `db/migrations`).

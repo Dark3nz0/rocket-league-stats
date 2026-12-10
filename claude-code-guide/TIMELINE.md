@@ -14,7 +14,7 @@ timeline
     2026-12-08 : Pending decisions answered : Bots, records, podiums, data fixes, estimated dates (PR 13 to 17)
     2026-12-08 late : No logic in the DB, app audit, RFC 9457, soft delete, aliases, filters, screenshots config : Migrations V7 to V11 (PR 19 to 28)
     2026-12-09 : Tournament sheet, corrected SQL Server backup, tokens and roles, drafts before the photo : Discord bot design (PR 32 to 47)
-    2026-12-10 : Bot tests and auth-on suite in CI, bot i18n, bot refinements, one-command runbook script : Reusable playbook and templates (PR 48 to 52)
+    2026-12-10 : Bot tests and auth-on suite in CI, bot i18n, bot refinements, one-command runbook script : Reusable playbook and templates (PR 48 to 55)
 ```
 
 ## The conversation loop (repeated all along)
@@ -83,8 +83,11 @@ flowchart TD
 | 12-10 | "Refine `!ayuda`, send both teams in one line, mazapan from the score, `!ver` shows MVP and roscas" | help table (one command per line), `!equipos`, `!mz` without arguments, richer `!ver` | 49 |
 | 12-10 | "A script to start everything on Thursday, with start/stop/restart and what else is common" | `scripts/session.sh` with start, stop, restart, status, logs, doctor, update, backup, rebuild, reset-bot, open, autostart | 50, 51 |
 | 12-10 | "Can the guide be shared with another team? Split it" | `PLAYBOOK.md`, `templates/`, README as index (no skill yet) | 52 |
+| 12-10 | "Update the guide timeline; add a first-week walkthrough" | timeline refresh and playbook first-week table | 53 |
+| 12-10 | "Sweep the docs after the bot, CI and runbook work" | docs checked against code | 54 |
+| 12-10 | "Super rosca should ignore points" | V16: super rosca is decided by the score only (a match where goals, assists, saves and shots are all 0 still counts) | 55 |
 | 12-08 | "How are estimated dates managed?" (found a gap) | `datesEstimated` on names and logos, PUT endpoints, `/estimated-dates` worklist | 19 |
 
 ## What the numbers looked like at the end of the second week
-- 49 merged pull requests (numbers go to 52; some were closed unmerged), 16 Flyway migrations, 203 conformance scenarios (185 with auth off, 18 more that need auth on), 21 bot unit tests, about 1,320 matches loaded.
+- 52 merged pull requests (numbers go to 55; some were closed unmerged), 16 Flyway migrations, 203 conformance scenarios (185 with auth off, 18 more that need auth on), 21 bot unit tests, about 1,320 matches loaded.
 - Open on purpose: the screenshot reader (C-3, C-5), the frontend, a mobile page, missing legacy screenshot files (DQ-2), the Rocket League Stats API bridge (future).

@@ -1,4 +1,4 @@
-# Discord bot: command reference (proposal, C-6)
+# Discord bot: command reference (C-6)
 
 The bot listens in one private channel (`#💻-rl-capture`) and turns chat into the same capture drafts the API already has
 (see [API.md](../API.md), "Capture drafts"). Documentation is in English; **the commands themselves are Spanish**.
@@ -17,7 +17,7 @@ The bot keeps **one open match per channel**. A new photo or `!nuevo` while one 
 
 ## Who can use it
 
-An allow-list of Discord user ids in the bot's environment (git-ignored `.env`): `DISCORD_ALLOWED_USERS=<id>,<id>` (Developer Mode in Discord, right-click a user, Copy User ID). Today it holds the owner and Mayin. Users on the list may run every command (the bot uses the EDITOR token). Everybody else in the channel may only run the read commands (`!ver`, `!resumen`, `!previa`, `!finales`, `!historial`, `!duelo`, `!quienes`, `!partidos`, `!borradores`, `!ayuda`); the bot answers "read only" to a write command and sends the read-only token (VIEWER), so the API refuses writes even if the bot has a bug. Optionally a Discord role id (`DISCORD_ALLOWED_ROLE`) can be used instead of listing users. Every API call carries `X-Actor: discord:<user name>` so the audit log shows who entered what.
+An allow-list of Discord user ids in the bot's environment (git-ignored `.env`): `DISCORD_ALLOWED_USERS=<id>,<id>` (Developer Mode in Discord, right-click a user, Copy User ID). Today it holds the owner and Mayin. Users on the list may run every command (the bot uses the EDITOR token). Everybody else in the channel may only run the read commands (`!ver`, `!resumen`, `!previa`, `!finales`, `!historial`, `!duelo`, `!quienes`, `!partidos`, `!borradores`, `!ayuda`); the bot answers "read only" to a write command and sends the read-only token (VIEWER), so the API refuses writes even if the bot has a bug. Every API call carries `X-Actor: discord:<user name>` so the audit log shows who entered what.
 
 ## Commands
 
@@ -61,7 +61,7 @@ An allow-list of Discord user ids in the bot's environment (git-ignored `.env`):
 |---|---|
 | `!final` | Marks the open match as the final of the night. |
 | `!campeon "Terapia de choque"` | Name the winning team is crowned under (new champion or a name change). |
-| `!logo` / `!escena` | Attaches an image (sent in the same message) as the champion team's logo or scene. |
+| `!logo` / `!escena` | Not in v1 (the bot answers "unknown command"). Planned: attaches an image (sent in the same message) as the champion team's logo or scene. |
 
 ### Night roster (arrivals and departures)
 | Command | Purpose |
@@ -101,7 +101,7 @@ What the answers contain (same fields for `!previa`, `!finales A vs B` and `!his
 ### Queries and help
 | Command | Purpose |
 |---|---|
-| `!resumen` | Summary of the night: matches, scores, champion. |
+| `!resumen` | Summary of the night: matches, roscas, finals, champion, best and worst player. |
 | `!borradores` | Open matches (drafts) and their status. |
 | `!ayuda` | One command per line with a Spanish description (rows live in `HELP_ES` in `bot/rlbot/i18n.py`; a unit test keeps them in step with the command list). |
 

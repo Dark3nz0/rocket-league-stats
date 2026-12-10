@@ -16,7 +16,7 @@ local PostgreSQL 16 with a synthetic SQLite file (the real `rocket_ia.db` is not
 | S6 | `played_at TIMESTAMPTZ` from a date-only legacy string forces an arbitrary timezone and can shift the Thursday session date | `played_on DATE` (session date) + optional `played_at` |
 | S7 | `match_player_stats.id` surrogate key plus `UNIQUE(match_id, player_id)` | Composite PK `(match_id, player_id)` |
 | S8 | No non-negative CHECKs; no index on teams FKs | Added |
-| S9 | `app_users.role` single column blocks multi-role | `user_roles` join table (RBAC-ready, still dormant) |
+| S9 | `app_users.role` single column blocks multi-role | `user_roles` join table (V15 added the CAPTURER role; login by user is still not built) |
 | S10 | `pending_match_uploads` had no link to the match it produced and no legacy id | `resulting_match_id`, `legacy_sqlite_id` |
 | S11 | Streak/leaderboard source tables retired but no replacement shipped | Views `v_player_match_results`, `v_player_totals` |
 
@@ -27,11 +27,11 @@ local PostgreSQL 16 with a synthetic SQLite file (the real `rocket_ia.db` is not
 | R2 | Mazapan (led and lost) | Not derivable from the final score: `matches.blue_led / orange_led` (NULL = unknown) capture it; view `mazapan_side`, plus mirror `comeback_win` |
 | R3 | Weekly / quarterly / yearly tracking with differences | `week_start / quarter_start / year_start` in every result view; `v_player_period_stats`, `v_team_period_stats`, and `*_period_diff` with `*_delta` columns vs the previous active period |
 | R4 | Championship weekly streaks and counts | `v_player_championship_weekly`, `v_player_championship_streaks`; counts in `v_player_totals`, `v_team_totals` |
-| R5 | Teams with several names over time | `teams` (identity) + `team_names` with `valid_from / valid_to`; exclusion constraints stop overlaps; `team_name_on(team, date)` gives the name at match date |
+| R5 | Teams with several names over time | `teams` (identity) + `team_names` with `valid_from / valid_to`; exclusion constraints stop overlaps; the name at match date is resolved by application code (the `team_name_on` function was removed in V7) |
 | R6 | Several logos per team over time, at least LOGO + SCENE | `team_logos` + `logo_kinds` (LOGO, SCENE and the alternates LOGO_ALT, SCENE_ALT); period overlap blocked per kind; `v_team_logo_gaps` lists teams missing LOGO or SCENE |
 | R7 | Track changes | `audit_log` written by the application on every core-table write (before/after JSON, `changed_by` from header `X-Actor`, origin in `changed_from`); triggers removed in V8 |
 | R8 | Images not stored in DB; local / Drive now, S3 later | `assets` (provider + key) + `storage_providers`; `AssetStorage` implementations (LOCAL, URL, S3 stub), `AssetMigrationService` and `POST /admin/assets/migrate` move rows between providers |
-| R10 | Final ("la final final"), crowning, unnamed teams, finals-only stats, manual mazapan | `matches.is_final` (renamed from `is_championship`; cannot be a draw); `ChampionshipService` crowns on ingest; teams resolved by roster when unnamed; `team_label()`; `v_team_final_stats`, `v_player_final_stats`, `v_champions_incomplete`; CHECK that the winner's manual `*_led` flag is not false |
+| R10 | Final ("la final final"), crowning, unnamed teams, finals-only stats, manual mazapan | `matches.is_final` (renamed from `is_championship`; cannot be a draw); `ChampionshipService` crowns on ingest; teams resolved by roster when unnamed (labels built in application code since V7, `team_label()` removed); `v_team_final_stats`, `v_player_final_stats`, `v_champions_incomplete`; CHECK that the winner's manual `*_led` flag is not false |
 | R11 | Classic stats complete everywhere | points and shots were missing from several rollups, assists and shots from team rollups; added to player/team totals, periods (+delta), finals; leaderboard also returns averages and shooting % |
 | R12 | Bots as individuals outside teams | `players.is_bot`; roster view, labels, championship rosters, team stat sums ignore bots; `bots=` filter on rankings; ETL `--bot-re`; scenarios in `bots.feature` |
 | R13 | Rosca per player was misread as the player's own 0 goals | Corrected: a player gets a rosca or super rosca only when the whole team does (BR-METRICS-2, 2b); the views and scenarios were fixed |
@@ -40,7 +40,7 @@ local PostgreSQL 16 with a synthetic SQLite file (the real `rocket_ia.db` is not
 
 Kept on purpose (not 3NF violations): `side` per player row (a fact of that
 match). "One MVP per match" is NOT enforced yet because legacy data may contain ties; the
-ETL reports `MULTIPLE_MVP` and the constraint is a commented line to enable in V2.
+ETL reports `MULTIPLE_MVP` and the constraint is a commented line in V1 (not enabled; legacy data has matches with two MVPs).
 
 ## ETL (`migration/migrate_sqlite_to_pg.py`)
 
@@ -63,7 +63,7 @@ The real file has been profiled and loaded (see REAL-DATA-FINDINGS.md). The lega
 
 | # | Problem in blueprint | Fix |
 |---|---|---|
-| B1 | `@PreAuthorize` on a controller with auth disabled would deny every write (anonymous has no role) | URL-based rules in `SecurityConfig`: open when `app.auth.enabled=false`, VIEWER/EDITOR/ADMIN rules when true |
+| B1 | `@PreAuthorize` on a controller with auth disabled would deny every write (anonymous has no role) | URL-based rules in `SecurityConfig`: open when `app.auth.enabled=false`, VIEWER/CAPTURER/EDITOR/ADMIN rules when true |
 | B2 | Repositories, `MatchIngestionPort`, application class missing: project would not compile | Added; `mvn package` passes |
 | B3 | Lombok on entities, `jakarta.transaction.Transactional` | Plain Java; Spring `@Transactional` |
 | B4 | Entities mapped dropped columns (`winning_side`, string `mode`) | Re-mapped to V1 |
@@ -77,6 +77,6 @@ The real file has been profiled and loaded (see REAL-DATA-FINDINGS.md). The lega
 - Renamed squads are linked through former names (placeholder dates) and `migration/merge_teams.py` merges duplicate teams from the hint file; there is still no API to merge two teams (task A-14).
 - `blue_led / orange_led` are unknown (NULL) for all legacy matches, so historic mazapans cannot be computed.
 - S3 provider is a stub; Drive "view" links cannot be copied to LOCAL (direct-download links can).
-- The conformance suite and OpenAPI check were run locally against the reference implementation (203 scenarios green, auth on). The GitHub workflow runs them on every PR and passes; making it a required check is task BP-2. No unit tests (Testcontainers needs Docker).
+- The conformance suite and OpenAPI check were run locally against the reference implementation (203 scenarios green with auth off and on). The GitHub workflow runs them (auth off and on) plus the bot unit tests on every PR, and both jobs are required checks (ruleset `require-conformance`, BP-2). There are no backend unit tests; the conformance suite replaced Testcontainers (A-2).
 - Docker compose was verified on macOS with Colima (db, backup and backend start; conformance green).
-- `JWT` login is a stub (httpBasic placeholder when auth is enabled).
+- `JWT` login is a stub (httpBasic placeholder when auth is enabled); the shared service, read-only and capture tokens work (C-8, C-14).

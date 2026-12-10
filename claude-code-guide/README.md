@@ -22,7 +22,7 @@ requests, written mostly through conversation.
 ## What this project shows
 - Files as memory: `docs/TASKS.md`, `docs/BLUEPRINT.md`, ADRs and a questions list carried decisions across sessions.
 - Frozen contracts and a conformance suite, so the implementation could change without breaking anything.
-- A normal pull-request workflow with a required CI check, enforced by a repository ruleset even for Claude.
+- A normal pull-request workflow with required CI checks, enforced by a repository ruleset even for Claude.
 - Real data as the test: every number in the docs was recounted against the database.
 - A runbook script (`scripts/session.sh`) so the weekly routine does not need a Claude session.
 

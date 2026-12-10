@@ -45,5 +45,5 @@ repository and the terminal, which is also why it is easy to reproduce.
 ## Repository tooling that supports Claude
 - `docs/TASKS.md` is the single task list; `docs/BLUEPRINT.md` holds business rules with ids.
 - `conformance/` (behave) and `spec/tools/openapi.py` give a pass or fail signal after every change.
-- A CI workflow runs conformance on every PR; a repository ruleset requires it on `main`.
+- A CI workflow runs two jobs on every PR (`conformance`, with auth off and on, and `bot-tests`); the `require-conformance` ruleset requires both on `main`, and `pull-request-rule` requires pull requests.
 - `.github/pull_request_template.md` and the commit conventions keep PRs uniform.
