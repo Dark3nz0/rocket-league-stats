@@ -42,7 +42,7 @@ flowchart TD
     E --> R[Real data: backup gap, skills, records, logos]
     R --> T[Tournaments and player logos]
     T --> D1[Docs checked against the database]
-    D1 --> V[Schema V2 to V15: bot names, podiums, estimated dates, no DB logic, app audit, soft delete, aliases, drafts, roles]
+    D1 --> V[Schema V2 to V16: bot names, podiums, estimated dates, no DB logic, app audit, soft delete, aliases, drafts, roles]
     V --> F[Data fixes and decisions DQ-1 to DQ-4]
     F --> B[Discord bot v1, roles and tokens, bot tests in CI]
     B --> G[Runbook script and the reusable playbook]
@@ -86,5 +86,5 @@ flowchart TD
 | 12-08 | "How are estimated dates managed?" (found a gap) | `datesEstimated` on names and logos, PUT endpoints, `/estimated-dates` worklist | 19 |
 
 ## What the numbers looked like at the end of the second week
-- 49 merged pull requests (numbers go to 52; some were closed unmerged), 15 Flyway migrations, 202 conformance scenarios (184 with auth off, 18 more that need auth on), 21 bot unit tests, about 1,320 matches loaded.
+- 49 merged pull requests (numbers go to 52; some were closed unmerged), 16 Flyway migrations, 203 conformance scenarios (185 with auth off, 18 more that need auth on), 21 bot unit tests, about 1,320 matches loaded.
 - Open on purpose: the screenshot reader (C-3, C-5), the frontend, a mobile page, missing legacy screenshot files (DQ-2), the Rocket League Stats API bridge (future).

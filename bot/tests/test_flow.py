@@ -107,6 +107,8 @@ class Flow(unittest.TestCase):
         out = bot.handle(5, 1, "m", "!ver")[0]
         for needle in ("MVP: Krane", "Rosca: azul", "Super rosca: azul", "Mazapan: azul iba ganando"):
             self.assertIn(needle, out)
+        bot.handle(5, 1, "m", "!puntos Hugo 150")                          # points do not count for super rosca
+        self.assertIn("Super rosca: azul", bot.handle(5, 1, "m", "!ver")[0])
         bot.handle(5, 1, "m", "!goles Hugo 1")
         self.assertNotIn("Super rosca", bot.handle(5, 1, "m", "!ver")[0])
 

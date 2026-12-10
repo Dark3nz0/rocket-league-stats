@@ -23,7 +23,7 @@ local PostgreSQL 16 with a synthetic SQLite file (the real `rocket_ia.db` is not
 ### Additions from the tracking requirements
 | # | Requirement | How it is modelled |
 |---|---|---|
-| R1 | Rosca / donut = team ends with 0 goals; super rosca = every stat 0 on the end screen | Both derived in views (`rosca_side`, `super_rosca`). The per-player `rosca` column was removed (it was a derivation). Legacy `points = 0` meaning is reported by the ETL as `ROSCA_DEFINITION_DIFF` |
+| R1 | Rosca / donut = team ends with 0 goals; super rosca = goals, assists, saves and shots all 0 on the end screen (points do not count since V16) | Both derived in views (`rosca_side`, `super_rosca`). The per-player `rosca` column was removed (it was a derivation). Legacy `points = 0` meaning is reported by the ETL as `ROSCA_DEFINITION_DIFF` |
 | R2 | Mazapan (led and lost) | Not derivable from the final score: `matches.blue_led / orange_led` (NULL = unknown) capture it; view `mazapan_side`, plus mirror `comeback_win` |
 | R3 | Weekly / quarterly / yearly tracking with differences | `week_start / quarter_start / year_start` in every result view; `v_player_period_stats`, `v_team_period_stats`, and `*_period_diff` with `*_delta` columns vs the previous active period |
 | R4 | Championship weekly streaks and counts | `v_player_championship_weekly`, `v_player_championship_streaks`; counts in `v_player_totals`, `v_team_totals` |
@@ -77,6 +77,6 @@ The real file has been profiled and loaded (see REAL-DATA-FINDINGS.md). The lega
 - Renamed squads are linked through former names (placeholder dates) and `migration/merge_teams.py` merges duplicate teams from the hint file; there is still no API to merge two teams (task A-14).
 - `blue_led / orange_led` are unknown (NULL) for all legacy matches, so historic mazapans cannot be computed.
 - S3 provider is a stub; Drive "view" links cannot be copied to LOCAL (direct-download links can).
-- The conformance suite and OpenAPI check were run locally against the reference implementation (202 scenarios green, auth on). The GitHub workflow runs them on every PR and passes; making it a required check is task BP-2. No unit tests (Testcontainers needs Docker).
+- The conformance suite and OpenAPI check were run locally against the reference implementation (203 scenarios green, auth on). The GitHub workflow runs them on every PR and passes; making it a required check is task BP-2. No unit tests (Testcontainers needs Docker).
 - Docker compose was verified on macOS with Colima (db, backup and backend start; conformance green).
 - `JWT` login is a stub (httpBasic placeholder when auth is enabled).

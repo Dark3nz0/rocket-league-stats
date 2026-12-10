@@ -148,7 +148,7 @@ def render(p):
             name = t("side_blue" if side == "BLUE" else "side_orange")
             if goals == 0:
                 lines.append(t("render_rosca", side=name))
-                if mine and all(not any(x[k] for k in ("goals", "assists", "saves", "shots", "points")) for x in mine):
+                if mine and all(not any(x[k] for k in ("goals", "assists", "saves", "shots")) for x in mine):
                     lines.append(t("render_super", side=name))
         if p.get("blueLed") and p.get("orangeLed") and b != o:
             lines.append(t("render_mz", side=t("side_blue" if b < o else "side_orange")))
