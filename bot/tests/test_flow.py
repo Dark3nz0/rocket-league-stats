@@ -75,16 +75,50 @@ class Flow(unittest.TestCase):
         bot.handle(5, 1, "m", "!azul Hugo")
         bot.handle(5, 1, "m", "!naranja Krane")
         bot.handle(5, 1, "m", "!marcador 1-2")
-        self.assertIn("iba ganando", bot.handle(5, 1, "m", "!mz azul")[0])
+        self.assertIn("iba ganando", bot.handle(5, 1, "m", "!mz")[0])
         bot.handle(5, 1, "m", "!ok")
         b = api.drafts[1]["payload"]
         self.assertTrue(b["blueLed"] and b["orangeLed"])
 
-    def test_mz_on_the_winner_is_refused(self):
+    def test_mz_is_inferred_from_the_score_and_takes_no_arguments(self):
         bot, _ = make()
         bot.handle(5, 1, "m", "!nuevo"); bot.handle(5, 1, "m", "!azul Hugo"); bot.handle(5, 1, "m", "!naranja Krane")
-        bot.handle(5, 1, "m", "!marcador 3-0")
-        self.assertIn("gano", bot.handle(5, 1, "m", "!mz azul")[0])
+        self.assertIn("marcador", bot.handle(5, 1, "m", "!mz")[0])          # no score yet
+        bot.handle(5, 1, "m", "!marcador 2-3")
+        self.assertIn("No entendi", bot.handle(5, 1, "m", "!mz azul")[0])    # no side or team name accepted
+        self.assertIn("azul iba ganando", bot.handle(5, 1, "m", "!mz")[0])   # blue lost 2-3
+        bot.handle(5, 1, "m", "!marcador 3-3")
+        self.assertIn("marcador", bot.handle(5, 1, "m", "!mz")[0])          # a draw has no mazapan
+
+    def test_equipos_sets_both_sides_in_one_line(self):
+        bot, api = make()
+        out = bot.handle(5, 1, "m", "!equipos azul Los Betozz vs naranja Krane Mayin")
+        self.assertIn("Azul: Los Betozz", out[0]); self.assertIn("Naranja: Krane, Mayin", out[0])
+        p = api.drafts[1]["payload"]
+        self.assertEqual("Los Betozz", p["blueTeamName"])
+        sides = {x["playerName"]: x["side"] for x in p["players"]}
+        self.assertEqual({"Hugo": "BLUE", "Pepe": "BLUE", "Krane": "ORANGE", "Mayin": "ORANGE"}, sides)
+        self.assertIn("No entendi", bot.handle(5, 1, "m", "!equipos azul Hugo vs azul Krane")[0])
+
+    def test_ver_reports_mvp_rosca_super_rosca_and_mazapan(self):
+        bot, _ = make()
+        bot.handle(5, 1, "m", "!nuevo"); bot.handle(5, 1, "m", "!azul Hugo"); bot.handle(5, 1, "m", "!naranja Krane")
+        bot.handle(5, 1, "m", "!marcador 0-2"); bot.handle(5, 1, "m", "!mvp Krane"); bot.handle(5, 1, "m", "!mz")
+        out = bot.handle(5, 1, "m", "!ver")[0]
+        for needle in ("MVP: Krane", "Rosca: azul", "Super rosca: azul", "Mazapan: azul iba ganando"):
+            self.assertIn(needle, out)
+        bot.handle(5, 1, "m", "!goles Hugo 1")
+        self.assertNotIn("Super rosca", bot.handle(5, 1, "m", "!ver")[0])
+
+    def test_ayuda_is_one_command_per_line_with_description(self):
+        bot, _ = make()
+        msgs = bot.handle(5, 2, "x", "!ayuda")
+        self.assertTrue(all(len(m) < 2000 for m in msgs))
+        lines = "\n".join(msgs).splitlines()
+        self.assertIn("`!equipos azul Los Betozz vs naranja Krane Mayin` - Los dos lados en una linea: color y luego nombre de equipo o jugadores.", lines)
+        from rlbot.commands import READ, WRITE
+        listed = {l.split("`")[1].split()[0][1:] for l in lines if l.startswith("`!")}
+        self.assertEqual(WRITE | READ, listed)
 
     def test_ok_without_score_says_what_is_missing(self):
         bot, _ = make()

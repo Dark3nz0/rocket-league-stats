@@ -8,8 +8,8 @@ Prefix: `!`. Status: implemented in `bot/` (v1). Not yet in v1: `!logo` and `!es
 
 Order does not matter, and everything typed before the photo belongs to the same match:
 
-1. `!azul Hugo Pp Fabri` and `!naranja Krane Mayin` (or `!equipo azul Los Betozz`). The bot asks the API who that roster is (`GET /teams/resolve`) and answers "that is Los Betozz" when the team has a name.
-2. Optional facts while playing: some stats, `!mz azul`, `!extra`. The bot creates the draft on the first of these (`POST /matches/drafts`, `externalRef` = channel + start time) and updates it with partial updates (`PATCH`), so a bot restart loses nothing.
+1. `!azul Hugo Pp Fabri` and `!naranja Krane Mayin` (or `!equipo azul Los Betozz` or `!equipos ...`). The bot asks the API who that roster is (`GET /teams/resolve`) and answers "that is Los Betozz" when the team has a name.
+2. Optional facts while playing: some stats, `!mz`, `!extra`. The bot creates the draft on the first of these (`POST /matches/drafts`, `externalRef` = channel + start time) and updates it with partial updates (`PATCH`), so a bot restart loses nothing.
 3. The end-of-match photo, posted in the channel. The bot attaches it to the open draft (`POST /matches/drafts/{id}/image`). What was typed wins over what a reader reads; the reader only fills the gaps.
 4. `!ver` to check, fixes with the stat commands, then `!ok`.
 
@@ -26,7 +26,7 @@ An allow-list of Discord user ids in the bot's environment (git-ignored `.env`):
 |---|---|
 | (photo, no command) | Attaches the image to the open match, or opens one. With a reader configured, fills in what it can read. |
 | `!nuevo` | Opens an empty match, to type everything by hand. |
-| `!ver` | Shows the open match: sides, score, players, flags and what is still missing. |
+| `!ver` | Shows the open match: sides, score, players, MVP, rosca, super rosca, mazapan (when present) and what is still missing. |
 | `!ok` | Confirms and saves the match. |
 | `!cancelar` | Discards the open match. |
 | `!deshacer` | Soft-deletes the last match this user saved tonight. |
@@ -38,11 +38,12 @@ An allow-list of Discord user ids in the bot's environment (git-ignored `.env`):
 |---|---|
 | `!azul Hugo Pp Fabri` / `!naranja Krane Mayin` | Players of each side. Mode (2V2/3V3/4V4) comes from the bigger side. The bot looks up whether that roster is a team with a name. |
 | `!equipo azul Los Betozz` | Names a side by its team name instead of listing players (the roster is taken from the team). Only for teams that have a name. |
+| `!equipos azul Los Betozz vs naranja Krane Mayin` | Both sides in one line: colour, then a team name or players, `vs`, colour, then the other. |
 | `!marcador 3-2` | Goals, blue-orange. |
 | `!ganador azul` | Shortcut when only the winner is known. |
 | `!modo 3v3` | Forces the mode when the sides are uneven. |
 | `!extra` | Overtime. |
-| `!mz azul` / `!mz Los Betozz` | Mazapan: that team (side or team name) was ahead at some point and lost. Not typing `!mz` means the match was **not** a mazapan: the bot saves it with the winner as "led" and the loser as "never led" (`blueLed` / `orangeLed`). |
+| `!mz` | Mazapan. Takes no arguments: the team that lost was ahead at some point (inferred from the score, so type `!marcador` first; a draw has no mazapan). Not typing it means the match was not a mazapan. |
 | `!nota <text>` | Free-text note on the match. |
 
 ### Player stats
@@ -102,7 +103,7 @@ What the answers contain (same fields for `!previa`, `!finales A vs B` and `!his
 |---|---|
 | `!resumen` | Summary of the night: matches, scores, champion. |
 | `!borradores` | Open matches (drafts) and their status. |
-| `!ayuda` | Lists the commands. |
+| `!ayuda` | One command per line with a Spanish description (rows live in `HELP_ES` in `bot/rlbot/i18n.py`; a unit test keeps them in step with the command list). |
 
 ## Derived, never typed
 Winner and draws, rosca and super rosca (team and player level), records and streaks.

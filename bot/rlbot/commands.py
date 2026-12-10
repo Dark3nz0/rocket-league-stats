@@ -10,7 +10,7 @@ from . import state as S
 from .api import ApiError
 from .i18n import t
 
-WRITE = {"nuevo", "azul", "naranja", "equipo", "marcador", "ganador", "modo", "extra", "mz", "nota", "stats", "goles", "asist",
+WRITE = {"nuevo", "azul", "naranja", "equipo", "equipos", "marcador", "ganador", "modo", "extra", "mz", "nota", "stats", "goles", "asist",
          "salv", "tiros", "puntos", "autogol", "mvp", "bot", "quitar", "final", "campeon", "ok", "cancelar", "deshacer",
          "borrar", "aqui", "seva", "invitado", "fecha"}
 READ = {"ver", "quienes", "partidos", "borradores", "resumen", "previa", "finales", "historial", "duelo", "ayuda"}
@@ -169,6 +169,54 @@ class Bot:
         self.edit(ch, actor, fn)
         return [t("team_line", name=r["name"], players=", ".join(r.get("players") or []))]
 
+    def _team_part(self, words):
+        """(team name or None, players, resolve answer) for 'a team name' or 'some players'."""
+        text = " ".join(words)
+        try:
+            r = self.api.get("/teams/resolve", name=text)
+            if r.get("players"):
+                return r.get("name") or text, r["players"], r
+        except ApiError as e:
+            if e.status != 404:
+                raise
+        names = [S.canon(w) for w in words]
+        try:
+            r = self.api.get("/teams/resolve", players=",".join(names))
+        except ApiError as e:
+            if e.status != 404:
+                raise
+            r = {"known": False, "unknownPlayer": True}
+        return (r.get("name") if r.get("hasName") else None), names, r
+
+    def c_equipos(self, ch, actor, args, text):
+        left, right = self.pair(args)
+        parts = []
+        for words in (left, right):
+            side = S.side_of(words[0])
+            name, players, r = self._team_part(words[1:])
+            if not players:
+                raise ValueError
+            parts.append((side, name, players, r))
+        if parts[0][0] == parts[1][0]:
+            raise ValueError
+
+        def fn(p):
+            for side, name, players, r in parts:
+                p = S.set_side(p, side, players)
+                p = dict(p)
+                key = "blueTeamName" if side == "BLUE" else "orangeTeamName"
+                if name:
+                    p[key] = name
+                else:
+                    p.pop(key, None)
+            return p
+        self.edit(ch, actor, fn)
+        out = []
+        for side, name, players, r in parts:
+            extra = t("team_named", name=name) if name else (t("team_unnamed") if r.get("known") else (t("team_new_player") if r.get("unknownPlayer") else t("team_never")))
+            out.append(t("teams_line", side=t("Side_blue" if side == "BLUE" else "Side_orange"), label=name or ", ".join(players), extra="" if name else extra))
+        return ["\n".join(out)]
+
     def c_marcador(self, ch, actor, args, text):
         b, o = args[0].replace(":", "-").split("-")
         self.edit(ch, actor, lambda p: {**p, "blueScore": int(b), "orangeScore": int(o)})
@@ -177,7 +225,6 @@ class Bot:
     def c_ganador(self, ch, actor, args, text):
         side = S.side_of(args[0])
         def fn(p):
-            t = S.totals(p)
             b, o = p.get("blueScore"), p.get("orangeScore")
             if b is None or o is None:
                 b, o = (1, 0) if side == "BLUE" else (0, 1)
@@ -199,22 +246,17 @@ class Bot:
         return [t("overtime_set")]
 
     def c_mz(self, ch, actor, args, text):
-        who = " ".join(args)
+        if args:
+            raise ValueError
         did, p = self.draft(ch, actor)
-        if args and args[0].lower() in S.SIDES:
-            side = S.side_of(args[0])
-        else:
-            r = self.resolve(args)
-            names = {x.lower() for x in (r.get("players") or [])}
-            mine = {s for s in ("BLUE", "ORANGE") if names and names <= {x["playerName"].lower() for x in p["players"] if x["side"] == s}}
-            if len(mine) != 1:
-                raise S.StateError(t("mz_side_unknown"))
-            side = mine.pop()
         b, o = p.get("blueScore"), p.get("orangeScore")
-        if b is not None and o is not None and ((b > o) if side == "BLUE" else (o > b)):
-            raise S.StateError(t("mz_winner"))
+        if b is None and o is None:
+            tot = S.totals(p)
+            b, o = (tot["BLUE"], tot["ORANGE"]) if tot["BLUE"] or tot["ORANGE"] else (None, None)
+        if b is None or o is None or b == o:
+            raise S.StateError(t("mz_need_score"))
         self.put(did, actor, {**p, "blueLed": True, "orangeLed": True})
-        return [t("mz_set", side=t("side_blue" if side == "BLUE" else "side_orange"))]
+        return [t("mz_set", side=t("side_blue" if b < o else "side_orange"))]
 
     def c_nota(self, ch, actor, args, text):
         self.edit(ch, actor, lambda p: {**p, "notes": " ".join(args)})
@@ -341,7 +383,7 @@ class Bot:
 
     # ---- read commands ----
     def c_ayuda(self, ch, actor, args, text):
-        return [t("help")]
+        return i18n.help_messages()
 
     def c_ver(self, ch, actor, args, text):
         did, p = self.draft(ch, actor)
