@@ -51,3 +51,24 @@ def combine(drafts: list[dict], weights: list[float]) -> dict:
         top["mvp"] = True
     mode = {2: "2V2", 3: "3V3", 4: "4V4"}.get(max(bysize.values()))
     return {"mode": mode, "blueScore": goals["BLUE"], "orangeScore": goals["ORANGE"], "winner": winner, "players": players}
+
+
+def fill_unread(base: dict, others: list[dict]) -> int:
+    """C-17: cells the base engine never saw (`unread`) take the reading of another engine that did see them, in the given order.
+    Only unread cells change; a cell the base engine read is never overridden. Returns how many cells were filled."""
+    filled = 0
+    for row in base.get("players", []):
+        un = row.get("unread") or {}
+        if not un:
+            continue
+        key = (row["side"].upper(), fold(row["playerName"]))
+        for other in others:
+            match = next((r for r in other.get("players", []) if (r["side"].upper(), fold(r["playerName"])) == key), None)
+            if not match:
+                continue
+            for col in list(un):
+                if col not in (match.get("unread") or {}):
+                    row[col] = match[col]
+                    del un[col]
+                    filled += 1
+    return filled

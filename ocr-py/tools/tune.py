@@ -51,12 +51,23 @@ def load_boxes(cache, p):
     return [TextBox(**b) for b in json.load(open(f))] if os.path.exists(f) else None
 
 
-def run(engine, truth, cache, photos, ctx, reread=None):
+def run(engine, truth, cache, photos, ctx, reread=None, digits=None):
     ens = engine.startswith("ensemble:")
+    fill = engine.startswith("fill:")
     tot = ok = full = n = nothing = 0
     probs = collections.Counter(); per = {}
     for p in photos:
-        if ens:
+        if fill:
+            from ocr_engine.ensemble import fill_unread
+            names_ = engine.split(":")[1].split(",")
+            ds = []
+            for n_ in names_:
+                bx = load_boxes(os.path.join(HERE, "..", ".cache", n_), p)
+                ds.append(P.parse(bx, ctx) if bx else {})
+            d = ds[0]
+            if d:
+                fill_unread(d, ds[1:])
+        elif ens:
             from ocr_engine.ensemble import combine
             names_ = engine.split(":")[1].split(",")
             ds = []
@@ -68,6 +79,9 @@ def run(engine, truth, cache, photos, ctx, reread=None):
             boxes = load_boxes(cache, p)
             if boxes is None: continue
             d = P.parse(boxes, ctx)
+            if digits and d:
+                from ocr_engine.digits import verify
+                verify(d, os.path.join(ROOT, 'legacy/data/screenshots', p), digits)
             if reread and d:
                 reread[0](d, os.path.join(ROOT, 'legacy/data/screenshots', p), reread[1])
         o, t, bad = compare(d, truth[p])
@@ -84,24 +98,29 @@ def main():
     ap.add_argument("--show", type=int, default=0, help="print mismatches of the first N failing HOLDOUT photos")
     ap.add_argument("--subset-of", help="score only photos cached under this other cache dir (compare variants on the same photos)")
     ap.add_argument("--reread", action="store_true", help="second read of unread cells from image crops (needs the engine's own virtualenv python)")
+    ap.add_argument("--digits", action="store_true", help="second opinion on every cell from the trained digit model (models/digits.onnx)")
     ap.add_argument("--no-learn", action="store_true", help="do not use known names/bots from the truth")
     a = ap.parse_args()
     truth = load_truth(a.truth)
     dev, hold = split(list(truth))
     names, bots = learn(truth, dev)
-    cache = os.path.join(HERE, "..", ".cache", a.engine.split(":")[-1] if not a.engine.startswith("ensemble:") else "paddleocr")
+    cache = os.path.join(HERE, "..", ".cache", a.engine.split(":")[-1] if not a.engine.startswith(("ensemble:", "fill:")) else "paddleocr")
     ctx = P.Context() if a.no_learn else P.Context(known_names=list(names), bot_names=bots, human_names={n for n in names if n not in bots}, noise=learn_noise(cache, dev, names))
     print(f"learned: {len(names)} names, {len(bots)} bots, {len(ctx.noise)} noise texts")
     if a.subset_of:
         have = {f[:-5] for f in os.listdir(os.path.join(HERE, "..", ".cache", a.subset_of))}
         dev = [p for p in dev if p in have]; hold = [p for p in hold if p in have]
     rr = None
+    dg = None
+    if a.digits:
+        from ocr_engine.digits import DigitReader
+        dg = DigitReader()
     if a.reread:
         from ocr_engine.engines.registry import get_engine
         from ocr_engine.reread import reread as second_look
         rr = (second_look, get_engine(a.engine))
     for label, photos in (("dev", dev), ("holdout", hold)):
-        r = run(a.engine, truth, cache, photos, ctx, rr)
+        r = run(a.engine, truth, cache, photos, ctx, rr, dg)
         print(f"{a.engine:9s} {label:7s} photos {r['photos']:3d}  fully correct {r['full']:3d} ({100*r['full']/max(r['photos'],1):.0f}%)  "
               f"cells {r['cells']}/{r['total']} = {100*r['cells']/max(r['total'],1):.1f}%  nothing read {r['nothing']}")
         if label == "holdout":

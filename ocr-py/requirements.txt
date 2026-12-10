@@ -2,4 +2,6 @@
 # paddleocr:  paddlepaddle paddleocr
 # rapidocr:   rapidocr_onnxruntime
 # easyocr:    easyocr   (installs PyTorch)
+# digit model (second opinion on every cell): onnxruntime (included below)
 opencv-python-headless
+onnxruntime
