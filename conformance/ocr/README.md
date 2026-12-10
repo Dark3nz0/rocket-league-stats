@@ -25,6 +25,6 @@ A small set of real screenshots with the answer written by a person, so the read
 The match-level columns repeat on every row of the same photo. Write every row of both teams, bots included.
 
 ## How it will be scored
-Each photo is run through the real reader and compared with its rows: mode, both scores, number of rows, the side and name of
+Run it with `scripts/ocr_eval.py` (aliases in the git-ignored `legacy/data/ocr_aliases.csv`, columns `alias,canonical`). Each photo is run through the real reader and compared with its rows: mode, both scores, number of rows, the side and name of
 every row (after aliases), every one of the five numbers, MVP and bot flag. Reported as: photos fully correct, cell accuracy,
 and a list of every mismatch, plus the token cost of the run. Run again after every prompt or model change to see if it got better.
