@@ -40,7 +40,7 @@ PUT /api/v1/tournaments/12
 
 `POST/PUT /api/v1/tournaments` take `name`, `formats`, `challongeUrl` (https on challonge.com or a subdomain), `bracketType` (`SINGLE_ELIMINATION`, `DOUBLE_ELIMINATION`, `ROUND_ROBIN`, `SWISS`, `FREE_FOR_ALL`, `OTHER`), `summary` (what happened), `organizer`, `rules`, `heldOn` and one logo, sent as `logoUrl` or as `logoAssetId` from `POST /assets` (not both). The logo does not change over time. PUT replaces the whole tournament: resend the logo and other fields you want to keep.
 
-## Capture drafts (chat bots, mobile page)
+## Capture drafts (chat bots, the web app capture area)
 
 1. `POST /api/v1/matches/screenshot?source=DISCORD&externalRef=discord:<message id>` (multipart `file`, header `X-Actor: discord:<user id>`). Uploading the same `externalRef` twice returns the first draft with `duplicate: true`.
 2. Read `draft` in the answer (filled only when a reader engine is configured), show it to the people, then `PUT /api/v1/matches/drafts/{draftId}` with the corrected match body.
@@ -52,7 +52,7 @@ Insight for the bot: `GET /api/v1/teams/resolve?players=Hugo,Pp,Fabri` (comma se
 
 Engines are configured, never coded in: `APP_SCREENSHOT_MODE=READ_AND_STORE`, `APP_SCREENSHOT_READER=CLAUDE_VISION,NONE`, `ANTHROPIC_API_KEY`.
 
-## Service token (bot and phone page)
+## Service token (bot and web app)
 With `APP_AUTH_ENABLED=true`, a client that sends `Authorization: Bearer <APP_SERVICE_TOKEN>` is the service user with the EDITOR role: it can read and write (including capture drafts) but not call `/api/v1/admin/**`. Basic auth keeps working next to it. Without the header, or with a wrong token, the answer is 401.
 
 ## Roles and tokens
