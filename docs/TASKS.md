@@ -178,7 +178,7 @@ Trail added now: every non-GET request (and any error) is logged on logger `acce
 | SK-3 | Radar chart and player card in the web UI | TODO (after F-1) |
 | SK-4 | Capture match duration to derive "Que siga la fiesta" | TODO |
 | SRC-1 | Restore and analyse the SQL Server backup; save its stored procedures under `legacy/sql` | DONE |
-| SRC-2 | Import team logos from the Drive folder (`import_team_logos.py`) | DONE (173 files) |
+| SRC-2 | Import team logos from the Drive folder (`import_team_logos.py`) | DONE (173 files; 175 logo rows today, two added by hand later) |
 | SRC-3 | Reconcile the SQL Server rows with SQLite and import the missing matches and session | DONE (`import_sqlserver_gap.py`) |
 | SRC-4 | The 28 SQL Server stored procedures analysed and ported as views plus application code (nothing is ported as a procedure): see `docs/SRC-4-STORED-PROCEDURES.md` | DONE |
 | DB-1 | Remove database logic listed in ADR 0003. V7: functions + one-side trigger. V8: audit triggers (app audit, X-Actor header). Left: exclusion constraints, kept on purpose | DONE (except exclusion constraints) |
