@@ -9,7 +9,7 @@ Prefix: `!`. Status: implemented in `bot/` (v1). Not yet in v1: `!logo` and `!es
 Order does not matter, and everything typed before the photo belongs to the same match:
 
 1. `!azul Hugo Pp Fabri` and `!naranja Krane Mayin` (or `!equipo azul Los Betozz` or `!equipos ...`). The bot asks the API who that roster is (`GET /teams/resolve`) and answers "that is Los Betozz" when the team has a name.
-2. Optional facts while playing: some stats, `!mz azul`, `!extra`. The bot creates the draft on the first of these (`POST /matches/drafts`, `externalRef` = channel + start time) and updates it with partial updates (`PATCH`), so a bot restart loses nothing.
+2. Optional facts while playing: some stats, `!mz`, `!extra`. The bot creates the draft on the first of these (`POST /matches/drafts`, `externalRef` = channel + start time) and updates it with partial updates (`PATCH`), so a bot restart loses nothing.
 3. The end-of-match photo, posted in the channel. The bot attaches it to the open draft (`POST /matches/drafts/{id}/image`). What was typed wins over what a reader reads; the reader only fills the gaps.
 4. `!ver` to check, fixes with the stat commands, then `!ok`.
 
