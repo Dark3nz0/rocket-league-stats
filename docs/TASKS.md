@@ -20,7 +20,7 @@ Status legend: DONE = already in the repo (scaffold PR), TODO = open, ASK = bloc
 
 | ID | Task | Deps | AC | Status |
 |---|---|---|---|---|
-| BP-1 | Shared migrations folder, OpenAPI export + drift check, conformance suite (now 184 scenarios), CI workflow | - | suite green locally on the reference implementation | DONE |
+| BP-1 | Shared migrations folder, OpenAPI export + drift check, conformance suite (now 202 scenarios), CI workflow | - | suite green locally on the reference implementation | DONE |
 | BP-2 | `.github/workflows/conformance.yml` as a required check | P0-6 | red when a scenario or the contract breaks | DONE (ruleset `require-conformance`) |
 | BP-3 | Close the "Gap" lines in BLUEPRINT.md with scenarios (pagination, ingestion source, asset migrate with a writable provider). One final per date is done | - | no Gap left | PARTIAL |
 | BP-4 | Typed response schemas for `/stats/*` (A-16), then regenerate `openapi.json` | A-16 | no generic objects in the contract | TODO |
@@ -28,7 +28,7 @@ Status legend: DONE = already in the repo (scaffold PR), TODO = open, ASK = bloc
 | BP-6 | Rename env vars to implementation-neutral names (`DB_URL`...) with the old ones as aliases | - | compose and docs updated | TODO |
 | BP-7 | Second reference implementation spike (FastAPI or .NET minimal) that passes the suite, to prove portability | BP-3 | suite green against it in CI | TODO |
 | BP-8 | Frontend client generated from `spec/openapi.json` (no imports from backend code) | F-1 | | TODO |
-| BP-9 | Run the suite against auth enabled (`API_TOKEN`) once login exists | L-2 | | DONE: all 184 scenarios pass with auth on and `APP_ADMIN_TOKEN` |
+| BP-9 | Run the suite against auth enabled (`API_TOKEN`) once login exists | L-2 | | DONE: all 202 scenarios pass with auth on (`auth.feature` checks the roles); CI runs the suite with auth off and on and `APP_ADMIN_TOKEN` |
 | BP-10 | Conformance against a throwaway stack: `docker-compose.test.yml` (in-memory database, port 18080) and `conformance/run_isolated.sh`, so local runs stop writing test rows into the real database | BP-1 | live database unchanged after a full run | DONE |
 
 ## 2. Phase 1 - Data migration (backend MVP)
@@ -113,6 +113,8 @@ Trail added now: every non-GET request (and any error) is logged on logger `acce
 | C-12 | `GET /teams/resolve?players=...`: which team (and name) a roster is | A-1 | DONE |
 | C-13 | `GET /stats/matchup?blue=...&orange=...`: record, win chance, rosca / super rosca / mazapan chances, blue and orange counts, streaks, form (the `!previa` command) | C-12 | DONE (also `GET /stats/teams/{id}/profile`; bounds `date`, `from`, `to`, `finalsOnly`) |
 | L-8 | Future: Rocket League Stats API bridge (PC-side program on TCP 49123: last `UpdateState` plus `GoalScored` / `StatfeedEvent` on `MatchEnded` become one `POST /matches`; needs ingestion source `STATS_API`, an extras table and a lookup by platform id). Findings and field mapping: [integrations/ROCKET-LEAGUE-STATS-API.md](integrations/ROCKET-LEAGUE-STATS-API.md) | C-11 | LATER |
+| C-15 | Bot texts in language catalogs (`bot/rlbot/i18n.py`: Spanish default, English with `BOT_LANG=en`, English command aliases), `!ayuda` as a described table, `!equipos`, `!mz` inferred from the score, `!ver` with MVP, rosca, super rosca and mazapan | C-6 | DONE |
+| OPS-1 | `scripts/session.sh`: start, stop, restart, status, logs, doctor, update, backup, rebuild, reset-bot, open, autostart (documented in CONTRIBUTING-SETUP) | C-6 | DONE |
 | C-14 | Roles for the bot: `APP_READONLY_TOKEN` (VIEWER, people outside the whitelist), `APP_SERVICE_TOKEN` (EDITOR, whitelist), optional `APP_CAPTURE_TOKEN` (CAPTURER: adds matches through drafts, screenshots or `POST /matches`, cannot edit or delete saved data); V15 adds the CAPTURER role. Checked with auth on in the throwaway stack | C-8 | DONE |
 | C-8 | Bot credential: a shared service token (`APP_SERVICE_TOKEN`, sent as `Authorization: Bearer <token>`) lets the bot and the phone page in as EDITOR when `APP_AUTH_ENABLED=true`; never ADMIN. `ServiceTokenFilter`, checked on the throwaway stack (no token 401, wrong 401, right 200, `/admin` still refused) | SEC-1 | DONE |
 | C-9 | Drafts housekeeping: expire old PENDING drafts and delete their images (orphan cleanup already lists unreferenced assets) | C-1 | TODO |
@@ -165,6 +167,7 @@ Trail added now: every non-GET request (and any error) is logged on logger `acce
 | Q24 | ANSWERED: matches are never hard deleted: delete is soft (`deleted_at`) and can be restored; mistakes are fixed by editing the whole match, players included | A-3 |
 | Q25 | ANSWERED: screenshots are never stored in the database; the provider (local, S3, a Drive link) and the behaviour (store only, or read and store) are configuration | `app.assets`, `app.screenshots` |
 | Q26 | ANSWERED: merging two players keeps the old name as an alias so typing it again finds the same player | A-5 |
+| Q27 | Super rosca today needs points, goals, assists, saves and shots all at 0 (view `v_player_match_results`, team side `v_team_match_results`, bot `!ver`). Should points be left out (goals, assists, saves, shots only)? Changing it needs a new migration and moves past records | BR-METRICS-2b | ASK |
 | Q20 | ANSWERED: per-team scores stay stored, the 4v4 total (Todo terreno) is derived | BR-RECORDS-4 |
 
 ### Skills, logos and records tasks

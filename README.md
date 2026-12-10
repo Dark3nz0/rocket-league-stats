@@ -34,9 +34,10 @@ spec/              openapi.json (REST contract, fixed) + tool to export it and d
 conformance/       BDD scenarios any implementation must pass (black-box, needs only BASE_URL)
 backend/           Reference implementation: Spring Boot 3.3 / Java 21 (replaceable)
 migration/         One-off import of the legacy sources (SQLite, SQL Server backup, sheets, Drive logos) with a reconciliation report
+scripts/           Runbook: session.sh (start/stop/restart/status/logs/doctor/update/backup/...), api.sh (curl with the admin token)
 docs/              Plan, roadmap, architecture, decisions (see below)
 legacy/            Material from outside this system: old schema, database files, stored procedures, old or toy code (reference only)
-docker-compose.yml PostgreSQL + daily backup sidecar + backend
+docker-compose.yml PostgreSQL + daily backup sidecar + backend (+ Discord bot with `--profile bot`)
 ```
 
 ## Quick start
