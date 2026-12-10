@@ -20,7 +20,7 @@ Status legend: DONE = already in the repo (scaffold PR), TODO = open, ASK = bloc
 
 | ID | Task | Deps | AC | Status |
 |---|---|---|---|---|
-| BP-1 | Shared migrations folder, OpenAPI export + drift check, conformance suite (now 202 scenarios), CI workflow | - | suite green locally on the reference implementation | DONE |
+| BP-1 | Shared migrations folder, OpenAPI export + drift check, conformance suite (now 203 scenarios), CI workflow | - | suite green locally on the reference implementation | DONE |
 | BP-2 | `.github/workflows/conformance.yml` as a required check | P0-6 | red when a scenario or the contract breaks | DONE (ruleset `require-conformance`) |
 | BP-3 | Close the "Gap" lines in BLUEPRINT.md with scenarios (pagination, ingestion source, asset migrate with a writable provider). One final per date is done | - | no Gap left | PARTIAL |
 | BP-4 | Typed response schemas for `/stats/*` (A-16), then regenerate `openapi.json` | A-16 | no generic objects in the contract | TODO |
@@ -28,7 +28,7 @@ Status legend: DONE = already in the repo (scaffold PR), TODO = open, ASK = bloc
 | BP-6 | Rename env vars to implementation-neutral names (`DB_URL`...) with the old ones as aliases | - | compose and docs updated | TODO |
 | BP-7 | Second reference implementation spike (FastAPI or .NET minimal) that passes the suite, to prove portability | BP-3 | suite green against it in CI | TODO |
 | BP-8 | Frontend client generated from `spec/openapi.json` (no imports from backend code) | F-1 | | TODO |
-| BP-9 | Run the suite against auth enabled (`API_TOKEN`) once login exists | L-2 | | DONE: all 202 scenarios pass with auth on (`auth.feature` checks the roles); CI runs the suite with auth off and on and `APP_ADMIN_TOKEN` |
+| BP-9 | Run the suite against auth enabled (`API_TOKEN`) once login exists | L-2 | | DONE: all 203 scenarios pass with auth on (`auth.feature` checks the roles); CI runs the suite with auth off and on and `APP_ADMIN_TOKEN` |
 | BP-10 | Conformance against a throwaway stack: `docker-compose.test.yml` (in-memory database, port 18080) and `conformance/run_isolated.sh`, so local runs stop writing test rows into the real database | BP-1 | live database unchanged after a full run | DONE |
 
 ## 2. Phase 1 - Data migration (backend MVP)
@@ -143,7 +143,7 @@ Trail added now: every non-GET request (and any error) is logged on logger `acce
 | # | Question | Default used now |
 |---|---|---|
 | Q1 | Does a draw break a win/loss streak? | Yes (draw breaks both) |
-| Q2 | ANSWERED: rosca = team finished with 0 goals; super rosca = all stats 0 for everyone on the team. Both tracked for the team and for each player on it, never from one player's own zeros (BR-METRICS-2, 2b) | derived in views |
+| Q2 | ANSWERED: rosca = team finished with 0 goals; super rosca = goals, assists, saves and shots all 0 for everyone on the team (points do not count, Q27). Both tracked for the team and for each player on it, never from one player's own zeros (BR-METRICS-2, 2b) | derived in views |
 | Q3 | ANSWERED: a session is one Thursday night; the session day is the local (Mexico City) start time minus 6 hours (BR-SESSION-1) | `played_on` = session day |
 | Q4 | What does legacy `matches.outcome` mean and whose perspective ("myStats" = whose)? | ignored; `--me` flag |
 | Q5 | Are teams fixed named squads with stable rosters, or ad-hoc names each week? | ad-hoc; rosters derived |
@@ -167,7 +167,7 @@ Trail added now: every non-GET request (and any error) is logged on logger `acce
 | Q24 | ANSWERED: matches are never hard deleted: delete is soft (`deleted_at`) and can be restored; mistakes are fixed by editing the whole match, players included | A-3 |
 | Q25 | ANSWERED: screenshots are never stored in the database; the provider (local, S3, a Drive link) and the behaviour (store only, or read and store) are configuration | `app.assets`, `app.screenshots` |
 | Q26 | ANSWERED: merging two players keeps the old name as an alias so typing it again finds the same player | A-5 |
-| Q27 | Super rosca today needs points, goals, assists, saves and shots all at 0 (view `v_player_match_results`, team side `v_team_match_results`, bot `!ver`). Should points be left out (goals, assists, saves, shots only)? Changing it needs a new migration and moves past records | BR-METRICS-2b | ASK |
+| Q27 | ANSWERED (2026-12-10): super rosca ignores points: only goals, assists, saves and shots at 0 for everyone on the side. Done in V16 (`v_player_match_results`, `v_team_match_results`), the bot `!ver` and the conformance suite | BR-METRICS-2b | DONE |
 | Q20 | ANSWERED: per-team scores stay stored, the 4v4 total (Todo terreno) is derived | BR-RECORDS-4 |
 
 ### Skills, logos and records tasks

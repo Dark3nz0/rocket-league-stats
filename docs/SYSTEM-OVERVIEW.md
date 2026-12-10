@@ -145,7 +145,7 @@ Storing them would add transitive dependencies (3NF) and they would drift when a
 |---|---|---|
 | Win / loss / draw | compare final scores | `v_match_results.winning_side` |
 | Rosca (donut), BR-METRICS-2 | team finished with 0 goals; each of its players also gets it (never a single player's 0) | `rosca_side`, `rosca` (team and player views) |
-| Super rosca, BR-METRICS-2b | every player on the team (bots included) is at 0 in points, goals, assists, saves and shots; each player on it also gets it | `super_rosca` (team and player views) |
+| Super rosca, BR-METRICS-2b | every player on the team (bots included) is at 0 in goals, assists, saves and shots (points do not count); each player on it also gets it | `super_rosca` (team and player views) |
 | Mazapan | team led at some point (`*_led`, entered by hand) and lost. Unknown = no mazapan | `mazapan_side` |
 | Comeback win | won while the loser had `*_led` | `comeback_win` |
 | Streak | consecutive results ordered by `(played_on, match_id)`; a draw breaks it (open question Q1) | `StatsQueryRepository` (gaps-and-islands) |

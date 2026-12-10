@@ -55,6 +55,23 @@ Feature: Metrics derived from a match
     And the JSON at "$[?(@.name=='{{run}}-s2')].superRoscas" equals 1
     And the JSON at "$[?(@.name=='{{run}}-s3')].superRoscas" equals 0
 
+  @BR-METRICS-2b
+  Scenario: Points do not count for super rosca, only goals, assists, saves and shots
+    Given I send POST to "/api/v1/matches" with JSON
+      """
+      {"playedOn": "2002-01-18", "blueScore": 0, "orangeScore": 2,
+       "players": [
+         {"playerName": "{{run}}-sp1", "side": "BLUE", "points": 120},
+         {"playerName": "{{run}}-sp2", "side": "BLUE", "points": 80},
+         {"playerName": "{{run}}-sp3", "side": "ORANGE", "goals": 2, "points": 400},
+         {"playerName": "{{run}}-sp4", "side": "ORANGE", "points": 50}
+       ]}
+      """
+    When I send GET to "/api/v1/stats/players?from=2002-01-18&to=2002-01-18"
+    Then the JSON at "$[?(@.name=='{{run}}-sp1')].superRoscas" equals 1
+    And the JSON at "$[?(@.name=='{{run}}-sp2')].superRoscas" equals 1
+    And the JSON at "$[?(@.name=='{{run}}-sp3')].superRoscas" equals 0
+
   Scenario: Mazapan is the team that led and still lost
     When I send POST to "/api/v1/matches" with JSON
       """

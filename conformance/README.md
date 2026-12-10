@@ -14,7 +14,7 @@ BASE_URL=http://localhost:8080 behave features --tags=@BR-FINALS
 - Needs an empty or non-empty database: scenarios create their own uniquely named data (`{{run}}`) and use
   distinct date windows (2001-2006), so reruns and shared databases are fine.
 - Auth disabled by default. With auth on, set `API_TOKEN` to the admin token (`APP_ADMIN_TOKEN`); the suite also needs `/admin`.
-- `features/auth.feature` (tag `@auth`) checks what each role may do. It needs `TOKEN_VIEWER`, `TOKEN_CAPTURER`, `TOKEN_EDITOR` and `TOKEN_ADMIN` and is skipped without them (184 scenarios run, 18 skipped). `AUTH_ON=1 conformance/run_isolated.sh` starts the throwaway stack with auth on and runs all 202; CI runs both.
+- `features/auth.feature` (tag `@auth`) checks what each role may do. It needs `TOKEN_VIEWER`, `TOKEN_CAPTURER`, `TOKEN_EDITOR` and `TOKEN_ADMIN` and is skipped without them (185 scenarios run, 18 skipped). `AUTH_ON=1 conformance/run_isolated.sh` starts the throwaway stack with auth on and runs all 203; CI runs both.
 - Tags map to the business rules in `docs/BLUEPRINT.md` (`@BR-INGEST` = BR-INGEST-*).
 
 ## Step vocabulary (port this to use another Gherkin runner)
