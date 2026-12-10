@@ -53,6 +53,31 @@ class Seam(unittest.TestCase):
         x, y = alice["unread"]["saves"]
         self.assertTrue(480 < x < 520 and 230 < y < 250)
 
+    def test_digit_model_fills_and_corrects(self):
+        import tempfile
+        import cv2
+        import numpy as np
+        from ocr_engine.digits import verify
+
+        class Reader:
+            def read(self, crop):
+                return ("7", 0.95)
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "x.png")
+            cv2.imwrite(path, np.full((600, 800, 3), 200, np.uint8))
+            draft = {"players": [{"goals": 1, "saves": 0, "at": {"goals": (300.0, 300.0), "saves": (400.0, 300.0)}, "unread": {"saves": (400.0, 300.0)}}]}
+            r = verify(draft, path, Reader())
+        self.assertEqual(draft["players"][0]["goals"], 7)      # read by the engine, digit model sure and different: replaced
+        self.assertEqual(draft["players"][0]["saves"], 7)      # unread: filled
+        self.assertEqual(r, {"changed": 1, "filled": 1})
+
+    def test_fill_unread_only_touches_unread_cells(self):
+        from ocr_engine.ensemble import fill_unread
+        base = {"players": [{"side": "BLUE", "playerName": "alice", "goals": 2, "saves": 0, "unread": {"saves": (1, 1)}}]}
+        other = {"players": [{"side": "BLUE", "playerName": "AL1CE", "goals": 9, "saves": 3}]}
+        n = fill_unread(base, [other])
+        self.assertEqual((n, base["players"][0]["goals"], base["players"][0]["saves"]), (1, 2, 3))
+
     def test_registry_unknown_engine(self):
         with self.assertRaises(ValueError):
             registry.get_engine("nope")

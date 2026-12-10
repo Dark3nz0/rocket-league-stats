@@ -25,7 +25,7 @@ The backend already has the same idea at the next level: `ScreenshotReader` (Cla
 ## Run it
 
 ```
-python3 -m venv ocr-py/.venv && ocr-py/.venv/bin/pip install -r ocr-py/requirements.txt paddlepaddle paddleocr   # about 1 GB, models download on first run
+python3 -m venv ocr-py/.venv && ocr-py/.venv/bin/pip install -r ocr-py/requirements.txt paddlepaddle paddleocr onnxruntime   # about 1 GB, models download on first run
 # other engines: use their own venv and install rapidocr_onnxruntime (small) or easyocr (PyTorch), then add --engine rapidocr|easyocr (or OCR_ENGINE)
 cd ocr-py && .venv/bin/python -m ocr_engine.cli ../legacy/data/screenshots/<photo>.jpg
 python3 scripts/ocr_eval.py --reader-cmd "ocr-py/.venv/bin/python -W ignore -m ocr_engine.cli"   # accuracy on the labeled photos, no token cost
@@ -49,8 +49,8 @@ Raw OCR output of each engine is cached (`tools/cache_boxes.py`), so a parser ch
 
 | Engine | Start (holdout cells) | After 10 rounds (dev / holdout cells) | Fully correct photos (holdout) | Cost |
 |---|---|---|---|---|
-| PaddleOCR (`es`) | 92.9% | 98.9% / 99.0% | 87 of 93 (94%) | none, about 13 s per photo on CPU |
-| RapidOCR | 82.0% | 95.2% / 96.1% | 46 of 93 (49%) | none, about 1 s per photo |
+| PaddleOCR (`es`) | 92.9% | 99.0% / 99.0% (with the digit model) | 88 of 93 (95%) | none, about 13 s per photo on CPU |
+| RapidOCR | 82.0% | 95.8% / 96.8% (with the digit model) | 59 of 93 (63%) | none, about 1 s per photo |
 | EasyOCR (3x upscale) | 44.2% | 48.5% / 44.2% at 1x; about 82% / 66% on a 40-photo sample at 3x (not yet cached for all 277) | 0 | none, about 7 s per photo at 3x |
 | Claude vision (reference, 18 photos only) | | 99.8% | 16 of 18 | about $0.28 per 18 photos |
 
@@ -69,6 +69,8 @@ Rounds (what changed, kept or rejected):
 11. Header found from the title line even when the team word is missing or glued to a name; own goals via the big team score when readable and plausible. PaddleOCR 98.0 -> 98.8.
 12. Perspective: a median slope of the header lines (one number per photo). Interpolating the slope between headers and leaning the columns were tested and made it worse (98.3%), so they are not used. PaddleOCR 98.8 -> 99.0.
 13. Second read of unread cells: the parser says where on the photo a digit should be, the engine reads that cropped, 4x enlarged cell with a digit-only pass (`ocr_engine/reread.py`). PaddleOCR +4 fully correct photos on dev; RapidOCR 92.5% -> 96.1% of cells and 19% -> 49% of photos on holdout. Not measured for EasyOCR yet.
+14. C-17: unread cells filled from a second engine (`fill_unread`, `--fallback`): +1 fully correct holdout photo for PaddleOCR + RapidOCR.
+15. C-19: digit model trained on this game's cells (`finetune/train_digits.py`, `models/digits.onnx`): 99.6% exact on 3275 held-out crops vs 80.5% for the stock PaddleOCR recogniser. Used as a second opinion on every cell (replaces a read only when it disagrees and is at least 90% sure; fills unread cells at 50%). RapidOCR holdout cells 92.5% -> 96.8% (18 -> 59 fully correct photos); PaddleOCR 99.0% (86 -> 88 fully correct). Needs `onnxruntime`; the CLI skips it when missing or with `--no-digits`. PaddleOCR's own recogniser fine-tune (`finetune/run.sh`, `finetune/rec_cells.yml`) is ready but runs at about 1 sample/s on this Mac's CPU, so it is left for a GPU machine (C-20).
 
 What is left in PaddleOCR (about 1% of cells: the most tilted photos, where rows pair with the wrong name, plus a few missed digits and own goals): a whole team header not found in a few photos, own goals (the team score is
 higher than the goals of its rows), and a few misreads of small digits. Suspected typos in `final.csv` where PaddleOCR and

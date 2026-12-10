@@ -224,12 +224,14 @@ def parse(boxes: list[TextBox], ctx: Context | None = None) -> dict:
                          key=lambda c: c.cy)
         names_x_max = min(h["cols"].values()) - tol
         for a in anchors:
-            row = {"side": h["side"], "points": _to_int(a.text)}
+            row = {"side": h["side"], "points": _to_int(a.text), "at": {"points": (round(a.cx, 1), round(a.cy + tilt * a.cx, 1))}}
             for col, x in h["cols"].items():
                 if col == "points":
                     continue
                 hit = [c for c in boxes if _is_int(c.text) and abs(c.cx - x) < tol * 0.7 and abs(c.cy - a.cy) < max(12, a.height * 0.9)]
-                row[col] = _to_int(min(hit, key=lambda c: abs(c.cy - a.cy)).text) if hit else 0
+                best = min(hit, key=lambda c: abs(c.cy - a.cy)) if hit else None
+                row[col] = _to_int(best.text) if best else 0
+                row["at"][col] = (round(best.cx, 1), round(best.cy + tilt * best.cx, 1)) if best else (round(x, 1), round(a.cy + tilt * x, 1))
                 if not hit:
                     # shown as 0, but the engine never saw a digit here; where to look on the ORIGINAL photo, for a second read
                     row.setdefault("unread", {})[col] = (round(x, 1), round(a.cy + tilt * x, 1))
