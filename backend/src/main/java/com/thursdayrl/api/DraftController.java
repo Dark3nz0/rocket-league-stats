@@ -2,6 +2,7 @@ package com.thursdayrl.api;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.thursdayrl.assets.AssetService;
 import com.thursdayrl.audit.AuditLog;
@@ -16,6 +17,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
@@ -107,7 +109,11 @@ public class DraftController {
         if (changes == null || !changes.isObject()) throw new IllegalArgumentException("body must be a JSON object");
         JsonNode typed = manual(id);
         ObjectNode merged = typed != null && typed.isObject() ? ((ObjectNode) typed).deepCopy() : mapper.createObjectNode();
-        changes.fields().forEachRemaining(e -> { if (e.getValue().isNull()) merged.remove(e.getKey()); else merged.set(e.getKey(), e.getValue()); });
+        changes.fields().forEachRemaining(e -> {
+            if (e.getValue().isNull()) merged.remove(e.getKey());
+            else if (e.getKey().equals("players") && e.getValue().isArray()) merged.set("players", typedPlayers(e.getValue(), typed, d.payload()));
+            else merged.set(e.getKey(), e.getValue());
+        });
         LocalDate day;
         try {
             day = merged.hasNonNull("playedOn") ? com.thursdayrl.config.DateRangeConfig.check(LocalDate.parse(merged.get("playedOn").asText())) : null;
@@ -152,6 +158,61 @@ public class DraftController {
         return get(id);
     }
 
+    private static final String OPEN = "status IN ('PENDING', 'OCR_READY')";
+
+    /** The open draft (nobody plays two games at once, so there is at most one that matters): the latest, optionally of one day. */
+    @GetMapping("/open")
+    public DraftDto open(@RequestParam(required = false) LocalDate date) {
+        Long id = openId(date);
+        if (id == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "no open draft" + (date == null ? "" : " on " + date));
+        return get(id);
+    }
+
+    private Long openId(LocalDate date) {
+        var ids = date == null
+                ? jdbc.queryForList("SELECT id FROM pending_match_uploads WHERE " + OPEN + " ORDER BY id DESC LIMIT 1", Map.of(), Long.class)
+                : jdbc.queryForList("SELECT id FROM pending_match_uploads WHERE " + OPEN + " AND match_date = :d ORDER BY id DESC LIMIT 1", Map.of("d", date), Long.class);
+        return ids.isEmpty() ? null : ids.get(0);
+    }
+
+    /** Serialises "find or create the open draft" so two clients do not each create one. */
+    private long openOrCreate(LocalDate date, String source, String by) {
+        jdbc.queryForObject("SELECT pg_advisory_xact_lock(7001)::text", Map.of(), String.class);
+        Long id = openId(date);
+        if (id != null) return id;
+        String src = source == null || source.isBlank() ? "SCREENSHOT" : source.trim().toUpperCase();
+        Integer known = jdbc.queryForObject("SELECT COUNT(*) FROM ingestion_sources WHERE code = :c", Map.of("c", src), Integer.class);
+        if (known == null || known == 0) throw new IllegalArgumentException("unknown source " + source);
+        return audit.track("pending_match_uploads", List.of("id"), "external_ref = :r", Map.of("r", ""), () ->
+                jdbc.queryForObject("""
+                    INSERT INTO pending_match_uploads (match_date, status, source, requested_by) VALUES (:d, 'PENDING', :src, :by) RETURNING id""",
+                        new MapSqlParameterSource().addValue("d", date).addValue("src", src).addValue("by", by), Long.class));
+    }
+
+    public record OpenDraftRequest(LocalDate matchDate, String source) {}
+
+    /** Get the open draft of the day, or start an empty one. Chat bots and apps call this instead of remembering draft ids. */
+    @PostMapping("/open")
+    @Transactional
+    public DraftDto openOrStart(@RequestBody(required = false) OpenDraftRequest req) {
+        LocalDate day = req != null && req.matchDate() != null ? req.matchDate() : LocalDate.now();
+        return get(openOrCreate(day, req == null ? null : req.source(), com.thursdayrl.audit.Actor.get()));
+    }
+
+    /**
+     * Attach a screenshot to the open draft of the day (started if there is none). kind defaults to AUTO: a reading with nothing
+     * scored is taken as the roster screenshot, anything else as the final table. The caller needs no draft id.
+     */
+    @PostMapping(path = "/open/image", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Transactional
+    public DraftDto openImage(@RequestParam("file") org.springframework.web.multipart.MultipartFile file,
+                              @RequestParam(required = false) LocalDate date, @RequestParam(required = false) String source,
+                              @RequestParam(required = false, defaultValue = "AUTO") String kind) throws java.io.IOException {
+        LocalDate day = date != null ? date : LocalDate.now();
+        long id = openOrCreate(day, source, com.thursdayrl.audit.Actor.get());
+        return attachImage(id, file, kind);
+    }
+
     @GetMapping
     public List<DraftDto> list(@RequestParam(required = false) String status) {
         if (status == null || status.isBlank()) {
@@ -190,6 +251,40 @@ public class DraftController {
         jdbc.query("SELECT lower(a.alias) AS al, lower(p.name) AS nm FROM player_aliases a JOIN players p ON p.id = a.player_id",
                 rs -> { alias.put(rs.getString("al"), rs.getString("nm")); });
         return n -> { String k = n.trim().toLowerCase(); return alias.getOrDefault(k, k); };
+    }
+
+    private static final Set<String> NUMBERS = Set.of("points", "goals", "assists", "saves", "shots", "ownGoals");
+
+    /**
+     * A client that edits a draft sends the whole players list back, including numbers it only got from a screenshot. Only what
+     * a person really typed may become a typed value, otherwise the first bot command would freeze the roster screenshot's zeros
+     * over the final scoreboard. A field is kept when it is a name or side, was typed before, or differs from what the draft
+     * already shows (a missing value counts as 0 / false).
+     */
+    private ArrayNode typedPlayers(JsonNode incoming, JsonNode typedBefore, JsonNode shown) {
+        Function<String, String> canon = canon();
+        Map<String, JsonNode> was = new HashMap<>(), eff = new HashMap<>();
+        if (typedBefore != null && typedBefore.path("players").isArray()) for (JsonNode p : typedBefore.get("players")) if (p.hasNonNull("playerName")) was.put(canon.apply(p.get("playerName").asText()), p);
+        if (shown != null && shown.path("players").isArray()) for (JsonNode p : shown.get("players")) if (p.hasNonNull("playerName")) eff.put(canon.apply(p.get("playerName").asText()), p);
+        ArrayNode out = mapper.createArrayNode();
+        for (JsonNode p : incoming) {
+            if (!p.isObject() || !p.hasNonNull("playerName")) { out.add(p); continue; }
+            String key = canon.apply(p.get("playerName").asText());
+            JsonNode before = was.get(key), now = eff.get(key);
+            ObjectNode row = mapper.createObjectNode();
+            p.fields().forEachRemaining(e -> {
+                String f = e.getKey();
+                JsonNode v = e.getValue();
+                boolean typedBeforeField = before != null && before.has(f);
+                JsonNode shownValue = now == null ? null : now.get(f);
+                boolean sameAsShown = NUMBERS.contains(f) ? v.asLong(0) == (shownValue == null ? 0 : shownValue.asLong(0))
+                        : f.equals("mvp") || f.equals("bot") ? v.asBoolean(false) == (shownValue != null && shownValue.asBoolean(false))
+                        : false;
+                if (f.equals("playerName") || f.equals("side") || typedBeforeField || !sameAsShown) { if (!v.isNull()) row.set(f, v); }
+            });
+            out.add(row);
+        }
+        return out;
     }
 
     private JsonNode jsonOrNull(String s) {
@@ -234,6 +329,7 @@ public class DraftController {
 
     /** Append a screenshot as evidence (kind ROSTER or SCOREBOARD) and recompute the draft. reading is the raw reader output or null. */
     public void addEvidence(long draftId, String kind, com.thursdayrl.assets.Asset asset, String sha, String readerCode, JsonNode reading) {
+        kind = resolveKind(kind, reading);
         jdbc.update("""
             INSERT INTO draft_evidence (draft_id, kind, image_asset_id, sha256, reader_code, payload, created_by)
             VALUES (:d, :k, :a, :h, :rc, CAST(:p AS jsonb), :by)""",
@@ -244,8 +340,19 @@ public class DraftController {
 
     public static String kindOf(String kind) {
         String k = kind == null || kind.isBlank() ? "SCOREBOARD" : kind.trim().toUpperCase();
-        if (!k.equals("ROSTER") && !k.equals("SCOREBOARD")) throw new IllegalArgumentException("kind must be ROSTER or SCOREBOARD");
+        if (!k.equals("ROSTER") && !k.equals("SCOREBOARD") && !k.equals("AUTO")) throw new IllegalArgumentException("kind must be ROSTER, SCOREBOARD or AUTO");
         return k;
+    }
+
+    /** AUTO: a reading with nothing scored (0-0, every number zero) is the roster screenshot, anything else the final table. */
+    static String resolveKind(String kind, JsonNode reading) {
+        if (!kind.equals("AUTO")) return kind;
+        if (reading == null || !reading.path("players").isArray() || reading.path("players").isEmpty()) return "SCOREBOARD";
+        if (reading.path("blueScore").asInt(0) != 0 || reading.path("orangeScore").asInt(0) != 0) return "SCOREBOARD";
+        for (JsonNode p : reading.get("players")) {
+            for (String f : List.of("points", "goals", "assists", "saves", "shots")) if (p.path(f).asInt(0) != 0) return "SCOREBOARD";
+        }
+        return "ROSTER";
     }
 
     /** Replace the match body of a draft (a correction). The body is validated like POST /matches. */

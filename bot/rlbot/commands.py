@@ -1,4 +1,5 @@
 """Command handling without Discord: text in, list of replies out. main.py connects it to the channel."""
+import copy
 import json
 import logging
 import os
@@ -126,34 +127,31 @@ class Bot:
         return self.store.ch(ch)["day"] or self.today()
 
     def draft(self, ch, actor, create=False):
-        """The open draft of the channel: (id, body). Created on demand when create=True."""
-        c = self.store.ch(ch)
-        if c["draft"]:
-            try:
-                d = self.api.get(f"/matches/drafts/{c['draft']}")
-                if d["status"] in ("PENDING", "OCR_READY"):
-                    return d["id"], d["payload"] or S.blank(d["matchDate"])
-            except ApiError as e:
-                if e.status != 404:
-                    raise   # a server hiccup must not make us forget (and orphan) the open draft
-            c["draft"] = None
-            self.store.save()
-        if not create:
-            raise S.StateError(t("no_open"))
+        """The open draft of the night: (id, body). The server knows which one is open (one game at a time), the bot keeps no id."""
         day = self.day(ch)
-        d = self.api.write("POST", "/matches/drafts", actor, json={
-            "externalRef": f"discord:{ch}:{int(time.time())}", "source": "DISCORD", "matchDate": day, "payload": S.blank(day)})
-        c["draft"] = d["id"]
-        self.store.save()
-        return d["id"], d["payload"] or S.blank(day)
+        try:
+            d = self.api.get("/matches/drafts/open", date=day)
+        except ApiError as e:
+            if e.status != 404:
+                raise
+            if not create:
+                raise S.StateError(t("no_open"))
+            d = self.api.write("POST", "/matches/drafts/open", actor, json={"matchDate": day, "source": "DISCORD"})
+        return d["id"], d["payload"] or S.blank(d["matchDate"] or day)
 
-    def put(self, did, actor, body):
+    def put(self, did, actor, body, old=None):
+        """Send the body to the draft. With old, only what changed goes: the rest came from screenshots or earlier commands and is not retyped."""
+        if old is not None:
+            body = {**{k: v for k, v in body.items() if old.get(k) != v}, **{k: None for k in old if k not in body}}
+            if not body:
+                return
         self.api.write("PATCH", f"/matches/drafts/{did}", actor, json=body)
 
     def edit(self, ch, actor, fn, create=True):
         did, p = self.draft(ch, actor, create=create)
-        p = fn(p)
-        self.put(did, actor, p)
+        old = p
+        p = fn(copy.deepcopy(old))
+        self.put(did, actor, p, old)
         return p
 
     @staticmethod
@@ -185,12 +183,11 @@ class Bot:
     # ---- write commands ----
     def c_nuevo(self, ch, actor, args, text):
         c = self.store.ch(ch)
-        if c["draft"]:
-            try:
-                self.api.write("POST", f"/matches/drafts/{c['draft']}/discard", actor)
-            except ApiError:
-                pass
-            c["draft"] = None
+        try:
+            did, _ = self.draft(ch, actor)
+            self.api.write("POST", f"/matches/drafts/{did}/discard", actor)
+        except (S.StateError, ApiError):
+            pass
         self.draft(ch, actor, create=True)
         here = ", ".join(c["here"] + c["guests"]) or t("nobody_listed")
         return [t("opened", day=self.day(ch), present=here)]
@@ -317,7 +314,7 @@ class Bot:
             b, o = (tot["BLUE"], tot["ORANGE"]) if tot["BLUE"] or tot["ORANGE"] else (None, None)
         if b is None or o is None or b == o:
             raise S.StateError(t("mz_need_score"))
-        self.put(did, actor, {**p, "blueLed": True, "orangeLed": True})
+        self.put(did, actor, {**p, "blueLed": True, "orangeLed": True}, p)
         return [t("mz_set", side=t("side_blue" if b < o else "side_orange"))]
 
     def c_nota(self, ch, actor, args, text):
@@ -371,8 +368,6 @@ class Bot:
         c = self.store.ch(ch)
         did, _ = self.draft(ch, actor)
         self.api.write("POST", f"/matches/drafts/{did}/discard", actor)
-        c["draft"] = None
-        self.store.save()
         return [t("cancelled")]
 
     def c_ok(self, ch, actor, args, text):
@@ -380,10 +375,9 @@ class Bot:
         body, problems = S.finalize(p)
         if problems:
             return [t("missing", what=", ".join(problems))]
-        self.put(did, actor, body)
+        self.put(did, actor, body, p)
         d = self.api.write("POST", f"/matches/drafts/{did}/confirm", actor, json={})
         c = self.store.ch(ch)
-        c["draft"] = None
         c["saved"] = (c["saved"] + [{"id": d["resultingMatchId"], "by": actor}])[-20:]
         self.store.save()
         m = self.api.get(f"/matches/{d['resultingMatchId']}")
@@ -457,7 +451,14 @@ class Bot:
     def c_ver(self, ch, actor, args, text):
         did, p = self.draft(ch, actor)
         body, problems = S.finalize(p)
-        return [S.render(body) + (t("missing_inline", what=", ".join(problems)) if problems else "")]
+        out = S.render(body) + (t("missing_inline", what=", ".join(problems)) if problems else "")
+        try:
+            conflicts = self.api.get(f"/matches/drafts/{did}").get("conflicts") or []
+        except ApiError:
+            conflicts = []
+        if conflicts:
+            out += "\n" + t("photo_conflicts", list="\n".join("- " + x for x in conflicts))
+        return [out]
 
     def c_quienes(self, ch, actor, args, text):
         c = self.store.ch(ch)
@@ -547,23 +548,31 @@ class Bot:
                 return [t("internal_error")]
 
     def _photo(self, channel, user_name, message_id, filename, content_type, data):
+        """Any screenshot goes to the open draft of the night; the server tells the start-of-game screenshot from the final table."""
         ch, actor = str(channel), f"discord:{user_name}"
         files = {"file": (filename, data, content_type or "image/png")}
         try:
-            c = self.store.ch(ch)
-            if c["draft"]:
-                try:
-                    self.draft(ch, actor)
-                    self.api.write("POST", f"/matches/drafts/{c['draft']}/image", actor, files=files)
-                    return [t("photo_added")]
-                except S.StateError:
-                    pass
-            r = self.api.write("POST", "/matches/screenshot", actor, files=files,
-                               params={"externalRef": f"discord:msg:{message_id}", "source": "DISCORD", "playedOn": self.day(ch)})
-            c["draft"] = r["draftId"]
-            self.store.save()
-            note = t("photo_read") if r.get("draft") else t("photo_stored")
-            return [t("photo_opened", note=note)]
+            before = None
+            try:
+                before = len(self.api.get("/matches/drafts/open", date=self.day(ch)).get("evidence") or [])
+            except ApiError as e:
+                if e.status != 404:
+                    raise
+            d = self.api.write("POST", "/matches/drafts/open/image", actor, files=files,
+                               params={"date": self.day(ch), "source": "DISCORD"})
+            evidence = d.get("evidence") or []
+            if before is not None and len(evidence) == before:
+                return [t("photo_again")]
+            last = evidence[-1] if evidence else {}
+            if not last.get("reader"):
+                out = [t("photo_stored")]
+            elif last.get("kind") == "ROSTER":
+                out = [t("photo_roster")]
+            else:
+                out = [t("photo_final")]
+            if d.get("conflicts"):
+                out.append(t("photo_conflicts", list="\n".join("- " + x for x in d["conflicts"])))
+            return ["\n".join(out)]
         except ApiError as e:
             return [t("api_said", status=e.status, detail=e.detail)]
 

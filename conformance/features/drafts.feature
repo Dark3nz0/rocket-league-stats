@@ -204,3 +204,57 @@ Feature: Capture drafts
     And I remember the JSON at "$.draftId" as "did"
     When I send GET to "/api/v1/matches/drafts/{{did}}"
     Then the JSON at "$.evidence[0].kind" equals "ROSTER"
+
+  # The open draft of the day: clients (chat bot, apps) never remember draft ids.
+  Scenario: There is no open draft until something starts one
+    When I send GET to "/api/v1/matches/drafts/open?date={{day}}"
+    Then the response status is 404
+
+  Scenario: Starting the open draft twice returns the same draft
+    When I send POST to "/api/v1/matches/drafts/open" with JSON
+      """
+      {"matchDate": "{{day}}", "source": "DISCORD"}
+      """
+    Then the response status is 200
+    And I remember the JSON at "$.id" as "did"
+    When I send POST to "/api/v1/matches/drafts/open" with JSON
+      """
+      {"matchDate": "{{day}}", "source": "DISCORD"}
+      """
+    Then the JSON at "$.id" equals {{did}}
+    When I send GET to "/api/v1/matches/drafts/open?date={{day}}"
+    Then the JSON at "$.id" equals {{did}}
+    And the JSON at "$.source" equals "DISCORD"
+
+  Scenario: A screenshot without a draft id lands in the open draft of the day, and the next one in the same draft
+    When I upload a png file to "/api/v1/matches/drafts/open/image?date={{day}}&source=DISCORD"
+    Then the response status is 200
+    And I remember the JSON at "$.id" as "did"
+    And the JSON at "$.evidence" has 1 items
+    When I upload a webp file to "/api/v1/matches/drafts/open/image?date={{day}}&source=DISCORD"
+    Then the JSON at "$.id" equals {{did}}
+    And the JSON at "$.evidence" has 2 items
+
+  Scenario: A finished draft is no longer the open one
+    When I send POST to "/api/v1/matches/drafts/open" with JSON
+      """
+      {"matchDate": "{{day}}"}
+      """
+    And I remember the JSON at "$.id" as "did"
+    And I send POST to "/api/v1/matches/drafts/{{did}}/discard"
+    When I send GET to "/api/v1/matches/drafts/open?date={{day}}"
+    Then the response status is 404
+
+  Scenario: A players list sent with default numbers is accepted by the open draft
+    When I send POST to "/api/v1/matches/drafts/open" with JSON
+      """
+      {"matchDate": "{{day}}"}
+      """
+    And I remember the JSON at "$.id" as "did"
+    And I send PATCH to "/api/v1/matches/drafts/{{did}}" with JSON
+      """
+      {"players": [{"playerName": "{{uid}}-p1", "side": "BLUE", "points": 0, "goals": 0, "mvp": false, "bot": false},
+                   {"playerName": "{{uid}}-p2", "side": "ORANGE", "points": 250, "goals": 2}]}
+      """
+    Then the JSON at "$.payload.players" has 2 items
+    And the JSON at "$.payload.players[1].goals" equals 2
