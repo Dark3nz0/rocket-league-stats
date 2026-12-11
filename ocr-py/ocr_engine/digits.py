@@ -29,13 +29,13 @@ class DigitReader:
         return ("".join(out), min(conf)) if out else ("", 0.0)
 
 
-def verify(draft: dict, image_path: str, reader: DigitReader, min_conf: float = 0.9, fill_conf: float = 0.5) -> dict:
+def verify(draft: dict, image_path: str, reader: DigitReader, min_conf: float = 0.9, fill_conf: float = 0.5, unsure_conf: float = 0.5) -> dict:
     """Second opinion on every cell of a parsed draft. Unread cells are filled when the digit model is at least `fill_conf` sure;
     a cell the OCR engine did read is replaced only when the digit model disagrees AND is at least `min_conf` sure."""
     import cv2
     from .cells import crop
     img = cv2.imread(image_path)
-    changed = filled = 0
+    changed = filled = unsure = 0
     for row in draft.get("players", []):
         unread = row.get("unread") or {}
         for col, at in (row.get("at") or {}).items():
@@ -44,10 +44,15 @@ def verify(draft: dict, image_path: str, reader: DigitReader, min_conf: float = 
                 continue
             text, conf = reader.read(c)
             if not text.isdigit():
+                unsure += 1
                 continue
+            if conf < unsure_conf and col not in unread:
+                unsure += 1
             if col in unread:
                 if conf >= fill_conf:
                     row[col] = int(text); del unread[col]; filled += 1
             elif int(text) != row.get(col) and conf >= min_conf:
                 row[col] = int(text); changed += 1
+    draft["lowConfidenceCells"] = unsure          # cells the digit model could not read or is unsure about
+    draft["disagreements"] = changed
     return {"changed": changed, "filled": filled}

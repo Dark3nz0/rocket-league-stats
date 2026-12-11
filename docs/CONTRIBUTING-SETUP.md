@@ -117,7 +117,7 @@ Run the bot: with `APP_SERVICE_TOKEN`, `APP_READONLY_TOKEN` and the three `DISCO
 
 Discord side (for the bot, C-6): in the Discord Developer Portal create an application and a bot, copy the bot token into `.env` as `DISCORD_TOKEN` (never into the repo), enable the Message Content intent, invite the bot to the server with the permissions View Channel, Send Messages, Read Message History and Attach Files, and create one private text channel (for example `#💻-rl-capture`) that only the players and the bot can see. The bot listens only in that channel.
 
-Screenshot reading with a Claude vision model: put `ANTHROPIC_API_KEY=...`, `APP_SCREENSHOT_MODE=READ_AND_STORE` and `APP_SCREENSHOT_READER=CLAUDE_VISION` in `.env` (git-ignored; `.env.example` shows the names), then `docker compose up -d --build backend`. Test screenshots for trying a reader live in `legacy/data/screenshots/` (git-ignored, never committed).
+Screenshot reading with a Claude vision model: put `ANTHROPIC_API_KEY=...`, `APP_SCREENSHOT_MODE=READ_AND_STORE` and `APP_SCREENSHOT_READER=CLAUDE_VISION` in `.env` (git-ignored; `.env.example` shows the names), then `docker compose up -d --build backend`. Local reading without an API key: `python ocr-py/tools/export_paddle_onnx.py` once (needs paddleocr and paddle2onnx), then `docker compose --profile ocr up -d --build ocr` and set `APP_SCREENSHOT_READER=PYTHON_OCR,NONE`. Test screenshots for trying a reader live in `legacy/data/screenshots/` (git-ignored, never committed).
 
 Full stack in containers instead: `docker compose up -d --build` (verified on macOS with Colima: db, backup and backend all come up; the API answers on :8080).
 

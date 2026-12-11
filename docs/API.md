@@ -50,7 +50,7 @@ Typing before the photo (the usual night): `POST /api/v1/matches/drafts` (option
 
 Insight for the bot: `GET /api/v1/teams/resolve?players=Hugo,Pp,Fabri` (comma separated; a name may contain spaces) or `?name=Los Betozz` (the team, whether it has a name, `known=false` for a roster that never played together); `GET /api/v1/stats/matchup?team1=&team2=` (record, win chance, rosca / super rosca / mazapan frequency, colors, streaks, form; optional `date` for one session, `from`/`to`, `finalsOnly=true`); `GET /api/v1/stats/teams/{id}/profile` (same block for one team against everybody, same bounds).
 
-Engines are configured, never coded in: `APP_SCREENSHOT_MODE=READ_AND_STORE`, `APP_SCREENSHOT_READER=CLAUDE_VISION,NONE`, `ANTHROPIC_API_KEY`.
+Engines are configured, never coded in: `APP_SCREENSHOT_MODE=READ_AND_STORE`, `APP_SCREENSHOT_READER=CLAUDE_VISION,NONE`, `ANTHROPIC_API_KEY`. Local alternative with no key: `APP_SCREENSHOT_READER=PYTHON_OCR,NONE` plus `docker compose --profile ocr up -d ocr` (see `ocr-py/README.md`).
 
 ## Service token (bot and web app)
 With `APP_AUTH_ENABLED=true`, a client that sends `Authorization: Bearer <APP_SERVICE_TOKEN>` is the service user with the EDITOR role: it can read and write (including capture drafts) but not call `/api/v1/admin/**`. Basic auth keeps working next to it. Without the header, or with a wrong token, the answer is 401.

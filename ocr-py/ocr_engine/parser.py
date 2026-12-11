@@ -265,7 +265,7 @@ def parse(boxes: list[TextBox], ctx: Context | None = None) -> dict:
         p.pop("_anchor")
     per_side = max(sum(1 for p in players if p["side"] == s) for s in ("BLUE", "ORANGE"))
     mode = {2: "2V2", 3: "3V3", 4: "4V4"}.get(per_side)
-    return {"mode": mode, "blueScore": scores["BLUE"], "orangeScore": scores["ORANGE"], "winner": winner, "players": players}
+    return {"mode": mode, "blueScore": scores["BLUE"], "orangeScore": scores["ORANGE"], "winner": winner, "tilt": round(tilt, 4), "ownGoalMentioned": any(re.search(r"propia|own ?goal", b.text, re.I) for b in boxes), "players": players}
 
 
 def _columns_from_numbers(team: TextBox, boxes: list[TextBox]) -> dict:

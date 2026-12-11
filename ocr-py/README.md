@@ -1,8 +1,8 @@
-# ocr-py: local OCR reader (EXPERIMENTAL)
+# ocr-py: local OCR reader
 
 A scoreboard reader that runs on this machine with a Python OCR library: no API key, no cost per photo. It is an
-experiment to compare against the Claude vision reader (`ClaudeVisionReader`) using the same labeled photos. It is not
-connected to the backend yet.
+alternative to the Claude vision reader (`ClaudeVisionReader`), measured on the same labeled photos. The backend reaches it
+through `PythonOcrReader` (reader code `PYTHON_OCR`), see "Running as a service" below.
 
 ## How it is built (swap the OCR library in one place)
 
@@ -75,3 +75,15 @@ Rounds (what changed, kept or rejected):
 What is left in PaddleOCR (about 1% of cells: the most tilted photos, where rows pair with the wrong name, plus a few missed digits and own goals): a whole team header not found in a few photos, own goals (the team score is
 higher than the goals of its rows), and a few misreads of small digits. Suspected typos in `final.csv` where PaddleOCR and
 RapidOCR agree with each other against it: see `docs/TASKS.md` C-16.
+
+## Running as a service (PYTHON_OCR reader)
+
+`server.py` exposes `POST /read` (raw image bytes) and `GET /health`. The backend `PythonOcrReader`
+(`app.screenshots.reader=PYTHON_OCR,...`) calls it and logs the review flags. With
+`APP_SCREENSHOT_PYTHON_OCR_REJECT_REVIEW=true`, flagged readings fall through to the next reader (for example CLAUDE_VISION).
+
+Docker: export the models once (`python tools/export_paddle_onnx.py`, needs paddleocr and paddle2onnx and a prior paddleocr run; writes git-ignored `models/onnx/`, about 140 MB),
+then `docker compose --profile ocr up --build ocr`. The image runs the `paddle_onnx` engine (Paddle models through onnxruntime) because Paddle itself
+segfaults during prediction on Linux arm64. Holdout: paddle_onnx 98.5% cells, 89% photos fully right; paddleocr 99.0% / 92%; rapidocr 96.8% / 63%.
+
+Tested and rejected: homography (perspective) correction from the header grid lowered accuracy (holdout 98.0% vs 98.5%), same outcome as the earlier keystone attempt.
