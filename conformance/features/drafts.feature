@@ -147,3 +147,60 @@ Feature: Capture drafts
       {}
       """
     Then the response status is 400
+
+  # Two screenshots per game: a roster screenshot when the game starts, the final scoreboard at the end, typed commands in between.
+  # These scenarios run without a reader, so what is checked is the evidence bookkeeping and the typed layer.
+  Scenario: A draft keeps both screenshots as evidence, each with its kind
+    Given I send POST to "/api/v1/matches/drafts" with JSON
+      """
+      {"matchDate": "{{day2}}"}
+      """
+    And I remember the JSON at "$.id" as "did"
+    When I upload a png file to "/api/v1/matches/drafts/{{did}}/image?kind=ROSTER"
+    Then the response status is 200
+    And the JSON at "$.evidence" has 1 items
+    And the JSON at "$.evidence[0].kind" equals "ROSTER"
+    When I upload a webp file to "/api/v1/matches/drafts/{{did}}/image"
+    Then the response status is 200
+    And the JSON at "$.evidence" has 2 items
+    And the JSON at "$.evidence[1].kind" equals "SCOREBOARD"
+
+  Scenario: The same image sent twice to one draft is stored once
+    Given I send POST to "/api/v1/matches/drafts" with JSON
+      """
+      {"matchDate": "{{day2}}"}
+      """
+    And I remember the JSON at "$.id" as "did"
+    When I upload a png file to "/api/v1/matches/drafts/{{did}}/image?kind=SCOREBOARD"
+    And I upload a png file to "/api/v1/matches/drafts/{{did}}/image?kind=SCOREBOARD"
+    Then the response status is 200
+    And the JSON at "$.evidence" has 1 items
+
+  Scenario: An unknown evidence kind is rejected
+    Given I send POST to "/api/v1/matches/drafts" with JSON
+      """
+      {"matchDate": "{{day2}}"}
+      """
+    And I remember the JSON at "$.id" as "did"
+    When I upload a png file to "/api/v1/matches/drafts/{{did}}/image?kind=SELFIE"
+    Then the response status is 400
+
+  Scenario: Typed values survive a screenshot arriving later (typed roster, then the final table)
+    Given I send POST to "/api/v1/matches/drafts" with JSON
+      """
+      {"matchDate": "{{day2}}", "payload": {"mode": "2V2", "players": [{"playerName": "{{uid}}-b1", "side": "BLUE"}, {"playerName": "{{uid}}-b2", "side": "ORANGE"}]}}
+      """
+    And I remember the JSON at "$.id" as "did"
+    When I upload a png file to "/api/v1/matches/drafts/{{did}}/image"
+    Then the response status is 200
+    And the JSON at "$.payload.mode" equals "2V2"
+    And the JSON at "$.payload.players" has 2 items
+    And the JSON at "$.imageUrl" exists
+    And the JSON at "$.conflicts" has 0 items
+
+  Scenario: A screenshot sent as the roster starts the draft with its kind
+    When I upload a png file to "/api/v1/matches/screenshot?kind=ROSTER"
+    Then the response status is 200
+    And I remember the JSON at "$.draftId" as "did"
+    When I send GET to "/api/v1/matches/drafts/{{did}}"
+    Then the JSON at "$.evidence[0].kind" equals "ROSTER"

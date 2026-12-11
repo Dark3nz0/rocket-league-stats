@@ -57,7 +57,9 @@ public class ScreenshotController {
     public ScreenshotResultDto screenshot(@RequestParam("file") MultipartFile file,
                                           @RequestParam(required = false) String externalRef,
                                           @RequestParam(required = false, defaultValue = "SCREENSHOT") String source,
-                                          @RequestParam(required = false) LocalDate playedOn) throws IOException {
+                                          @RequestParam(required = false) LocalDate playedOn,
+                                          @RequestParam(required = false) String kind) throws IOException {
+        String evidenceKind = DraftController.kindOf(kind);
         String ref = externalRef == null || externalRef.isBlank() ? null : externalRef.trim();
         if (ref != null) {
             var prior = jdbc.queryForList("SELECT id FROM pending_match_uploads WHERE external_ref = :r", Map.of("r", ref), Long.class);
@@ -76,17 +78,18 @@ public class ScreenshotController {
             status = out.status(); reader = out.reader(); draft = out.draft();
         }
         LocalDate day = playedOn != null ? playedOn : draft != null && draft.playedOn() != null ? draft.playedOn() : LocalDate.now();
-        String payload = draft == null ? null : mapper.writeValueAsString(draft);
-        final String readerCode = reader;
-        final boolean hasDraft = draft != null;
         Long draftId = audit.track("pending_match_uploads", List.of("id"), "image_asset_id = :a", Map.of("a", asset.getId()), () ->
                 jdbc.queryForObject("""
-                    INSERT INTO pending_match_uploads (match_date, image_asset_id, status, extracted_payload, external_ref, source,
-                                                       reader_code, requested_by)
-                    VALUES (:d, :a, :s, CAST(:p AS jsonb), :r, :src, :rc, :by) RETURNING id""",
-                        new MapSqlParameterSource().addValue("d", day).addValue("a", asset.getId())
-                                .addValue("s", hasDraft ? "OCR_READY" : "PENDING").addValue("p", payload).addValue("r", ref)
-                                .addValue("src", src).addValue("rc", readerCode).addValue("by", Actor.get()), Long.class));
+                    INSERT INTO pending_match_uploads (match_date, image_asset_id, status, external_ref, source, requested_by)
+                    VALUES (:d, :a, 'PENDING', :r, :src, :by) RETURNING id""",
+                        new MapSqlParameterSource().addValue("d", day).addValue("a", asset.getId()).addValue("r", ref)
+                                .addValue("src", src).addValue("by", Actor.get()), Long.class));
+        drafts.addEvidence(draftId, evidenceKind, asset, DraftController.sha256(bytes), reader, draft == null ? null : mapper.valueToTree(draft));
+        if (draft != null) {
+            // the draft the caller sees is the merged payload (for a first screenshot this is the reading itself)
+            var merged = drafts.get(draftId).payload();
+            try { if (merged != null) draft = mapper.treeToValue(merged, IngestMatchCommand.class); } catch (com.fasterxml.jackson.core.JsonProcessingException ignored) { }
+        }
         return new ScreenshotResultDto(dto, props.mode(), status, draft, draftId, false, reader);
     }
 
