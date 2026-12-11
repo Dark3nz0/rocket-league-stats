@@ -28,7 +28,8 @@ An allow-list of Discord user ids in the bot's environment (git-ignored `.env`):
 |---|---|
 | (photo, no command) | Attaches the image to the open match, or opens one. With a reader configured, fills in what it can read. |
 | `!nuevo` | Opens an empty match, to type everything by hand. |
-| `!ver` | Shows the open match: sides, score, players, MVP, rosca, super rosca, mazapan (when present) and what is still missing. |
+| `!ver` | Shows the open match: sides, score, players, MVP, rosca, super rosca, mazapan (when present), what is still missing and the differences between what was typed and the screenshots. |
+| `!fotos` | Lists the screenshots of the open match (start or final, read or only stored). |
 | `!ok` | Confirms and saves the match. |
 | `!cancelar` | Discards the open match. |
 | `!deshacer` | Soft-deletes the last match this user saved tonight. |
@@ -38,7 +39,11 @@ An allow-list of Discord user ids in the bot's environment (git-ignored `.env`):
 ### Teams and score
 | Command | Purpose |
 |---|---|
-| `!azul Hugo Pp Fabri` / `!naranja Krane Mayin` | Players of each side. Mode (2V2/3V3/4V4) comes from the bigger side. The bot looks up whether that roster is a team with a name. |
+| `!azul Hugo Pp Fabri` / `!naranja Krane Mayin` | Players of each side (replaces the list). Mode (2V2/3V3/4V4) comes from the bigger side. The bot looks up whether that roster is a team with a name. |
+| `!azul +Hugo -Pp` | Adds (`+`) or removes (`-`) players of a side without retyping the rest; bots stay. Every name needs a sign, or none. Same for `!naranja`. |
+| `!foto` / `!foto final` | The next picture counts as the final screenshot. It can also be the text sent together with the picture. A picture with no command is classified by the server (nothing scored = start screenshot, otherwise final). |
+| `!foto inicio` | The next picture is the start-of-game screenshot: only names and sides are used. |
+| `!foto quitar` | Removes the last picture of the open match (a wrong or duplicated one). |
 | `!equipo azul Los Betozz` | Names a side by its team name instead of listing players (the roster is taken from the team). Only for teams that have a name. |
 | `!equipos azul Los Betozz vs naranja Krane Mayin` | Both sides in one line: colour, then a team name or players, `vs`, colour, then the other. |
 | `!marcador 3-2` | Goals, blue-orange. |
@@ -61,7 +66,7 @@ An allow-list of Discord user ids in the bot's environment (git-ignored `.env`):
 ### Finals and championship
 | Command | Purpose |
 |---|---|
-| `!final` | Marks the open match as the final of the night. |
+| `!final` | Marks the open match as THE final of the night (the crowning match). It has nothing to do with the final screenshot; that is `!foto`. |
 | `!campeon "Terapia de choque"` | Name the winning team is crowned under (new champion or a name change). |
 | `!logo` / `!escena` | Not in v1 (the bot answers "unknown command"). Planned: attaches an image (sent in the same message) as the champion team's logo or scene. |
 

@@ -41,9 +41,10 @@ public class DraftController {
                            @Schema(description = "Match body to check and confirm; null while nothing has been read or typed")
                            JsonNode payload, Long resultingMatchId, OffsetDateTime uploadedAt, OffsetDateTime updatedAt,
                            @Schema(description = "Screenshots attached to this draft, oldest first (only on GET /{id})") List<EvidenceDto> evidence,
+                           @Schema(description = "Which layers feed the payload: typed, scoreboard, roster (only on GET /{id})") List<String> sources,
                            @Schema(description = "Disagreements between typed values and screenshots (only on GET /{id}); the higher source already won") List<String> conflicts) {}
 
-    public record EvidenceDto(String kind, String reader, Long imageAssetId, String imageUrl, OffsetDateTime at) {}
+    public record EvidenceDto(long id, String kind, String reader, Long imageAssetId, String imageUrl, OffsetDateTime at) {}
 
     private static final String SELECT = """
         SELECT id, status, external_ref, source, reader_code, requested_by, match_date, image_asset_id,
@@ -226,16 +227,21 @@ public class DraftController {
         var l = jdbc.query(SELECT + " WHERE id = :id", Map.of("id", id), (rs, i) -> map(rs));
         if (l.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "draft " + id);
         DraftDto d = l.get(0);
-        var evidence = jdbc.query("SELECT kind, reader_code, image_asset_id, created_at FROM draft_evidence WHERE draft_id = :id ORDER BY id",
+        var evidence = jdbc.query("SELECT id, kind, reader_code, image_asset_id, created_at FROM draft_evidence WHERE draft_id = :id ORDER BY id",
                 Map.of("id", id), (rs, i) -> {
                     Object a = rs.getObject("image_asset_id");
                     Long asset = a == null ? null : ((Number) a).longValue();
-                    return new EvidenceDto(rs.getString("kind"), rs.getString("reader_code"), asset, asset == null ? null : assets.urlFor(asset),
+                    return new EvidenceDto(rs.getLong("id"), rs.getString("kind"), rs.getString("reader_code"), asset, asset == null ? null : assets.urlFor(asset),
                             rs.getObject("created_at", OffsetDateTime.class));
                 });
         List<String> conflicts = d.status().equals("PENDING") && evidence.isEmpty() ? List.of() : computed(id).conflicts();
+        List<String> sources = new java.util.ArrayList<>();
+        JsonNode typed = manual(id);
+        if (typed != null && typed.isObject() && !typed.isEmpty()) sources.add("typed");
+        if (latest(id, "SCOREBOARD") != null && latest(id, "SCOREBOARD").payload() != null) sources.add("scoreboard");
+        if (latest(id, "ROSTER") != null && latest(id, "ROSTER").payload() != null) sources.add("roster");
         return new DraftDto(d.id(), d.status(), d.externalRef(), d.source(), d.reader(), d.requestedBy(), d.matchDate(), d.imageAssetId(),
-                d.imageUrl(), d.payload(), d.resultingMatchId(), d.uploadedAt(), d.updatedAt(), evidence, conflicts);
+                d.imageUrl(), d.payload(), d.resultingMatchId(), d.uploadedAt(), d.updatedAt(), evidence, sources, conflicts);
     }
 
     // ---- layers: typed (manual_payload) > final scoreboard evidence > roster evidence, merged by DraftMerge into extracted_payload ----
@@ -321,7 +327,7 @@ public class DraftController {
                 jdbc.update("""
                     UPDATE pending_match_uploads SET extracted_payload = CAST(:p AS jsonb),
                            status = CASE WHEN :has THEN 'OCR_READY' ELSE 'PENDING' END,
-                           image_asset_id = COALESCE(:img, image_asset_id), reader_code = COALESCE(:rc, reader_code), updated_at = NOW()
+                           image_asset_id = :img, reader_code = :rc, updated_at = NOW()
                     WHERE id = :id""",
                         new MapSqlParameterSource().addValue("p", has ? toJson(r.payload()) : null).addValue("has", has)
                                 .addValue("img", main == null ? null : main.assetId()).addValue("rc", main == null ? null : main.reader()).addValue("id", id)));
@@ -336,6 +342,17 @@ public class DraftController {
                 new MapSqlParameterSource().addValue("d", draftId).addValue("k", kind).addValue("a", asset.getId()).addValue("h", sha)
                         .addValue("rc", readerCode).addValue("p", reading == null ? null : toJson(reading)).addValue("by", com.thursdayrl.audit.Actor.get()));
         recompute(draftId);
+    }
+
+    /** Remove one screenshot from an open draft (a wrong or duplicated picture); the payload is recomputed from what is left. */
+    @DeleteMapping("/{id}/evidence/{evidenceId}")
+    @Transactional
+    public DraftDto removeEvidence(@PathVariable long id, @PathVariable long evidenceId) {
+        requireOpen(id);
+        int n = jdbc.update("DELETE FROM draft_evidence WHERE id = :e AND draft_id = :d", Map.of("e", evidenceId, "d", id));
+        if (n == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "evidence " + evidenceId + " of draft " + id);
+        recompute(id);
+        return get(id);
     }
 
     public static String kindOf(String kind) {
@@ -432,7 +449,7 @@ public class DraftController {
                     rs.getString("reader_code"), rs.getString("requested_by"), rs.getObject("match_date", LocalDate.class),
                     asset, asset == null ? null : assets.urlFor(asset), payload == null ? null : mapper.readTree(payload),
                     m == null ? null : ((Number) m).longValue(), rs.getObject("uploaded_at", OffsetDateTime.class),
-                    rs.getObject("updated_at", OffsetDateTime.class), List.of(), List.of());
+                    rs.getObject("updated_at", OffsetDateTime.class), List.of(), List.of(), List.of());
         } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
             throw new IllegalStateException(e);
         }

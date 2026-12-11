@@ -133,6 +133,7 @@ Trail added now: every non-GET request (and any error) is logged on logger `acce
 | C-22 | Multi-input drafts, phase 1: `draft_evidence` (V18, append-only, one row per distinct image, kind ROSTER or SCOREBOARD), typed layer `manual_payload`, merge by canonical name in `DraftMerge` (typed > final scoreboard > roster), `evidence[]` and `conflicts[]` on `GET /matches/drafts/{id}`, sha256 dedupe per draft. Covers capture scenarios A to D | C-1 | `DraftMergeTest` (8), 5 conformance scenarios, suite 215/215 | DONE |
 | C-23 | Multi-input drafts, phase 2: `GET/POST /matches/drafts/open` and `/open/image` (kind AUTO), bot keeps no draft id, sends only what changed, shows conflicts; player guide `docs/CAPTURE-GUIDE.md` | C-22 | 5 conformance scenarios (suite 220/220), bot tests 55 | DONE |
 | C-24 | Multi-input drafts, phase 3: `version` + `If-Match` on drafts, same flow in the web and mobile apps, dedupe by image across drafts; measuring the OCR reader on real start (all-zero) screenshots is deprioritized: there are few start screenshots (scenarios A and D work but are unmeasured, B and C are the day-to-day flows) | C-23 | | PENDING |
+| C-25 | Bot refinements: `!foto` / `!foto inicio` / `!foto quitar`, `!fotos`, `!azul +Hugo -Pp`, reply after a photo shows the merged match and differences, `!ok` says where the data came from, new help text; backend `DELETE /matches/drafts/{id}/evidence/{eid}`, `evidence[].id`, `sources[]` (BR-DRAFT-8) | C-23 | bot tests 64, conformance 224 | DONE |
 
 ## 6. Phase 4 - Later (ports only; no work until needed)
 

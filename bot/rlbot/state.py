@@ -20,6 +20,15 @@ def blank(day):
     return {"playedOn": day, "players": []}
 
 
+def normalize(p):
+    """A draft from the server may carry players with only a name and side (typed roster, start screenshot): fill the numbers."""
+    p.setdefault("players", [])
+    for x in p["players"]:
+        for k, v in new_player(x.get("playerName", ""), x.get("side")).items():
+            x.setdefault(k, v)
+    return p
+
+
 def side_of(word):
     s = side_word(word)
     if not s:
@@ -48,6 +57,19 @@ def set_side(p, side, names):
             mine.append(x)
     p["players"] = others + mine
     return p
+
+
+def edit_side(p, side, adds, removes):
+    """!azul +Hugo -Pp: add or remove people of a side without retyping the rest (bots stay)."""
+    gone = {canon(r).lower() for r in removes}
+    names = [x["playerName"] for x in p["players"] if x["side"] == side and not x["bot"] and x["playerName"].lower() not in gone]
+    have = {n.lower() for n in names}
+    for a in adds:
+        a = canon(a)
+        if a.lower() not in have:
+            names.append(a)
+            have.add(a.lower())
+    return set_side(p, side, names)
 
 
 def find(p, name):

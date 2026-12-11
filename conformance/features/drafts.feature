@@ -258,3 +258,30 @@ Feature: Capture drafts
       """
     Then the JSON at "$.payload.players" has 2 items
     And the JSON at "$.payload.players[1].goals" equals 2
+
+  Scenario: A wrong screenshot can be removed from the open draft
+    When I upload a png file to "/api/v1/matches/drafts/open/image?date={{day}}&source=DISCORD"
+    Then the JSON at "$.evidence" has 1 items
+    And I remember the JSON at "$.id" as "did"
+    And I remember the JSON at "$.evidence[0].id" as "eid"
+    And I remember the JSON at "$.imageAssetId" as "aid"
+    When I upload a webp file to "/api/v1/matches/drafts/open/image?date={{day}}&source=DISCORD"
+    Then the JSON at "$.evidence" has 2 items
+    When I send DELETE to "/api/v1/matches/drafts/{{did}}/evidence/{{eid}}"
+    Then the response status is 200
+    And the JSON at "$.evidence" has 1 items
+    When I send DELETE to "/api/v1/matches/drafts/{{did}}/evidence/{{eid}}"
+    Then the response status is 404
+
+  Scenario: A draft says which layers feed it
+    When I send POST to "/api/v1/matches/drafts/open" with JSON
+      """
+      {"matchDate": "{{day}}"}
+      """
+    And I remember the JSON at "$.id" as "did"
+    Then the JSON at "$.sources" has 0 items
+    When I send PATCH to "/api/v1/matches/drafts/{{did}}" with JSON
+      """
+      {"blueScore": 1}
+      """
+    Then the JSON at "$.sources" contains "typed"

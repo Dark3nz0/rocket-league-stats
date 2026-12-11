@@ -39,8 +39,12 @@ class FakeApi:
             d = self.drafts.get(1) or {"id": 1, "status": "PENDING", "matchDate": kw["params"]["date"], "payload": None, "evidence": [], "conflicts": []}
             self.drafts[1] = d
             if not any(e["sha"] == kw["files"]["file"][1] for e in d["evidence"]):
-                d["evidence"].append({"sha": kw["files"]["file"][1], "kind": self.kind, "reader": "PYTHON_OCR"})
+                d["evidence"].append({"id": len(d["evidence"]) + 1, "sha": kw["files"]["file"][1], "kind": kw["params"].get("kind") if kw["params"].get("kind") != "AUTO" else self.kind, "reader": "PYTHON_OCR"})
             return d
+        if method == "DELETE":
+            eid = int(path.rsplit("/", 1)[1])
+            self.drafts[1]["evidence"] = [e for e in self.drafts[1]["evidence"] if e["id"] != eid]
+            return self.drafts[1]
         if path.endswith("/discard"):
             self.drafts[1]["status"] = "DISCARDED"
             return self.drafts[1]

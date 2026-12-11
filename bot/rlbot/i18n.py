@@ -14,7 +14,7 @@ ALIASES = {
         "finalmatch": "final", "champion": "campeon", "cancel": "cancelar", "undo": "deshacer", "delete": "borrar",
         "here": "aqui", "left": "seva", "guest": "invitado", "date": "fecha", "show": "ver", "who": "quienes",
         "matches": "partidos", "drafts": "borradores", "summary": "resumen", "preview": "previa", "finals": "finales",
-        "history": "historial", "duel": "duelo", "help": "ayuda",
+        "history": "historial", "duel": "duelo", "help": "ayuda", "photo": "foto", "photos": "fotos",
     },
 }
 SIDE_WORDS = {"azul": "BLUE", "naranja": "ORANGE", "blue": "BLUE", "orange": "ORANGE"}
@@ -22,7 +22,8 @@ SIDE_WORDS = {"azul": "BLUE", "naranja": "ORANGE", "blue": "BLUE", "orange": "OR
 HELP_ES = [
     ("Escribir (solo lista blanca)", [
         ("!nuevo", "Abre un partido vacio para capturarlo a mano."),
-        ("!azul Hugo Pp Fabri", "Jugadores del lado azul; avisa si ese equipo ya tiene nombre."),
+        ("!azul Hugo Pp Fabri", "Jugadores del lado azul (reemplaza la lista); avisa si ese equipo ya tiene nombre."),
+        ("!azul +Hugo -Pp", "Agrega o quita jugadores de un lado sin reescribir los demas (sirve igual con !naranja)."),
         ("!naranja Krane Mayin", "Jugadores del lado naranja."),
         ("!equipo azul Los Betozz", "Pone un lado por nombre de equipo (toma su alineacion)."),
         ("!equipos azul Los Betozz vs naranja Krane Mayin", "Los dos lados en una linea: color y luego nombre de equipo o jugadores."),
@@ -42,7 +43,10 @@ HELP_ES = [
         ("!mvp Hugo", "Marca el MVP del partido."),
         ("!bot azul 1", "Completa un lugar vacio con un bot."),
         ("!quitar Hugo", "Saca a un jugador del partido abierto."),
-        ("!final", "Marca el partido como la final de la noche."),
+        ("!final", "Marca el partido como LA FINAL de la noche (no tiene que ver con la foto final)."),
+        ("!foto", "La siguiente foto cuenta como foto final. Tambien puedes escribirlo junto con la foto."),
+        ("!foto inicio", "La siguiente foto es la de inicio del juego: solo se usan nombres y lados."),
+        ("!foto quitar", "Quita la ultima foto del partido abierto (por ejemplo, una equivocada)."),
         ("!campeon \"Nombre\"", "Nombre con el que se corona al campeon."),
         ("!ok", "Confirma y guarda el partido."),
         ("!cancelar", "Descarta el partido abierto."),
@@ -54,7 +58,8 @@ HELP_ES = [
         ("!fecha 2026-12-10", "Fecha de la noche (para capturar despues)."),
     ]),
     ("Consultas (todos)", [
-        ("!ver", "Partido abierto: lados, marcador, jugadores, MVP, rosca, super rosca, mazapan y lo que falta."),
+        ("!ver", "Partido abierto: lados, marcador, jugadores, MVP, rosca, super rosca, mazapan, lo que falta y las diferencias entre lo escrito y las fotos."),
+        ("!fotos", "Lista las fotos del partido abierto (inicio o final, leida o solo guardada)."),
         ("!quienes", "Quienes estan aqui esta noche."),
         ("!partidos", "Ultimos partidos de la noche con su id."),
         ("!borradores", "Partidos abiertos (borradores) y su estado."),
@@ -113,8 +118,13 @@ CATALOGS = {
         "todo_name": "nombre", "todo_logo": "logo", "todo_scene": "escena",
         "here": "Aqui: {list}", "nobody": "nadie", "nobody_noted": "nadie anotado",
         "night_is": "La noche es {day}.",
-        "photo_roster": "Foto de inicio leida: ya tengo los equipos. Cuando acabe, manda la foto final. Usa !ver para revisar.",
-        "photo_final": "Foto final leida y unida al partido abierto. Usa !ver para revisar y !ok para guardar.",
+        "photo_roster": "Foto de inicio leida (solo equipos; sus numeros no cuentan). Cuando acabe, manda la foto final.",
+        "photo_final": "Foto final leida y unida al partido abierto. Revisa y usa !ok para guardar.",
+        "photo_next": "Listo: la siguiente foto cuenta como {kind}.", "kind_roster": "foto de inicio", "kind_final": "foto final",
+        "photo_removed": "Quite la ultima foto ({kind}). Quedan {n}.", "photo_none": "El partido abierto no tiene fotos.", "side_emptied": "{side}: sin jugadores (los bots se quedan).",
+        "photos_list": "Fotos del partido abierto:\n{list}", "photo_line": "{n}. {kind}{read}", "photo_read_yes": " (leida)", "photo_read_no": " (guardada, sin leer)",
+        "sources_line": "Datos de: {src}.{conf}", "src_typed": "lo que escribieron", "src_scoreboard": "la foto final", "src_roster": "la foto de inicio",
+        "src_conflicts": " Diferencias detectadas: {n}.",
         "photo_again": "Esa foto ya estaba en el partido abierto; no hice nada.",
         "photo_conflicts": "Revisa estas diferencias (gana lo que escribiste, luego la foto final, luego la de inicio):\n{list}",
         "photo_opened": "Partido abierto con la foto. {note} Usa !ver.",
@@ -143,13 +153,15 @@ CATALOGS = {
         "pf_colors": "Azul {b} (gana {bw}), naranja {o} (gana {ow})",
         "pf_dates": "Primera {first} · ultima {last} · ultimos {form}",
         "help": """**Escribir (lista blanca)**
-`!nuevo` `!azul Hugo Pp Fabri` `!naranja Krane Mayin` `!equipo azul Los Betozz` `!marcador 3-2` `!ganador azul` `!modo 3v3` `!extra` `!mz azul` `!nota texto`
+`!nuevo` `!azul Hugo Pp Fabri` `!azul +Hugo -Pp` (agregar o quitar sin reescribir) `!naranja Krane Mayin` `!equipo azul Los Betozz` `!marcador 3-2` `!ganador azul` `!modo 3v3` `!extra` `!mz` `!nota texto`
 `!stats Hugo 2 1 3 5 1200` (goles asist salv tiros puntos) `!goles` `!asist` `!salv` `!tiros` `!puntos` `!autogol Hugo 1` `!mvp Hugo` `!bot azul 1` `!quitar Hugo`
-`!final` `!campeon "Nombre"` `!ok` `!cancelar` `!deshacer` `!borrar <id>`
+`!final` (esta es LA FINAL de la noche, no la foto) `!campeon "Nombre"` `!ok` `!cancelar` `!deshacer` `!borrar <id>`
+`!foto` (la siguiente foto es la foto final) `!foto inicio` (la siguiente es la de inicio) `!foto quitar` (quita la ultima foto) `!fotos` (lista las fotos)
 `!aqui Hugo Mayin` `!seva Hugo` `!invitado Rafa` `!fecha 2026-12-10`
 **Consultas (todos)**
-`!ver` `!quienes` `!partidos` `!borradores` `!resumen` `!previa` `!previa A vs B` `!finales equipo` `!finales A vs B` `!historial A vs B` `!duelo Hugo vs Krane`
-Equipos: nombre (`Los Betozz`) o jugadores (`Hugo Pp Fabri`). La foto va en el canal; se agrega al partido abierto.""",
+`!ver` `!fotos` `!quienes` `!partidos` `!borradores` `!resumen` `!previa` `!previa A vs B` `!finales equipo` `!finales A vs B` `!historial A vs B` `!duelo Hugo vs Krane`
+Fotos: manda la imagen en el canal y se agrega al partido abierto; el bot responde con lo que leyo. Gana lo que escribes, luego la foto final, luego la de inicio. Revisa con `!ver` y guarda con `!ok`.
+Equipos: nombre (`Los Betozz`) o jugadores (`Hugo Pp Fabri`).""",
     },
     "en": {
         "not_allowed": "I can only answer queries for people who are not on the list. Use !help.",
@@ -194,8 +206,13 @@ Equipos: nombre (`Los Betozz`) o jugadores (`Hugo Pp Fabri`). La foto va en el c
         "todo_name": "name", "todo_logo": "logo", "todo_scene": "scene",
         "here": "Here: {list}", "nobody": "nobody", "nobody_noted": "nobody listed",
         "night_is": "The night is {day}.",
-        "photo_roster": "Start screenshot read: I have the teams. Send the final screenshot when it ends. Use !show to check.",
-        "photo_final": "Final screenshot read and merged into the open match. Use !show to check and !ok to save.",
+        "photo_roster": "Start screenshot read (teams only; its numbers do not count). Send the final screenshot when it ends.",
+        "photo_final": "Final screenshot read and merged into the open match. Check it and use !ok to save.",
+        "photo_next": "Done: the next photo counts as the {kind}.", "kind_roster": "start screenshot", "kind_final": "final screenshot",
+        "photo_removed": "Removed the last photo ({kind}). {n} left.", "photo_none": "The open match has no photos.", "side_emptied": "{side}: no players (bots stay).",
+        "photos_list": "Photos of the open match:\n{list}", "photo_line": "{n}. {kind}{read}", "photo_read_yes": " (read)", "photo_read_no": " (stored, not read)",
+        "sources_line": "Data from: {src}.{conf}", "src_typed": "what you typed", "src_scoreboard": "the final screenshot", "src_roster": "the start screenshot",
+        "src_conflicts": " Differences found: {n}.",
         "photo_again": "That photo was already in the open match; nothing done.",
         "photo_conflicts": "Check these differences (what you typed wins, then the final screenshot, then the start one):\n{list}",
         "photo_opened": "Match opened with the photo. {note} Use !show.",
@@ -224,13 +241,15 @@ Equipos: nombre (`Los Betozz`) o jugadores (`Hugo Pp Fabri`). La foto va en el c
         "pf_colors": "Blue {b} (wins {bw}), orange {o} (wins {ow})",
         "pf_dates": "First {first} · last {last} · form {form}",
         "help": """**Write (allow-list)**
-`!new` `!blue Hugo Pp Fabri` `!orange Krane Mayin` `!team blue Los Betozz` `!score 3-2` `!winner blue` `!mode 3v3` `!overtime` `!comeback blue` `!note text`
+`!new` `!blue Hugo Pp Fabri` `!blue +Hugo -Pp` (add or remove without retyping) `!orange Krane Mayin` `!team blue Los Betozz` `!score 3-2` `!winner blue` `!mode 3v3` `!overtime` `!comeback` `!note text`
 `!stats Hugo 2 1 3 5 1200` (goals assists saves shots points) `!goals` `!assists` `!saves` `!shots` `!points` `!owngoal Hugo 1` `!mvp Hugo` `!bot blue 1` `!remove Hugo`
-`!finalmatch` `!champion "Name"` `!ok` `!cancel` `!undo` `!delete <id>`
+`!finalmatch` (THE final of the night, not the photo) `!champion "Name"` `!ok` `!cancel` `!undo` `!delete <id>`
+`!photo` (the next photo is the final screenshot) `!photo start` (the next one is the start screenshot) `!photo remove` (removes the last photo) `!photos` (lists the photos)
 `!here Hugo Mayin` `!left Hugo` `!guest Rafa` `!date 2026-12-10`
 **Queries (everyone)**
-`!show` `!who` `!matches` `!drafts` `!summary` `!preview` `!preview A vs B` `!finals team` `!finals A vs B` `!history A vs B` `!duel Hugo vs Krane`
-Teams: name (`Los Betozz`) or players (`Hugo Pp Fabri`). Send the photo in the channel; it is added to the open match. (Spanish command names also work.)""",
+`!show` `!photos` `!who` `!matches` `!drafts` `!summary` `!preview` `!preview A vs B` `!finals team` `!finals A vs B` `!history A vs B` `!duel Hugo vs Krane`
+Photos: send the image in the channel and it is added to the open match; the bot replies with what it read. What you type wins, then the final screenshot, then the start one. Check with `!show`, save with `!ok`.
+Teams: name (`Los Betozz`) or players (`Hugo Pp Fabri`).""",
     },
 }
 
@@ -272,5 +291,5 @@ def help_messages():
                 cur = ""
             cur = (cur + "\n" + line) if cur else line
         out.append(cur)
-    out.append("Equipos: nombre (`Los Betozz`) o jugadores (`Hugo Pp Fabri`). La foto va en el canal y se agrega al partido abierto.")
+    out.append("Equipos: nombre (`Los Betozz`) o jugadores (`Hugo Pp Fabri`). Fotos: manda la imagen en el canal y se agrega al partido abierto; el bot responde con lo que leyo. Gana lo que escribes, luego la foto final, luego la de inicio. Revisa con `!ver` y guarda con `!ok`.")
     return out

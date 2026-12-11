@@ -18,7 +18,7 @@ If two sources disagree, the bot keeps the most trustworthy one:
 2. the final screenshot
 3. the start screenshot
 
-`!ver` shows the match as it is right now, and lists any disagreement it found ("check these differences"). Nothing is saved until someone types `!ok`.
+`!ver` shows the match as it is right now, and lists any disagreement it found ("check these differences"). Nothing is saved until someone types `!ok`; when it saves, the bot also says where the data came from (what you typed, the final screenshot, the start screenshot) and how many differences it found.
 
 ## The four ways to record a match
 
@@ -61,8 +61,8 @@ You can also start with one way and change your mind: typing and screenshots alw
 
 | Bot says | What it means |
 |---|---|
-| Start screenshot read: I have the teams | It was the start picture (all zeros). Names and sides are in. |
-| Final screenshot read and merged | It had real numbers. They are in the match. |
+| Start screenshot read | It was the start picture (all zeros). Names and sides are in. |
+| Final screenshot read and merged | It had real numbers. They are in the match, and the bot shows the match as it understood it right after. |
 | Photo stored; no reader is configured | The picture is saved but nobody can read it automatically. Type the data. |
 | That photo was already in the open match | Duplicate, ignored. |
 | Check these differences | Something typed or read does not agree. The list says what; what you typed already won. Fix it or ignore it if the typed value is right. |
@@ -74,6 +74,9 @@ The reading is automatic, so **always check with `!ver` before `!ok`**.
 | I want to... | Type |
 |---|---|
 | change who plays on a team | `!azul Hugo Pp` (replaces that team's list) |
+| add or remove one player without retyping | `!azul +Fabri` or `!azul -Pp` (also `!naranja`; all names with a sign) |
+| tell the bot what the next picture is | `!foto` (final screenshot) or `!foto inicio` (start screenshot); you can write it in the same message as the picture |
+| remove a wrong picture | `!foto quitar` (the last one); `!fotos` lists them |
 | name a team | `!equipo azul Los Betozz` |
 | fix a number | `!goles Hugo 2`, `!asist`, `!salv`, `!tiros`, `!puntos`, `!autogol Hugo 1` |
 | set the score | `!marcador 3-2` |
@@ -82,7 +85,7 @@ The reading is automatic, so **always check with `!ver` before `!ok`**.
 | the losing team was ahead at some point (mazapan) | `!mz` (set the score first; no mazapan if you never type it) |
 | mark a bot player | `!bot azul 1` |
 | remove a player | `!quitar Hugo` |
-| mark it as the final of the night | `!final` (and `!campeon "Name"` for the winners' team name) |
+| mark it as THE final of the night (the crowning match; not the same as the final screenshot) | `!final` (and `!campeon "Name"` for the winners' team name) |
 | throw the open match away and start again | `!cancelar` or `!nuevo` |
 | undo the last saved match | `!deshacer` (or `!borrar <number>`) |
 | see the match so far | `!ver` |

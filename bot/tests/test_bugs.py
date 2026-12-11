@@ -253,3 +253,91 @@ class PhotoFlow(unittest.TestCase):
         patch = [c for c in api.calls if c[0] == "PATCH"][-1][2]
         self.assertNotIn("blueScore", patch)
         self.assertNotIn("orangeScore", patch)
+
+
+class PhotoCommands(unittest.TestCase):
+    def kinds(self, api):
+        return [c[1] for c in api.calls if c[1] == "/matches/drafts/open/image"]
+
+    def last_kind(self, api):
+        return api.drafts[1]["evidence"][-1]["kind"]
+
+    def test_foto_inicio_applies_to_the_next_photo_only(self):
+        bot, api = make()
+        self.assertIn("foto de inicio", bot.handle(5, 1, "m", "!foto inicio")[0])
+        bot.photo(5, 1, "m", 10, "a.png", "image/png", b"one")
+        self.assertEqual("ROSTER", self.last_kind(api))
+        api.kind = "SCOREBOARD"
+        bot.photo(5, 1, "m", 11, "b.png", "image/png", b"two")
+        self.assertEqual("SCOREBOARD", self.last_kind(api))
+
+    def test_foto_alone_means_final(self):
+        bot, api = make()
+        self.assertIn("foto final", bot.handle(5, 1, "m", "!foto")[0])
+        api.kind = "ROSTER"       # what AUTO would have said; the explicit word wins
+        bot.photo(5, 1, "m", 10, "a.png", "image/png", b"one")
+        self.assertEqual("SCOREBOARD", self.last_kind(api))
+
+    def test_caption_with_the_photo_sets_its_kind_and_is_not_run_as_a_command(self):
+        bot, api = make()
+        bot.photo(5, 1, "m", 10, "a.png", "image/png", b"one", "!foto inicio")
+        self.assertEqual("ROSTER", self.last_kind(api))
+        self.assertTrue(bot.is_photo_caption("!foto inicio"))
+        self.assertFalse(bot.is_photo_caption("!ver"))
+        self.assertIsNone(bot.store.ch("5")["next_kind"])
+
+    def test_foto_quitar_removes_the_last_photo_and_fotos_lists(self):
+        bot, api = make()
+        bot.photo(5, 1, "m", 10, "a.png", "image/png", b"one")
+        api.kind = "SCOREBOARD"
+        bot.photo(5, 1, "m", 11, "b.png", "image/png", b"two")
+        self.assertIn("2.", bot.handle(5, 2, "x", "!fotos")[0])
+        self.assertIn("Quedan 1", bot.handle(5, 1, "m", "!foto quitar")[0])
+        self.assertEqual(1, len(api.drafts[1]["evidence"]))
+        bot.handle(5, 1, "m", "!foto quitar")
+        self.assertIn("no tiene fotos", bot.handle(5, 1, "m", "!foto quitar")[0])
+
+    def test_foto_with_a_wrong_word_is_a_usage_error(self):
+        bot, _ = make()
+        self.assertIn("No entendi", bot.handle(5, 1, "m", "!foto lado")[0])
+
+    def test_reply_after_the_photo_shows_the_match(self):
+        bot, api = make()
+        orig = api.write
+        def w(method, path, actor, **kw):
+            d = orig(method, path, actor, **kw)
+            if path.endswith("/image"):
+                d["payload"] = {"playedOn": "2026-12-10", "blueScore": 2, "orangeScore": 1, "mode": "1V1",
+                                "players": [{"playerName": "Hugo", "side": "BLUE", "goals": 2}, {"playerName": "Krane", "side": "ORANGE", "goals": 1}]}
+            return d
+        api.write = w
+        api.kind = "SCOREBOARD"
+        out = bot.photo(5, 1, "m", 10, "a.png", "image/png", b"x")[0]
+        self.assertIn("Hugo", out)
+        self.assertIn("Krane", out)
+
+
+class SideEdits(unittest.TestCase):
+    def test_plus_and_minus_edit_a_side_without_retyping(self):
+        bot, api = make()
+        bot.handle(5, 1, "m", "!azul Hugo Pp")
+        bot.handle(5, 1, "m", "!azul +Fabri -Pp")
+        names = [p["playerName"] for p in api.drafts[1]["payload"]["players"] if p["side"] == "BLUE"]
+        self.assertEqual(["Hugo", "Fabri"], names)
+
+    def test_mixing_signed_and_plain_names_is_refused(self):
+        bot, api = make()
+        bot.handle(5, 1, "m", "!azul Hugo")
+        self.assertIn("No entendi", bot.handle(5, 1, "m", "!azul +Pp Fabri")[0])
+
+
+class OkSources(unittest.TestCase):
+    def test_ok_says_where_the_data_came_from(self):
+        bot, api = make()
+        bot.handle(5, 1, "m", "!azul Hugo"); bot.handle(5, 1, "m", "!naranja Krane"); bot.handle(5, 1, "m", "!marcador 1-0")
+        api.drafts[1]["sources"] = ["typed", "scoreboard"]
+        api.drafts[1]["conflicts"] = ["x"]
+        out = bot.handle(5, 1, "m", "!ok")[0]
+        self.assertIn("lo que escribieron", out)
+        self.assertIn("la foto final", out)
+        self.assertIn("Diferencias detectadas: 1", out)
