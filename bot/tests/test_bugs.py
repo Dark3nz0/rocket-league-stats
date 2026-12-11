@@ -94,8 +94,8 @@ class ApiFailures(unittest.TestCase):
         api.get = flaky
         self.assertIn("500", bot.handle(5, 1, "m", "!goles Hugo 1")[0])
         api.get = real
-        self.assertEqual(1, bot.store.ch("5")["draft"])                   # still the same draft, not orphaned
-        self.assertEqual([c for c in api.calls if c[1] == "/matches/drafts" and c[0] == "POST"].__len__(), 1)
+        # the server still has the same open draft and the failed read did not start a second one
+        self.assertEqual([c for c in api.calls if c[1] == "/matches/drafts/open" and c[0] == "POST"].__len__(), 1)
 
     def test_photo_with_network_error_replies(self):
         bot, api = make()
@@ -216,3 +216,40 @@ class SessionDay(unittest.TestCase):
         self.assertEqual("2026-12-11", session_day(datetime(2026, 12, 11, 6, 30, tzinfo=mx)))    # Friday morning is a new day
         utc = ZoneInfo("UTC")                                                                    # the container clock: 04:30 UTC = 22:30 in Mexico City
         self.assertEqual("2026-12-10", session_day(datetime(2026, 12, 11, 4, 30, tzinfo=utc)))
+
+
+class PhotoFlow(unittest.TestCase):
+    def test_roster_photo_then_final_photo_share_one_draft(self):
+        bot, api = make()
+        api.kind = "ROSTER"
+        self.assertIn("inicio", bot.photo(5, 1, "m", 10, "a.png", "image/png", b"start")[0])
+        api.kind = "SCOREBOARD"
+        self.assertIn("final", bot.photo(5, 1, "m", 11, "b.png", "image/png", b"end")[0])
+        self.assertEqual(1, len(api.drafts))
+        self.assertEqual(["ROSTER", "SCOREBOARD"], [e["kind"] for e in api.drafts[1]["evidence"]])
+
+    def test_same_photo_twice_is_reported_and_not_added(self):
+        bot, api = make()
+        bot.photo(5, 1, "m", 10, "a.png", "image/png", b"same")
+        self.assertIn("ya estaba", bot.photo(5, 1, "m", 11, "a.png", "image/png", b"same")[0])
+        self.assertEqual(1, len(api.drafts[1]["evidence"]))
+
+    def test_conflicts_from_the_server_are_shown(self):
+        bot, api = make()
+        orig = api.write
+        def w(method, path, actor, **kw):
+            d = orig(method, path, actor, **kw)
+            if path.endswith("/image"):
+                d["conflicts"] = ["Mayin side: typed ORANGE, scoreboard BLUE"]
+            return d
+        api.write = w
+        self.assertIn("Mayin side", bot.photo(5, 1, "m", 10, "a.png", "image/png", b"x")[0])
+
+    def test_typing_after_a_photo_only_sends_what_changed(self):
+        bot, api = make()
+        bot.photo(5, 1, "m", 10, "a.png", "image/png", b"x")
+        api.drafts[1]["payload"] = {"playedOn": "2026-12-10", "blueScore": 3, "orangeScore": 1, "players": []}
+        bot.handle(5, 1, "m", "!modo 2v2")
+        patch = [c for c in api.calls if c[0] == "PATCH"][-1][2]
+        self.assertNotIn("blueScore", patch)
+        self.assertNotIn("orangeScore", patch)

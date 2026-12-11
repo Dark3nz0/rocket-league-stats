@@ -75,6 +75,7 @@ The report lists anything that did not reconcile with the old summary tables, an
 | [docs/API.md](docs/API.md) | how the REST contract is documented (OpenAPI file, Swagger UI, rules, tests) and how estimated dates work |
 | [claude-code-guide/](claude-code-guide/README.md) | how this project was built with Claude Code, plus a reusable playbook and templates for other teams |
 | [docs/ER-DIAGRAM.md](docs/ER-DIAGRAM.md) | see every table, column and foreign key of the database |
+| [docs/CAPTURE-GUIDE.md](docs/CAPTURE-GUIDE.md) | how to record a match in Discord with typed commands and screenshots, for players (no technical knowledge needed) |
 | [docs/discord-bot/COMMANDS.md](docs/discord-bot/COMMANDS.md) | the Discord bot: every command and who may use it |
 | [docs/VISUAL-OVERVIEW.md](docs/VISUAL-OVERVIEW.md) | pictures: architecture, how a match gets in, roadmap, main tables |
 | [docs/BLUEPRINT.md](docs/BLUEPRINT.md) | know what is fixed, the business rules, and how to rebuild it in another stack |

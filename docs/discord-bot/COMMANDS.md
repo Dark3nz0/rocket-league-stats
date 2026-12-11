@@ -1,5 +1,7 @@
 # Discord bot: command reference (C-6)
 
+Plain-language guide with the four ways to record a match (start screenshot, final screenshot, typed, mixed): [../CAPTURE-GUIDE.md](../CAPTURE-GUIDE.md). Screenshots dropped in the channel go to the open draft of the night, which the server tracks (`/matches/drafts/open`); the bot keeps no draft id.
+
 The bot listens in one private channel (`#💻-rl-capture`) and turns chat into the same capture drafts the API already has
 (see [API.md](../API.md), "Capture drafts"). Documentation is in English; **the commands themselves are Spanish**.
 Prefix: `!`. Status: implemented in `bot/` (v1). Not yet in v1: `!logo` and `!escena` (attach an image to the champion team), the optional shared attendance endpoint, and a reader other than none. Bot replies are in Spanish and live in `bot/rlbot/i18n.py` (Spanish default, English with `BOT_LANG=en`).

@@ -8,10 +8,15 @@ from rlbot.commands import Bot, Store
 class FakeApi:
     """Just enough of the REST API: drafts, resolve, confirm."""
     def __init__(self):
-        self.drafts, self.calls = {}, []
+        self.drafts, self.calls, self.kind = {}, [], "ROSTER"
 
     def get(self, path, **params):
         self.calls.append(("GET", path, params))
+        if path == "/matches/drafts/open":
+            op = [d for d in self.drafts.values() if d["status"] in ("PENDING", "OCR_READY") and d["matchDate"] == params.get("date")]
+            if not op:
+                raise ApiError(404, "no open draft")
+            return op[-1]
         if path.startswith("/matches/drafts/"):
             return self.drafts[int(path.rsplit("/", 1)[1])]
         if path == "/teams/resolve":
@@ -26,10 +31,19 @@ class FakeApi:
 
     def write(self, method, path, actor, **kw):
         self.calls.append((method, path, kw.get("json")))
-        if path == "/matches/drafts":
-            d = {"id": 1, "status": "OCR_READY", "matchDate": kw["json"]["matchDate"], "payload": kw["json"]["payload"]}
+        if path == "/matches/drafts/open":
+            d = {"id": 1, "status": "PENDING", "matchDate": kw["json"]["matchDate"], "payload": None, "evidence": [], "conflicts": []}
             self.drafts[1] = d
             return d
+        if path == "/matches/drafts/open/image":
+            d = self.drafts.get(1) or {"id": 1, "status": "PENDING", "matchDate": kw["params"]["date"], "payload": None, "evidence": [], "conflicts": []}
+            self.drafts[1] = d
+            if not any(e["sha"] == kw["files"]["file"][1] for e in d["evidence"]):
+                d["evidence"].append({"sha": kw["files"]["file"][1], "kind": self.kind, "reader": "PYTHON_OCR"})
+            return d
+        if path.endswith("/discard"):
+            self.drafts[1]["status"] = "DISCARDED"
+            return self.drafts[1]
         if path.endswith("/confirm"):
             self.drafts[1]["status"] = "COMPLETED"
             return {"resultingMatchId": 99}
