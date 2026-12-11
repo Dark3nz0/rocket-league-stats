@@ -48,6 +48,9 @@ class FakeApi:
         if path.endswith("/discard"):
             self.drafts[1]["status"] = "DISCARDED"
             return self.drafts[1]
+        if path.endswith("/dry-run"):
+            return {"persisted": False, "blueScore": 3, "orangeScore": 1, "blueTeamName": None, "orangeTeamName": None,
+                    "players": ["Hugo", "Pp"], "champion": None, "crowned": False, "note": "dry"}
         if path.endswith("/confirm"):
             self.drafts[1]["status"] = "COMPLETED"
             return {"resultingMatchId": 99}
@@ -89,6 +92,27 @@ class Flow(unittest.TestCase):
         self.assertTrue(body["blueLed"]); self.assertFalse(body["orangeLed"])  # no !mz: not a mazapan
         self.assertIn("Pepe", [p["playerName"] for p in body["players"]])      # Pp alias
 
+    def _ready(self):
+        bot, api = make()
+        for c in ("!nuevo", "!azul Hugo Pp", "!naranja Krane Mayin", "!stats Hugo 2", "!goles Krane 1"):
+            bot.handle(5, 1, "m", c)
+        return bot, api
+    def test_probar_never_confirms(self):
+        bot, api = self._ready()
+        out = bot.handle(5, 1, "m", "!probar")
+        self.assertIn("PRUEBA", out[0])
+        self.assertFalse([c for c in api.calls if str(c).find("/confirm") >= 0])
+        self.assertEqual("PENDING", api.drafts[1]["status"])
+    def test_ok_with_dry_run_switch_never_confirms(self):
+        import os
+        os.environ["BOT_DRY_RUN"] = "true"
+        try:
+            bot, api = self._ready()
+            out = bot.handle(5, 1, "m", "!ok")
+        finally:
+            del os.environ["BOT_DRY_RUN"]
+        self.assertIn("PRUEBA", out[0])
+        self.assertFalse([c for c in api.calls if str(c).find("/confirm") >= 0])
     def test_mz_marks_both_led(self):
         bot, api = make()
         bot.handle(5, 1, "m", "!nuevo")

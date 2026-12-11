@@ -20,7 +20,7 @@ MAX_PHOTO = 10 * 1024 * 1024
 
 WRITE = {"nuevo", "azul", "naranja", "equipo", "equipos", "marcador", "ganador", "modo", "extra", "mz", "nota", "stats", "goles", "asist",
          "salv", "tiros", "puntos", "autogol", "mvp", "bot", "quitar", "final", "campeon", "ok", "cancelar", "deshacer",
-         "borrar", "aqui", "seva", "invitado", "fecha", "foto"}
+         "borrar", "aqui", "seva", "invitado", "fecha", "foto", "probar"}
 READ = {"ver", "quienes", "partidos", "borradores", "resumen", "previa", "finales", "historial", "duelo", "ayuda", "fotos"}
 
 
@@ -389,7 +389,23 @@ class Bot:
         self.api.write("POST", f"/matches/drafts/{did}/discard", actor)
         return [t("cancelled")]
 
+    def c_probar(self, ch, actor, args, text):
+        return self._dry(ch, actor)
+    def _dry(self, ch, actor):
+        did, p = self.draft(ch, actor)
+        body, problems = S.finalize(p)
+        if problems:
+            return [t("missing", what=", ".join(problems))]
+        self.put(did, actor, body, p)
+        r = self.api.write("POST", f"/matches/drafts/{did}/dry-run", actor, json={})
+        out = t("dry_ok", blue=r.get("blueTeamName") or S.label(body, "BLUE"), bs=r["blueScore"], os=r["orangeScore"],
+                orange=r.get("orangeTeamName") or S.label(body, "ORANGE"), players=", ".join(r.get("players") or []))
+        if r.get("crowned"):
+            out += t("dry_crown", label=r.get("champion"))
+        return [out]
     def c_ok(self, ch, actor, args, text):
+        if os.environ.get("BOT_DRY_RUN", "").lower() in ("1", "true", "yes"):
+            return self._dry(ch, actor)
         did, p = self.draft(ch, actor)
         body, problems = S.finalize(p)
         if problems:

@@ -311,3 +311,30 @@ Feature: Capture drafts
     When I upload a png file to "/api/v1/matches/drafts/{{did}}/image?kind=ROSTER"
     Then the JSON at "$.evidence" has 1 items
     And the JSON at "$.evidence[0].kind" equals "ROSTER"
+
+  Scenario: A dry run shows the result but saves nothing and leaves the draft open
+    Given I upload a png file to "/api/v1/matches/screenshot?externalRef=discord:dr{{uid}}&source=DISCORD&playedOn={{day2}}"
+    And I remember the JSON at "$.draftId" as "did"
+    When I send PUT to "/api/v1/matches/drafts/{{did}}" with JSON
+      """
+      {"playedOn": "{{day2}}", "blueScore": 3, "orangeScore": 1,
+       "players": [{"playerName": "{{uid}}-dr1", "side": "BLUE", "goals": 3}, {"playerName": "{{uid}}-dr2", "side": "ORANGE", "goals": 1}]}
+      """
+    Then the response status is 200
+    When I send POST to "/api/v1/matches/drafts/{{did}}/dry-run" with JSON
+      """
+      {}
+      """
+    Then the response status is 200
+    And the JSON at "$.persisted" equals false
+    And the JSON at "$.blueScore" equals 3
+    When I send GET to "/api/v1/matches/drafts/{{did}}"
+    Then the JSON at "$.status" equals "OCR_READY"
+    When I send GET to "/api/v1/matches?from={{day2}}&to={{day2}}"
+    Then the response status is 200
+    And the JSON at "$.totalElements" equals 0
+    When I send POST to "/api/v1/matches/drafts/{{did}}/confirm" with JSON
+      """
+      {}
+      """
+    Then the JSON at "$.status" equals "COMPLETED"

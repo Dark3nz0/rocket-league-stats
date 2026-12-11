@@ -131,7 +131,7 @@ Then `docker compose up -d --build backend` (or `scripts/session.sh restart`). C
 
 ### Setting up a match night (what people do)
 
-Follow [CAPTURE-GUIDE.md](CAPTURE-GUIDE.md) (players) and [discord-bot/COMMANDS.md](discord-bot/COMMANDS.md) (every command). In short: type the teams or send the start screenshot, play, send the final screenshot, check with `!ver`, save with `!ok`.
+Rehearsing without keeping anything: type `!probar` instead of `!ok` (shows the result, saves nothing), or set `BOT_DRY_RUN=true` in `.env` and restart the bot so `!ok` never saves. Follow [CAPTURE-GUIDE.md](CAPTURE-GUIDE.md) (players) and [discord-bot/COMMANDS.md](discord-bot/COMMANDS.md) (every command). In short: type the teams or send the start screenshot, play, send the final screenshot, check with `!ver`, save with `!ok`.
 
 Full stack in containers instead: `docker compose up -d --build` (verified on macOS with Colima: db, backup and backend all come up; the API answers on :8080).
 

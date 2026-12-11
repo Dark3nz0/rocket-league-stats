@@ -14,7 +14,7 @@ ALIASES = {
         "finalmatch": "final", "champion": "campeon", "cancel": "cancelar", "undo": "deshacer", "delete": "borrar",
         "here": "aqui", "left": "seva", "guest": "invitado", "date": "fecha", "show": "ver", "who": "quienes",
         "matches": "partidos", "drafts": "borradores", "summary": "resumen", "preview": "previa", "finals": "finales",
-        "history": "historial", "duel": "duelo", "help": "ayuda", "photo": "foto", "photos": "fotos",
+        "history": "historial", "duel": "duelo", "help": "ayuda", "photo": "foto", "photos": "fotos", "try": "probar",
     },
 }
 SIDE_WORDS = {"azul": "BLUE", "naranja": "ORANGE", "blue": "BLUE", "orange": "ORANGE"}
@@ -48,6 +48,7 @@ HELP_ES = [
         ("!foto inicio", "La siguiente foto es la de inicio del juego: solo se usan nombres y lados."),
         ("!foto quitar", "Quita la ultima foto del partido abierto (por ejemplo, una equivocada)."),
         ("!campeon \"Nombre\"", "Nombre con el que se corona al campeon."),
+        ("!probar", "Prueba el guardado sin guardar nada: muestra como quedaria el partido."),
         ("!ok", "Confirma y guarda el partido."),
         ("!cancelar", "Descarta el partido abierto."),
         ("!deshacer", "Borra (con opcion de restaurar) el ultimo partido que guardaste hoy."),
@@ -81,6 +82,8 @@ CATALOGS = {
         "opened": "Partido abierto para {day}. Presentes: {present}.",
         "nobody_listed": "nadie anotado (!aqui)",
         "cancelled": "Partido descartado.",
+        "dry_ok": "PRUEBA (no se guardo nada): {blue} {bs}-{os} {orange}. Jugadores: {players}. Usa !ok para guardarlo de verdad.",
+        "dry_crown": " Con este partido se coronaria a {label}.",
         "saved": "Guardado: partido {id}, {blue} {bs}-{os} {orange}{extra}",
         "extra_tag": " (extra)", "mz_of": " · mazapan de {side}", "rosca_of": " · rosca de {side}",
         "unknown_cmd": "No conozco ese comando. Usa !ayuda.",
@@ -156,7 +159,7 @@ CATALOGS = {
         "help": """**Escribir (lista blanca)**
 `!nuevo` `!azul Hugo Pp Fabri` `!azul +Hugo -Pp` (agregar o quitar sin reescribir) `!naranja Krane Mayin` `!equipo azul Los Betozz` `!marcador 3-2` `!ganador azul` `!modo 3v3` `!extra` `!mz` `!nota texto`
 `!stats Hugo 2 1 3 5 1200` (goles asist salv tiros puntos) `!goles` `!asist` `!salv` `!tiros` `!puntos` `!autogol Hugo 1` `!mvp Hugo` `!bot azul 1` `!quitar Hugo`
-`!final` (esta es LA FINAL de la noche, no la foto) `!campeon "Nombre"` `!ok` `!cancelar` `!deshacer` `!borrar <id>`
+`!final` (esta es LA FINAL de la noche, no la foto) `!campeon "Nombre"` `!probar` (prueba sin guardar) `!ok` `!cancelar` `!deshacer` `!borrar <id>`
 `!foto` (la siguiente foto es la foto final) `!foto inicio` (la siguiente es la de inicio) `!foto quitar` (quita la ultima foto) `!fotos` (lista las fotos)
 `!aqui Hugo Mayin` `!seva Hugo` `!invitado Rafa` `!fecha 2026-12-10`
 **Consultas (todos)**
@@ -170,6 +173,8 @@ Equipos: nombre (`Los Betozz`) o jugadores (`Hugo Pp Fabri`).""",
         "opened": "Match open for {day}. Here: {present}.",
         "nobody_listed": "nobody listed (!here)",
         "cancelled": "Match discarded.",
+        "dry_ok": "TRIAL (nothing was saved): {blue} {bs}-{os} {orange}. Players: {players}. Use !ok to really save it.",
+        "dry_crown": " This match would crown {label}.",
         "saved": "Saved: match {id}, {blue} {bs}-{os} {orange}{extra}",
         "extra_tag": " (overtime)", "mz_of": " · mazapan for {side}", "rosca_of": " · rosca for {side}",
         "unknown_cmd": "I don't know that command. Use !help.",
@@ -245,7 +250,7 @@ Equipos: nombre (`Los Betozz`) o jugadores (`Hugo Pp Fabri`).""",
         "help": """**Write (allow-list)**
 `!new` `!blue Hugo Pp Fabri` `!blue +Hugo -Pp` (add or remove without retyping) `!orange Krane Mayin` `!team blue Los Betozz` `!score 3-2` `!winner blue` `!mode 3v3` `!overtime` `!comeback` `!note text`
 `!stats Hugo 2 1 3 5 1200` (goals assists saves shots points) `!goals` `!assists` `!saves` `!shots` `!points` `!owngoal Hugo 1` `!mvp Hugo` `!bot blue 1` `!remove Hugo`
-`!finalmatch` (THE final of the night, not the photo) `!champion "Name"` `!ok` `!cancel` `!undo` `!delete <id>`
+`!finalmatch` (THE final of the night, not the photo) `!champion "Name"` `!try` (dry run, saves nothing) `!ok` `!cancel` `!undo` `!delete <id>`
 `!photo` (the next photo is the final screenshot) `!photo start` (the next one is the start screenshot) `!photo remove` (removes the last photo) `!photos` (lists the photos)
 `!here Hugo Mayin` `!left Hugo` `!guest Rafa` `!date 2026-12-10`
 **Queries (everyone)**
