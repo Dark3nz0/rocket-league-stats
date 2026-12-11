@@ -20,12 +20,12 @@ for p in dev:
 sys.argv = ["x"]
 ns = {"__file__": os.path.join(HERE, "tune.py")}
 exec(compile(open(os.path.join(HERE, "tune.py")).read().replace("\nmain()\n", "\n"), "t", "exec"), ns)
-ctx = P.Context(known_names=list(names), bot_names=bots, human_names={n for n in names if n not in bots}, noise=ns["learn_noise"](os.path.join(HERE, "..", ".cache", "paddleocr"), dev, names))
+ctx = P.Context(known_names=list(names), bot_names=bots, human_names={n for n in names if n not in bots}, noise=ns["learn_noise"](os.path.join(HERE, "..", ".cache", os.environ.get("OCR_CACHE", "paddleocr")), dev, names))
 dr = DigitReader()
 for label, photos in (("holdout", hold), ("dev", dev)):
     tab = collections.Counter(); reasons = collections.Counter(); missed = []
     for p in photos:
-        d = P.parse([TextBox(**b) for b in json.load(open(os.path.join(HERE, "..", ".cache", "paddleocr", p + ".json")))], ctx)
+        d = P.parse([TextBox(**b) for b in json.load(open(os.path.join(HERE, "..", ".cache", os.environ.get("OCR_CACHE", "paddleocr"), p + ".json")))], ctx)
         if d: verify(d, os.path.join(ROOT, "legacy/data/screenshots", p), dr, unsure_conf=float(os.environ.get('UNSURE', '0.5')))
         flags = review_flags(d, names)
         ok = not compare(d, truth[p])[2]

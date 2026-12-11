@@ -1,8 +1,8 @@
-# ocr-py: local OCR reader (EXPERIMENTAL)
+# ocr-py: local OCR reader
 
 A scoreboard reader that runs on this machine with a Python OCR library: no API key, no cost per photo. It is an
-experiment to compare against the Claude vision reader (`ClaudeVisionReader`) using the same labeled photos. It is not
-connected to the backend yet.
+alternative to the Claude vision reader (`ClaudeVisionReader`), measured on the same labeled photos. The backend reaches it
+through `PythonOcrReader` (reader code `PYTHON_OCR`), see "Running as a service" below.
 
 ## How it is built (swap the OCR library in one place)
 
