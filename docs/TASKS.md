@@ -92,14 +92,16 @@ Trail added now: every non-GET request (and any error) is logged on logger `acce
 
 | ID | Task | Deps | Status |
 |---|---|---|---|
-| F-1 | `frontend/` scaffold (React + TS + Vite), generate API client from OpenAPI | A-1 | TODO |
-| F-2 | Leaderboard page (all-time / year / range) | F-1 | TODO |
-| F-3 | Player profile page (trends, streaks) | F-1,A-4 | TODO |
+| F-1 | `frontend/` scaffold (React + TS + Vite), generate API client from OpenAPI | A-1 | DONE (`frontend/`, `npm run gen:types` for the typed endpoints; stats types by hand until BP-4) |
+| F-2 | Leaderboard page (all-time / year / range) | F-1 | DONE (year, mode, last nights, finals only) |
+| F-3 | Player profile page (trends, streaks) | F-1,A-4 | DONE first version (stats, rolling win rate, recent matches); streaks are on their own page |
 | F-4 | Quick-entry form (roster preload, auto winner, auto rosca w/ override): the Capture area of the web app, same screen as C-7 (ADR 0004) | F-1 | TODO |
 | F-5 | Match feed with notes and image (review mode) | F-1,A-12 | TODO |
-| F-6 | Team and championship pages | F-1,A-6,A-7 | TODO |
+| F-6 | Team and championship pages | F-1,A-6,A-7 | PARTLY DONE: team standings and trophy shelf; name history and logo gallery are not built |
 | F-8 | Crowning dialog after saving a final: ask name / logo / scene only for what `needs*` says | F-4,A-12 | TODO |
 | F-7 | Nginx container + compose service | F-2 | TODO |
+| F-10 | Dashboards v1 in `frontend/`: night recap, leaderboard, streaks, trends and week over week, players head to head, team standings, finals and trophies, records, player profile, bots. Plain SVG charts. Checked against the live API with screenshots | F-1 | `npm run build` clean; each page rendered against the live backend | DONE |
+| F-11 | Dashboards still to build: team head to head and team profile, season and quarter reports, most dramatic match, rivalry of the month, capture health and OCR quality (admin), installable PWA | F-10 | | PENDING |
 
 ## 5. Phase 3 - Screenshot capture
 
