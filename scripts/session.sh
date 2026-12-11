@@ -106,6 +106,7 @@ EOP
   fi
   echo "API"
   curl -fsS -o /dev/null "$URL/v3/api-docs" 2>/dev/null && ok "API answers at $URL" || bad "API does not answer at $URL"
+  curl -fsS "$URL/actuator/health/readiness" 2>/dev/null | grep -q '"UP"' && ok "readiness UP (database reachable)" || bad "readiness is not UP ($URL/actuator/health/readiness)"
   if [ "${APP_AUTH_ENABLED:-false}" = "true" ]; then
     code="$(curl -s -o /dev/null -w '%{http_code}' "$URL/api/v1/records" || true)"
     [ "$code" = "401" ] && ok "no token is refused (401)" || bad "no token answered $code, expected 401"

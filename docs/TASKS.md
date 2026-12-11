@@ -72,7 +72,7 @@ Existing: matches, players, teams (names, logos, members, logo gaps), stats and 
 | AS-2 | Google Drive share links are stored as direct links (`DriveLinks`) | A-2 | `assets.feature` | DONE |
 | AS-3 | Implement `S3AssetStorage` (AWS SDK v2, works with MinIO/R2), then flip `writable()` | A-2 | upload + migrate LOCAL -> S3 tested with MinIO in compose | TODO |
 | AS-4 | Google Drive storage provider for files (screenshots and logos), a new `AssetStorage` class plus a `GDRIVE` row in `storage_providers`; migrate with `AssetMigrationService`. Images stay out of the DB (only `assets` rows) | AS-3 | upload + migrate LOCAL -> GDRIVE tested | TODO (not started, decided 2026-12-09) |
-| A-13 | Actuator health + readiness for compose and future Pi/cloud | P0-4 | `/actuator/health` used by compose | TODO: `scripts/session.sh doctor` checks `/v3/api-docs` meanwhile; the backend has no actuator and compose has no backend healthcheck |
+| A-13 | Actuator health + readiness for compose and future Pi/cloud | P0-4 | `/actuator/health` used by compose | DONE: actuator with health only (liveness, readiness incl. database), compose backend healthcheck, bot waits for a healthy backend, `session.sh doctor` checks readiness, `health.feature` (BR-HEALTH-1) |
 
 ## 3b. Security backlog (review of the app-audit change; not a priority: about 8 trusted users on a LAN)
 | ID | Finding | Severity | Plan | Status |

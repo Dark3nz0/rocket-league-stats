@@ -186,6 +186,9 @@ A frontend only depends on `spec/openapi.json`: generate its API client from tha
 ### Imported history `@BR-INGEST`
 - BR-INGEST-8 Matches rebuilt from the SQL Server backup have source `LEGACY_SQLSERVER`: sides come from team order and points and shots are stored as 0 because the backup does not have them. Only sessions or matches the SQLite data lacks are imported.
 
+### Health `@BR-HEALTH`
+- BR-HEALTH-1 `GET /actuator/health` (no login) answers `{"status":"UP"}` without component details; `/actuator/health/liveness` says the process is alive, `/actuator/health/readiness` says it can serve (the database answers). Nothing else of the actuator is exposed. Compose uses readiness as the backend healthcheck and starts the bot only when the backend is healthy.
+
 ## 4. Configuration contract
 Any implementation reads the same environment variables so deployment files stay identical:
 

@@ -31,7 +31,7 @@ public class SecurityConfig {
             http.authorizeHttpRequests(a -> a.anyRequest().permitAll());
         } else {
             http.authorizeHttpRequests(a -> a
-                    .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**", "/actuator/health").permitAll()
+                    .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**", "/actuator/health", "/actuator/health/**").permitAll()
                     .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                     .requestMatchers(HttpMethod.GET, "/api/v1/**").hasAnyRole("VIEWER", "CAPTURER", "EDITOR", "ADMIN")
                     // CAPTURER: type matches in (drafts, screenshot, new match) but never edit or delete what is saved
