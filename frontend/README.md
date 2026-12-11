@@ -25,5 +25,9 @@ No chart library: `LineChart` in `src/components/ui.tsx` is plain SVG.
 
 ## Not done yet
 
-Nginx container and compose service (F-7), installable PWA manifest, the Capture and Admin areas, team pages with logo galleries (F-6), the season and
+installable PWA manifest, the Capture and Admin areas, team pages with logo galleries (F-6), the season and
 quarter reports, most dramatic match, rivalry of the month, and team head to head. The role of the token decides what a person may see; the API enforces it.
+
+## Docker
+
+`docker compose --profile web up -d --build web` builds the app (Node) and serves it with nginx on `WEB_PORT` (default 8081); nginx proxies `/api` to the backend. The token is still pasted in the page and sent by the browser; nginx does not inject one.
