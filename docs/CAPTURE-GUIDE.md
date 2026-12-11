@@ -27,7 +27,7 @@ If two sources disagree, the bot keeps the most trustworthy one:
 1. When the game starts, drop the start screenshot in the channel. The bot answers that it read the start screenshot and has the teams.
 2. When the game ends, drop the final screenshot. The bot answers that it read the final screenshot and merged it.
 3. Type `!ver` and read it. If something is wrong, fix it with a command (see "Fixing things" below). If the team that lost was ahead at some point (a mazapan), type `!mz` (no extra words; the score must be set first).
-4. Type `!ok` to save.
+4. Type `!ok` to save. Want to rehearse first? Type `!probar`: the bot shows how the match would be saved, but saves nothing and the match stays open.
 
 ### B. Teams typed at the start, final screenshot at the end
 

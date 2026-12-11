@@ -408,11 +408,8 @@ public class DraftController {
         return get(id);
     }
 
-    /** Turn the draft into a match. Optional body = last corrections; without it the stored payload is used. */
-    @PostMapping("/{id}/confirm")
-    @Transactional
-    public DraftDto confirm(@PathVariable long id, @RequestBody(required = false) JsonNode corrections) {
-        DraftDto d = requireOpen(id);
+    private IngestMatchCommand buildCommand(DraftDto d, JsonNode corrections) {
+        long id = d.id();
         JsonNode source = corrections != null && !corrections.isNull() && !corrections.isEmpty() ? corrections : d.payload();
         if (source == null || source.isNull()) throw new IllegalArgumentException("draft " + id + " has no match data yet; PUT it first");
         if (!source.isObject()) throw new IllegalArgumentException("the match body must be a JSON object");
@@ -429,6 +426,37 @@ public class DraftController {
         }
         var violations = validator.validate(cmd);
         if (!violations.isEmpty()) throw new ConstraintViolationException(violations);
+        return cmd;
+    }
+
+    public record DryRunDto(boolean persisted, String playedOn, String gameMode, int blueScore, int orangeScore,
+                            String blueTeamName, String orangeTeamName, List<String> players,
+                            String champion, boolean crowned, String note) {}
+
+    /** Run the whole ingestion for the draft inside a transaction that is always rolled back; the draft stays open. */
+    @PostMapping("/{id}/dry-run")
+    @Transactional
+    public DryRunDto dryRun(@PathVariable long id, @RequestBody(required = false) JsonNode corrections) {
+        DraftDto d = requireOpen(id);
+        IngestMatchCommand cmd = buildCommand(d, corrections);
+        IngestResult r = ingestion.ingest(cmd);
+        var m = r.match();
+        List<String> names = m.getStats().stream().map(x -> x.getPlayer().getName() + (x.getPlayer().isBot() ? " (bot)" : "")).toList();
+        var c = r.crowning();
+        DryRunDto out = new DryRunDto(false, String.valueOf(m.getPlayedOn()), String.valueOf(m.getGameMode()), m.getBlueScore(),
+                m.getOrangeScore(), m.getBlueTeamName(), m.getOrangeTeamName(), names,
+                c == null ? null : c.teamLabel(), c != null, "dry run: nothing was saved");
+        org.springframework.transaction.interceptor.TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
+        return out;
+    }
+
+    /** Turn the draft into a match. Optional body = last corrections; without it the stored payload is used. */
+    @PostMapping("/{id}/confirm")
+    @Transactional
+    public DraftDto confirm(@PathVariable long id, @RequestBody(required = false) JsonNode corrections) {
+        DraftDto d = requireOpen(id);
+        IngestMatchCommand cmd = buildCommand(d, corrections);
+
         IngestResult result = ingestion.ingest(cmd);
         long matchId = result.match().getId();
         audit.track("pending_match_uploads", List.of("id"), "id = :id", Map.of("id", id), () ->

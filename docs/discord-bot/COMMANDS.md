@@ -31,7 +31,8 @@ An allow-list of Discord user ids in the bot's environment (git-ignored `.env`):
 | `!nuevo` | Opens an empty match, to type everything by hand. |
 | `!ver` | Shows the open match: sides, score, players, MVP, rosca, super rosca, mazapan (when present), what is still missing and the differences between what was typed and the screenshots. |
 | `!fotos` | Lists the screenshots of the open match (start or final, read or only stored). |
-| `!ok` | Confirms and saves the match. |
+| `!probar` | Dry run: shows how the match would be saved, saves nothing; the draft stays open. |
+| `!ok` | Confirms and saves the match. With `BOT_DRY_RUN=true` the bot behaves like `!probar` and never saves. |
 | `!cancelar` | Discards the open match. |
 | `!deshacer` | Soft-deletes the last match this user saved tonight. |
 | `!borrar <id>` | Soft-deletes a saved match by id (needs the id from `!partidos`). |

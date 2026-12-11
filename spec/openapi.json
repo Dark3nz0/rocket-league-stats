@@ -447,6 +447,49 @@
         },
         "type": "object"
       },
+      "DryRunDto": {
+        "properties": {
+          "blueScore": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "blueTeamName": {
+            "type": "string"
+          },
+          "champion": {
+            "type": "string"
+          },
+          "crowned": {
+            "type": "boolean"
+          },
+          "gameMode": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "orangeScore": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "orangeTeamName": {
+            "type": "string"
+          },
+          "persisted": {
+            "type": "boolean"
+          },
+          "playedOn": {
+            "type": "string"
+          },
+          "players": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "EstimatedDateDto": {
         "properties": {
           "id": {
@@ -3074,6 +3117,46 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/DraftDto"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "draft-controller"
+        ]
+      }
+    },
+    "/api/v1/matches/drafts/{id}/dry-run": {
+      "post": {
+        "operationId": "dryRun",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JsonNode"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/DryRunDto"
                 }
               }
             },
