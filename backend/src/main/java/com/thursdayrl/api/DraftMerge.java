@@ -83,6 +83,17 @@ final class DraftMerge {
         }
     }
 
+    /**
+     * Key of a player row inside one layer: the canonical name. Bots are different: several bots may share a name ("Bot") and
+     * even sit on both sides, so a bot is keyed by name, side and how many of them came before in the same list.
+     */
+    static String rowKey(String canonName, JsonNode row, Map<String, Integer> seen) {
+        if (!row.path("bot").asBoolean(false)) return canonName;
+        String base = canonName + "|bot|" + row.path("side").asText("");
+        int n = seen.merge(base, 1, Integer::sum);
+        return base + "|" + n;
+    }
+
     private static boolean isObj(JsonNode n) { return n != null && n.isObject(); }
 
     private static ObjectNode overlay(ObjectNode into, ObjectNode from) {
@@ -93,12 +104,13 @@ final class DraftMerge {
     /** players of one layer keyed by canonical name, restricted to the allowed fields when given */
     private static Map<String, ObjectNode> rows(ObjectMapper mapper, JsonNode layer, Function<String, String> canon, Set<String> allowed) {
         Map<String, ObjectNode> out = new LinkedHashMap<>();
+        Map<String, Integer> seen = new java.util.HashMap<>();
         if (!isObj(layer) || !layer.path("players").isArray()) return out;
         for (JsonNode p : layer.get("players")) {
             if (!p.isObject() || !p.hasNonNull("playerName")) continue;
             ObjectNode row = mapper.createObjectNode();
             p.fields().forEachRemaining(e -> { if ((allowed == null || allowed.contains(e.getKey())) && !e.getValue().isNull()) row.set(e.getKey(), e.getValue()); });
-            out.putIfAbsent(canon.apply(p.get("playerName").asText()), row);
+            out.putIfAbsent(rowKey(canon.apply(p.get("playerName").asText()), p, seen), row);
         }
         return out;
     }

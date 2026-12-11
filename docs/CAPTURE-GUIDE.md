@@ -97,6 +97,7 @@ A player who left and was replaced by a bot is normal: the final screenshot may 
 
 - **Names**: typing `Pp` or `Vic` works, the bot knows nicknames and typos from earlier nights.
 - **Date**: the night counts from afternoon until 6 a.m. Mexico City time. Use `!fecha 2026-12-10` only if it picked the wrong day.
+- **A match left open from another day**: if the bot says there is an open match of another day, use `!fecha <that day>` to continue it or `!cancelar` to throw it away. `!fecha` also moves the open match to the new night.
 - **One match at a time**: there is no way to play two games at once in the bot. Finish with `!ok` or `!cancelar` before starting the next.
 - **Nothing is lost if the bot restarts**: the open match is stored in the system, not in the bot.
 - **Nothing is saved until `!ok`**.

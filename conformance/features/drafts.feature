@@ -285,3 +285,29 @@ Feature: Capture drafts
       {"blueScore": 1}
       """
     Then the JSON at "$.sources" contains "typed"
+
+  Scenario: Several bots with the same name stay separate players
+    When I send POST to "/api/v1/matches/drafts/open" with JSON
+      """
+      {"matchDate": "{{day}}"}
+      """
+    And I remember the JSON at "$.id" as "did"
+    And I send PATCH to "/api/v1/matches/drafts/{{did}}" with JSON
+      """
+      {"players": [{"playerName": "{{uid}}-h1", "side": "BLUE"}, {"playerName": "Bot", "side": "BLUE", "bot": true}, {"playerName": "Bot", "side": "BLUE", "bot": true},
+                   {"playerName": "{{uid}}-h2", "side": "ORANGE"}, {"playerName": "Bot", "side": "ORANGE", "bot": true}]}
+      """
+    Then the JSON at "$.payload.players" has 5 items
+    When I send PATCH to "/api/v1/matches/drafts/{{did}}" with JSON
+      """
+      {"mode": "3V3"}
+      """
+    Then the JSON at "$.payload.players" has 5 items
+
+  Scenario: The same image sent again with another kind is relabelled
+    When I upload a png file to "/api/v1/matches/drafts/open/image?date={{day}}&kind=SCOREBOARD"
+    Then the JSON at "$.evidence[0].kind" equals "SCOREBOARD"
+    And I remember the JSON at "$.id" as "did"
+    When I upload a png file to "/api/v1/matches/drafts/{{did}}/image?kind=ROSTER"
+    Then the JSON at "$.evidence" has 1 items
+    And the JSON at "$.evidence[0].kind" equals "ROSTER"

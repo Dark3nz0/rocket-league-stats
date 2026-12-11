@@ -13,7 +13,7 @@ class FakeApi:
     def get(self, path, **params):
         self.calls.append(("GET", path, params))
         if path == "/matches/drafts/open":
-            op = [d for d in self.drafts.values() if d["status"] in ("PENDING", "OCR_READY") and d["matchDate"] == params.get("date")]
+            op = [d for d in self.drafts.values() if d["status"] in ("PENDING", "OCR_READY") and (params.get("date") is None or d["matchDate"] == params.get("date"))]
             if not op:
                 raise ApiError(404, "no open draft")
             return op[-1]
@@ -53,6 +53,8 @@ class FakeApi:
             return {"resultingMatchId": 99}
         if method == "PATCH":
             self.drafts[1]["payload"] = {**(self.drafts[1]["payload"] or {}), **kw["json"]}
+            if "playedOn" in kw["json"]:
+                self.drafts[1]["matchDate"] = kw["json"]["playedOn"]
         return self.drafts.get(1)
 
 

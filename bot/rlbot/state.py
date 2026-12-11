@@ -23,6 +23,7 @@ def blank(day):
 def normalize(p):
     """A draft from the server may carry players with only a name and side (typed roster, start screenshot): fill the numbers."""
     p.setdefault("players", [])
+    p["players"] = [x for x in p["players"] if x.get("side") in ("BLUE", "ORANGE")]   # a row with no side cannot be placed; the server keeps it in the draft
     for x in p["players"]:
         for k, v in new_player(x.get("playerName", ""), x.get("side")).items():
             x.setdefault(k, v)
@@ -44,7 +45,8 @@ def new_player(name, side, bot=False):
 def set_side(p, side, names):
     """Replace the players of a side, keeping the stats of anyone who stays."""
     p = copy.deepcopy(p)
-    keep = {x["playerName"].lower(): x for x in p["players"] if x["side"] == side}
+    keep = {x["playerName"].lower(): x for x in p["players"] if x["side"] == side and not x["bot"]}
+    bots = [x for x in p["players"] if x["side"] == side and x["bot"]]     # several bots may share a name: keep every one
     others = [x for x in p["players"] if x["side"] != side]
     mine = []
     for n in names:
@@ -52,10 +54,7 @@ def set_side(p, side, names):
         if n.lower() in {x["playerName"].lower() for x in others}:
             raise StateError(t("on_other_side", name=n))
         mine.append(keep.get(n.lower()) or new_player(n, side))
-    for x in keep.values():
-        if x["bot"] and x not in mine:
-            mine.append(x)
-    p["players"] = others + mine
+    p["players"] = others + mine + bots
     return p
 
 

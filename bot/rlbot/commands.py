@@ -126,14 +126,23 @@ class Bot:
     def day(self, ch):
         return self.store.ch(ch)["day"] or self.today()
 
-    def draft(self, ch, actor, create=False):
-        """The open draft of the night: (id, body). The server knows which one is open (one game at a time), the bot keeps no id."""
+    def draft(self, ch, actor, create=False, any_day=False):
+        """The open draft of the night: (id, body). The server knows which one is open (one game at a time), the bot keeps no id.
+        An open draft of ANOTHER day is never silently mixed with tonight's: the bot says so (any_day=True is for !cancelar and !nuevo)."""
         day = self.day(ch)
         try:
-            d = self.api.get("/matches/drafts/open", date=day)
+            d = self.api.get("/matches/drafts/open", date=None if any_day else day)
         except ApiError as e:
             if e.status != 404:
                 raise
+            try:
+                other = self.api.get("/matches/drafts/open")
+            except ApiError as e2:
+                if e2.status != 404:
+                    raise
+                other = None
+            if other:
+                raise S.StateError(t("open_other_day", day=other["matchDate"]))
             if not create:
                 raise S.StateError(t("no_open"))
             d = self.api.write("POST", "/matches/drafts/open", actor, json={"matchDate": day, "source": "DISCORD"})
@@ -184,7 +193,7 @@ class Bot:
     def c_nuevo(self, ch, actor, args, text):
         c = self.store.ch(ch)
         try:
-            did, _ = self.draft(ch, actor)
+            did, _ = self.draft(ch, actor, any_day=True)
             self.api.write("POST", f"/matches/drafts/{did}/discard", actor)
         except (S.StateError, ApiError):
             pass
@@ -376,7 +385,7 @@ class Bot:
 
     def c_cancelar(self, ch, actor, args, text):
         c = self.store.ch(ch)
-        did, _ = self.draft(ch, actor)
+        did, _ = self.draft(ch, actor, any_day=True)
         self.api.write("POST", f"/matches/drafts/{did}/discard", actor)
         return [t("cancelled")]
 
@@ -482,6 +491,11 @@ class Bot:
 
     def c_fecha(self, ch, actor, args, text):
         day = date.fromisoformat(args[0]).isoformat()
+        try:                                    # an open match moves to the new day with the night, it is not left behind
+            did, _ = self.draft(ch, actor, any_day=True)
+            self.api.write("PATCH", f"/matches/drafts/{did}", actor, json={"playedOn": day})
+        except (S.StateError, ApiError):
+            pass
         self.store.ch(ch)["day"] = day
         self.store.save()
         return [t("night_is", day=day)]
@@ -612,18 +626,22 @@ class Bot:
         """Any screenshot goes to the open draft of the night; the reply says what it was and shows what the match looks like now."""
         ch, actor = str(channel), f"discord:{user_name}"
         files = {"file": (filename, data, content_type or "image/png")}
+        if self.is_photo_caption(caption) and shlex.split(caption.strip())[1:2] in (["quitar"], ["remove"]):
+            return [t("photo_quitar_alone")]
         kind = self._photo_kind(ch, caption)
         try:
             before = None
             try:
-                before = len(self.api.get("/matches/drafts/open", date=self.day(ch)).get("evidence") or [])
+                before = [e.get("kind") for e in self.api.get("/matches/drafts/open", date=self.day(ch)).get("evidence") or []]
             except ApiError as e:
                 if e.status != 404:
                     raise
             d = self.api.write("POST", "/matches/drafts/open/image", actor, files=files,
                                params={"date": self.day(ch), "source": "DISCORD", "kind": kind})
             evidence = d.get("evidence") or []
-            if before is not None and len(evidence) == before:
+            if before is not None and len(evidence) == len(before):
+                if [e.get("kind") for e in evidence] != before:
+                    return [t("photo_relabelled", kind=t("kind_roster" if kind == "ROSTER" else "kind_final"))]
                 return [t("photo_again")]
             last = evidence[-1] if evidence else {}
             if not last.get("reader"):

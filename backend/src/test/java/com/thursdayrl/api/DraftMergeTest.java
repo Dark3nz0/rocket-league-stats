@@ -88,4 +88,17 @@ class DraftMergeTest {
         assertEquals(1, r.payload().get("players").size());
         assertTrue(r.conflicts().stream().anyMatch(c -> c.contains("Vict0r03")));
     }
+
+    @Test void severalBotsWithTheSameNameStayDistinct_onBothSides() throws Exception {
+        var r = merge("""
+            {"players":[{"playerName":"A","side":"BLUE"},{"playerName":"Bot","side":"BLUE","bot":true},{"playerName":"Bot","side":"BLUE","bot":true},
+                        {"playerName":"B","side":"ORANGE"},{"playerName":"Bot","side":"ORANGE","bot":true}]}""", null, null);
+        assertEquals(5, r.payload().get("players").size());
+    }
+
+    @Test void botsFromAScreenshotAreKeptEvenWhenTheyShareAName() throws Exception {
+        var r = merge(null, """
+            {"players":[{"playerName":"Bot","side":"BLUE","bot":true,"points":5},{"playerName":"Bot","side":"BLUE","bot":true,"points":9}]}""", null);
+        assertEquals(2, r.payload().get("players").size());
+    }
 }
