@@ -1,0 +1,30 @@
+:root { color-scheme: dark; --bg:#0f172a; --card:#1e293b; --line:#334155; --text:#e2e8f0; --muted:#94a3b8; --blue:#38bdf8; --orange:#f97316; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font:15px/1.45 system-ui, sans-serif; }
+header { display:flex; flex-wrap:wrap; gap:.5rem 1rem; align-items:center; padding:.6rem 1rem; background:#0b1220; border-bottom:1px solid var(--line); position:sticky; top:0; z-index:2; }
+header h1 { font-size:1rem; margin:0 .5rem 0 0; }
+nav { display:flex; flex-wrap:wrap; gap:.25rem; flex:1; }
+nav a { color:var(--muted); text-decoration:none; padding:.25rem .6rem; border-radius:6px; }
+nav a.active { background:var(--card); color:var(--text); }
+main { max-width:1100px; margin:0 auto; padding:1rem; }
+h2 { font-size:1.05rem; margin:.2rem 0 .6rem; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:1rem; margin-bottom:1rem; }
+.grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:1rem; }
+.scroll { overflow-x:auto; }
+table { border-collapse:collapse; width:100%; }
+th, td { padding:.35rem .6rem; border-bottom:1px solid var(--line); text-align:left; white-space:nowrap; }
+th { color:var(--muted); font-weight:600; user-select:none; }
+.num { text-align:right; font-variant-numeric:tabular-nums; }
+.muted { color:var(--muted); } .error { color:#fca5a5; }
+.stats { display:flex; flex-wrap:wrap; gap:.75rem; }
+.stat { background:#0f172a; border:1px solid var(--line); border-radius:8px; padding:.5rem .9rem; min-width:90px; }
+.stat .v { font-size:1.4rem; font-weight:700; } .stat .l { color:var(--muted); font-size:.8rem; }
+.filters { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; margin-bottom:.8rem; }
+select, input, button { background:#0f172a; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:.3rem .5rem; font:inherit; }
+button { cursor:pointer; }
+.token form { display:flex; gap:.3rem; }
+.chart { width:100%; height:auto; } .chart .grid { stroke:var(--line); } .chart .axis { fill:var(--muted); font-size:10px; }
+.legend { display:flex; flex-wrap:wrap; gap:.8rem; color:var(--muted); font-size:.85rem; } .legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:.3rem; }
+a { color:var(--blue); }
+.win { color:#86efac; } .loss { color:#fca5a5; }
+@media (max-width:600px) { main { padding:.6rem; } th, td { padding:.3rem .4rem; font-size:.9rem; } }
