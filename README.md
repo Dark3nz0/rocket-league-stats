@@ -6,7 +6,7 @@ recorded once and every number (wins, goals, saves, roscas, mazapans, streaks, f
 by player or by team, for any week, quarter or year.
 
 **Status:** the foundation is merged and the real history is imported (SQLite, spreadsheets and the SQL Server backup
-reconciled into one database). The Discord bot captures matches live. Dashboards and automatic capture from screenshots/replays are next (see the [roadmap](docs/ROADMAP.md)).
+reconciled into one database). The Discord bot captures matches live. Dashboards (`frontend/`, read-only first version) and screenshot reading (local Python OCR or Claude vision, drafts you confirm) exist; replay tools and the capture area of the web app are next (see the [roadmap](docs/ROADMAP.md)).
 
 ## What it keeps
 - Every match: date, mode, teams, score, final or not, screenshot, notes, "was ahead" flags (for mazapan)
