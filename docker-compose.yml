@@ -63,6 +63,12 @@ services:
       APP_SCREENSHOT_PYTHON_OCR_REJECT_REVIEW: ${APP_SCREENSHOT_PYTHON_OCR_REJECT_REVIEW:-false}
     volumes:
       - match_uploads:/app/uploads
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:8080/actuator/health/readiness || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
 
   # Local OCR service (profile "ocr": docker compose --profile ocr up -d --build ocr). Used by the PYTHON_OCR reader. Big image
   # (about 3 GB: PaddleOCR + models), built once. Not started by default and not reachable from outside the compose network.
@@ -87,7 +93,8 @@ services:
     container_name: rl_bot
     restart: unless-stopped
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     environment:
       API_BASE: http://backend:8080
       APP_SERVICE_TOKEN: ${APP_SERVICE_TOKEN:?set APP_SERVICE_TOKEN in .env}

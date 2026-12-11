@@ -50,3 +50,19 @@ app:
 springdoc:
   swagger-ui:
     path: /swagger-ui.html
+
+# Health for compose and orchestrators: only /actuator/health is exposed, without details.
+# liveness = the process is up; readiness = it can serve (the database answers).
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+      group:
+        readiness:
+          include: readinessState,db
