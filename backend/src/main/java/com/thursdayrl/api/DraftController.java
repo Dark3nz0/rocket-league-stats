@@ -55,6 +55,7 @@ public class DraftController {
     private final AssetService assets;
     private final AuditLog audit;
     private final ObjectMapper mapper;
+    private final org.springframework.transaction.support.TransactionTemplate tx;
     private final MatchIngestionPort ingestion;
     private final Validator validator;
     private final com.thursdayrl.screenshots.ScreenshotProperties props;
@@ -62,7 +63,9 @@ public class DraftController {
 
     public DraftController(NamedParameterJdbcTemplate jdbc, AssetService assets, AuditLog audit, ObjectMapper mapper,
                            MatchIngestionPort ingestion, Validator validator,
-                           com.thursdayrl.screenshots.ScreenshotProperties props, com.thursdayrl.screenshots.ReaderChain readers) {
+                           com.thursdayrl.screenshots.ScreenshotProperties props, com.thursdayrl.screenshots.ReaderChain readers,
+                           org.springframework.transaction.PlatformTransactionManager txm) {
+        this.tx = new org.springframework.transaction.support.TransactionTemplate(txm);
         this.jdbc = jdbc; this.assets = assets; this.audit = audit; this.mapper = mapper;
         this.ingestion = ingestion; this.validator = validator; this.props = props; this.readers = readers;
     }
@@ -132,30 +135,48 @@ public class DraftController {
 
     /**
      * Attach a screenshot to an open draft as evidence. kind=SCOREBOARD (default) is the final table; kind=ROSTER is the
-     * screenshot taken when the game starts (names, sides and bots only, its numbers are ignored). When a reader is configured
-     * it reads the image; typed values always win, then the final scoreboard, then the roster. The same image sent twice
-     * to one draft is ignored.
+     * screenshot taken when the game starts (names, sides and bots only, its numbers are ignored); AUTO lets the reading decide.
+     * When a reader is configured it reads the image, but the reading runs OUTSIDE any transaction or lock (it can take a
+     * minute), and only the short database work is transactional. Typed values always win, then the final scoreboard, then the
+     * roster. The same image sent twice to one draft is stored once; sent again with another explicit kind, it is relabelled.
      */
     @PostMapping(path = "/{id}/image", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
-    @Transactional
     public DraftDto attachImage(@PathVariable long id, @RequestParam("file") org.springframework.web.multipart.MultipartFile file,
                                 @RequestParam(required = false) String kind) throws java.io.IOException {
-        DraftDto d = requireOpen(id);
         String k = kindOf(kind);
         byte[] bytes = file.getBytes();
         String sha = sha256(bytes);
-        if (!jdbc.queryForList("SELECT id FROM draft_evidence WHERE draft_id = :d AND sha256 = :h", Map.of("d", id, "h", sha), Long.class).isEmpty()) {
+        DraftDto probe = get(id);                       // 404 for an unknown draft before spending time on OCR
+        if (probe.status().equals("COMPLETED") || probe.status().equals("DISCARDED")) throw new ResponseStatusException(HttpStatus.CONFLICT, "draft " + id + " is already " + probe.status());
+        Reading r = jdbc.queryForList("SELECT id FROM draft_evidence WHERE draft_id = :d AND sha256 = :h", Map.of("d", id, "h", sha), Long.class).isEmpty()
+                ? read(bytes, file.getContentType()) : null;
+        return tx.execute(s -> store(id, k, sha, file, bytes, r));
+    }
+
+    private record Reading(String reader, JsonNode draft) {}
+
+    /** The slow part: run the configured readers. No transaction, no lock. */
+    private Reading read(byte[] bytes, String contentType) {
+        if (!props.mode().equals("READ_AND_STORE")) return new Reading(null, null);
+        var out = readers.read(bytes, contentType);
+        return new Reading(out.reader(), out.draft() == null ? null : mapper.valueToTree(out.draft()));
+    }
+
+    private DraftDto store(long id, String k, String sha, org.springframework.web.multipart.MultipartFile file, byte[] bytes, Reading r) {
+        requireOpen(id);
+        var same = jdbc.query("SELECT id, kind FROM draft_evidence WHERE draft_id = :d AND sha256 = :h", Map.of("d", id, "h", sha), (rs, i) -> new Object[]{rs.getLong(1), rs.getString(2)});
+        if (!same.isEmpty()) {
+            if (!k.equals("AUTO") && !k.equals(same.get(0)[1])) {
+                jdbc.update("UPDATE draft_evidence SET kind = :k WHERE id = :e", Map.of("k", k, "e", same.get(0)[0]));
+                recompute(id);
+            }
             return get(id);
         }
-        var asset = assets.upload(bytes, file.getOriginalFilename(), file.getContentType());
-        String reader = null;
-        JsonNode reading = null;
-        if (props.mode().equals("READ_AND_STORE")) {
-            var out = readers.read(bytes, file.getContentType());
-            reader = out.reader();
-            if (out.draft() != null) reading = mapper.valueToTree(out.draft());
-        }
-        addEvidence(id, k, asset, sha, reader, reading);
+        Reading reading = r != null ? r : new Reading(null, null);   // a concurrent identical upload won the race: nothing was read, store plainly
+        try {
+            var asset = assets.upload(bytes, file.getOriginalFilename(), file.getContentType());
+            addEvidence(id, k, asset, sha, reading.reader(), reading.draft());
+        } catch (java.io.IOException e) { throw new IllegalStateException(e); }
         return get(id);
     }
 
@@ -205,12 +226,11 @@ public class DraftController {
      * scored is taken as the roster screenshot, anything else as the final table. The caller needs no draft id.
      */
     @PostMapping(path = "/open/image", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
-    @Transactional
     public DraftDto openImage(@RequestParam("file") org.springframework.web.multipart.MultipartFile file,
                               @RequestParam(required = false) LocalDate date, @RequestParam(required = false) String source,
                               @RequestParam(required = false, defaultValue = "AUTO") String kind) throws java.io.IOException {
         LocalDate day = date != null ? date : LocalDate.now();
-        long id = openOrCreate(day, source, com.thursdayrl.audit.Actor.get());
+        long id = tx.execute(s -> openOrCreate(day, source, com.thursdayrl.audit.Actor.get()));   // the lock is held only for this
         return attachImage(id, file, kind);
     }
 
@@ -270,12 +290,14 @@ public class DraftController {
     private ArrayNode typedPlayers(JsonNode incoming, JsonNode typedBefore, JsonNode shown) {
         Function<String, String> canon = canon();
         Map<String, JsonNode> was = new HashMap<>(), eff = new HashMap<>();
-        if (typedBefore != null && typedBefore.path("players").isArray()) for (JsonNode p : typedBefore.get("players")) if (p.hasNonNull("playerName")) was.put(canon.apply(p.get("playerName").asText()), p);
-        if (shown != null && shown.path("players").isArray()) for (JsonNode p : shown.get("players")) if (p.hasNonNull("playerName")) eff.put(canon.apply(p.get("playerName").asText()), p);
+        Map<String, Integer> seenWas = new HashMap<>(), seenEff = new HashMap<>();
+        if (typedBefore != null && typedBefore.path("players").isArray()) for (JsonNode p : typedBefore.get("players")) if (p.hasNonNull("playerName")) was.put(DraftMerge.rowKey(canon.apply(p.get("playerName").asText()), p, seenWas), p);
+        if (shown != null && shown.path("players").isArray()) for (JsonNode p : shown.get("players")) if (p.hasNonNull("playerName")) eff.put(DraftMerge.rowKey(canon.apply(p.get("playerName").asText()), p, seenEff), p);
+        Map<String, Integer> seenIn = new HashMap<>();
         ArrayNode out = mapper.createArrayNode();
         for (JsonNode p : incoming) {
             if (!p.isObject() || !p.hasNonNull("playerName")) { out.add(p); continue; }
-            String key = canon.apply(p.get("playerName").asText());
+            String key = DraftMerge.rowKey(canon.apply(p.get("playerName").asText()), p, seenIn);
             JsonNode before = was.get(key), now = eff.get(key);
             ObjectNode row = mapper.createObjectNode();
             p.fields().forEachRemaining(e -> {

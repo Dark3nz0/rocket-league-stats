@@ -341,3 +341,62 @@ class OkSources(unittest.TestCase):
         self.assertIn("lo que escribieron", out)
         self.assertIn("la foto final", out)
         self.assertIn("Diferencias detectadas: 1", out)
+
+
+class BugHunt(unittest.TestCase):
+    def test_two_bots_on_a_side_survive_rebuilding_the_side(self):
+        from rlbot import state as S
+        p = S.blank("2026-12-10")
+        p["players"] = [S.new_player("A", "BLUE"), S.new_player("Bot", "BLUE", True), S.new_player("Bot", "BLUE", True)]
+        q = S.set_side(p, "BLUE", ["A", "B"])
+        self.assertEqual(2, sum(1 for x in q["players"] if x["bot"]))
+        self.assertEqual(4, len(q["players"]))
+
+    def test_a_player_without_a_side_does_not_crash_ver(self):
+        bot, api = make()
+        bot.handle(5, 1, "m", "!azul Hugo"); bot.handle(5, 1, "m", "!naranja Krane")
+        api.drafts[1]["payload"]["players"].append({"playerName": "Ghost"})
+        self.assertNotIn("Algo fallo", bot.handle(5, 1, "m", "!ver")[0])
+
+    def test_an_open_draft_of_another_day_is_named_not_orphaned(self):
+        bot, api = make()
+        bot.handle(5, 1, "m", "!azul Hugo")
+        bot.handle(5, 1, "m", "!fecha 2026-12-11") if False else None
+        bot.store.ch("5")["day"] = "2026-12-11"      # the night moved on without the draft
+        out = bot.handle(5, 1, "m", "!azul Pp")[0]
+        self.assertIn("otro dia", out)
+        self.assertEqual(1, len([c for c in api.calls if c[0] == "POST" and c[1] == "/matches/drafts/open"]))   # no second draft
+
+    def test_fecha_moves_the_open_draft_with_the_night(self):
+        bot, api = make()
+        bot.handle(5, 1, "m", "!azul Hugo")
+        bot.handle(5, 1, "m", "!fecha 2026-12-11")
+        self.assertEqual("2026-12-11", api.drafts[1]["matchDate"])
+        self.assertNotIn("otro dia", bot.handle(5, 1, "m", "!azul Hugo Pp")[0])
+
+    def test_cancelar_finds_a_draft_of_another_day(self):
+        bot, api = make()
+        bot.handle(5, 1, "m", "!azul Hugo")
+        bot.store.ch("5")["day"] = "2026-12-11"
+        self.assertIn("descart", bot.handle(5, 1, "m", "!cancelar")[0].lower())
+        self.assertEqual("DISCARDED", api.drafts[1]["status"])
+
+    def test_foto_quitar_as_a_caption_does_not_upload_the_picture(self):
+        bot, api = make()
+        out = bot.photo(5, 1, "m", 10, "a.png", "image/png", b"x", "!foto quitar")
+        self.assertIn("sin adjuntar", out[0])
+        self.assertEqual([], [c for c in api.calls if c[1] == "/matches/drafts/open/image"])
+
+    def test_same_picture_with_another_kind_is_relabelled_not_ignored(self):
+        bot, api = make()
+        api.kind = "SCOREBOARD"
+        bot.photo(5, 1, "m", 10, "a.png", "image/png", b"same")
+        orig = api.write
+        def w(method, path, actor, **kw):
+            d = orig(method, path, actor, **kw)
+            if path.endswith("/image"):
+                for e in d["evidence"]:
+                    e["kind"] = "ROSTER"          # the server relabelled the duplicate
+            return d
+        api.write = w
+        self.assertIn("ahora cuenta", bot.photo(5, 1, "m", 11, "a.png", "image/png", b"same", "!foto inicio")[0])
