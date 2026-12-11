@@ -37,7 +37,7 @@ migration/         One-off import of the legacy sources (SQLite, SQL Server back
 scripts/           Runbook: session.sh (start/stop/restart/status/logs/doctor/update/backup/...), api.sh (curl with the admin token)
 docs/              Plan, roadmap, architecture, decisions (see below)
 legacy/            Material from outside this system: old schema, database files, stored procedures, old or toy code (reference only)
-docker-compose.yml PostgreSQL + daily backup sidecar + backend (+ Discord bot with `--profile bot`)
+docker-compose.yml PostgreSQL + daily backup sidecar + backend (+ Discord bot with `--profile bot`, dashboards with `--profile web`)
 ```
 
 ## Quick start

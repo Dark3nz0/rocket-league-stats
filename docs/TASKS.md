@@ -99,7 +99,7 @@ Trail added now: every non-GET request (and any error) is logged on logger `acce
 | F-5 | Match feed with notes and image (review mode) | F-1,A-12 | TODO |
 | F-6 | Team and championship pages | F-1,A-6,A-7 | PARTLY DONE: team standings and trophy shelf; name history and logo gallery are not built |
 | F-8 | Crowning dialog after saving a final: ask name / logo / scene only for what `needs*` says | F-4,A-12 | TODO |
-| F-7 | Nginx container + compose service | F-2 | TODO |
+| F-7 | Nginx container + compose service (`web` profile, `WEB_PORT`) | F-2 | DONE |
 | F-10 | Dashboards v1 in `frontend/`: night recap, leaderboard, streaks, trends and week over week, players head to head, team standings, finals and trophies, records, player profile, bots. Plain SVG charts. Checked against the live API with screenshots | F-1 | `npm run build` clean; each page rendered against the live backend | DONE |
 | F-11 | Dashboards still to build: team head to head and team profile, season and quarter reports, most dramatic match, rivalry of the month, capture health and OCR quality (admin), installable PWA | F-10 | | PENDING |
 
