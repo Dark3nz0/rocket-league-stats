@@ -104,6 +104,7 @@ services:
       DISCORD_ALLOWED_USERS: ${DISCORD_ALLOWED_USERS:-}
       BOT_STATE: /data/state.json
       BOT_LANG: ${BOT_LANG:-es}
+      BOT_DRY_RUN: ${BOT_DRY_RUN:-false}
     volumes:
       - bot_data:/data
 
