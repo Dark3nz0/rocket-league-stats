@@ -425,6 +425,14 @@
           "source": {
             "type": "string"
           },
+          "sources": {
+            "description": "Which layers feed the payload: typed, scoreboard, roster (only on GET /{id})",
+            "items": {
+              "description": "Which layers feed the payload: typed, scoreboard, roster (only on GET /{id})",
+              "type": "string"
+            },
+            "type": "array"
+          },
           "status": {
             "type": "string"
           },
@@ -472,6 +480,10 @@
           "at": {
             "format": "date-time",
             "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
           },
           "imageAssetId": {
             "format": "int64",
@@ -3049,6 +3061,46 @@
           {
             "in": "path",
             "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftDto"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "draft-controller"
+        ]
+      }
+    },
+    "/api/v1/matches/drafts/{id}/evidence/{evidenceId}": {
+      "delete": {
+        "operationId": "removeEvidence",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "evidenceId",
             "required": true,
             "schema": {
               "format": "int64",

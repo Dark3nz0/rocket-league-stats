@@ -37,6 +37,7 @@ def run():
             return
         import asyncio
         replies = []
+        has_photo = False
         try:
             for a in msg.attachments:
                 if (a.content_type or "").startswith("image/"):
@@ -44,8 +45,9 @@ def run():
                         replies.append(t("photo_too_big"))
                         continue
                     data = await a.read()
-                    replies += await asyncio.to_thread(bot.photo, msg.channel.id, msg.author.id, msg.author.display_name, msg.id, a.filename, a.content_type, data)
-            if msg.content.startswith("!"):
+                    replies += await asyncio.to_thread(bot.photo, msg.channel.id, msg.author.id, msg.author.display_name, msg.id, a.filename, a.content_type, data, msg.content)
+                    has_photo = True
+            if msg.content.startswith("!") and not (has_photo and bot.is_photo_caption(msg.content)):
                 replies += await asyncio.to_thread(bot.handle, msg.channel.id, msg.author.id, msg.author.display_name, msg.content)
         except Exception:
             log.exception("message failed")

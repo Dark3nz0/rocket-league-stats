@@ -20,8 +20,8 @@ MAX_PHOTO = 10 * 1024 * 1024
 
 WRITE = {"nuevo", "azul", "naranja", "equipo", "equipos", "marcador", "ganador", "modo", "extra", "mz", "nota", "stats", "goles", "asist",
          "salv", "tiros", "puntos", "autogol", "mvp", "bot", "quitar", "final", "campeon", "ok", "cancelar", "deshacer",
-         "borrar", "aqui", "seva", "invitado", "fecha"}
-READ = {"ver", "quienes", "partidos", "borradores", "resumen", "previa", "finales", "historial", "duelo", "ayuda"}
+         "borrar", "aqui", "seva", "invitado", "fecha", "foto"}
+READ = {"ver", "quienes", "partidos", "borradores", "resumen", "previa", "finales", "historial", "duelo", "ayuda", "fotos"}
 
 
 def chunk(text, limit=MAX_REPLY):
@@ -67,7 +67,7 @@ class Store:
         c = self.data.get(str(channel))
         if not isinstance(c, dict):
             c = self.data[str(channel)] = {}
-        for k, v in (("draft", None), ("day", None), ("here", []), ("guests", []), ("saved", [])):
+        for k, v in (("draft", None), ("day", None), ("here", []), ("guests", []), ("saved", []), ("next_kind", None)):
             if k not in c or (isinstance(v, list) and not isinstance(c[k], list)):
                 c[k] = list(v) if isinstance(v, list) else v
         return c
@@ -137,7 +137,7 @@ class Bot:
             if not create:
                 raise S.StateError(t("no_open"))
             d = self.api.write("POST", "/matches/drafts/open", actor, json={"matchDate": day, "source": "DISCORD"})
-        return d["id"], d["payload"] or S.blank(d["matchDate"] or day)
+        return d["id"], S.normalize(d["payload"] or S.blank(d["matchDate"] or day))
 
     def put(self, did, actor, body, old=None):
         """Send the body to the draft. With old, only what changed goes: the rest came from screenshots or earlier commands and is not retyped."""
@@ -201,8 +201,18 @@ class Bot:
     def _side(self, ch, actor, side, names):
         if not names:
             raise ValueError
-        p = self.edit(ch, actor, lambda p: S.set_side(p, side, names))
-        names = [S.canon(n) for n in names]
+        signed = [n for n in names if n[:1] in "+-" and len(n) > 1]
+        if signed:
+            if len(signed) != len(names):
+                raise ValueError    # either every name has + or -, or none does
+            adds, removes = [n[1:] for n in names if n[0] == "+"], [n[1:] for n in names if n[0] == "-"]
+            p = self.edit(ch, actor, lambda p: S.edit_side(p, side, adds, removes))
+            names = [x["playerName"] for x in p["players"] if x["side"] == side and not x["bot"]]
+            if not names:
+                return [t("side_emptied", side=t("Side_blue" if side == "BLUE" else "Side_orange"))]
+        else:
+            p = self.edit(ch, actor, lambda p: S.set_side(p, side, names))
+            names = [S.canon(n) for n in names]
         try:
             r = self.api.get("/teams/resolve", players=",".join(names))
         except ApiError as e:
@@ -376,6 +386,7 @@ class Bot:
         if problems:
             return [t("missing", what=", ".join(problems))]
         self.put(did, actor, body, p)
+        info = self.api.get(f"/matches/drafts/{did}")
         d = self.api.write("POST", f"/matches/drafts/{did}/confirm", actor, json={})
         c = self.store.ch(ch)
         c["saved"] = (c["saved"] + [{"id": d["resultingMatchId"], "by": actor}])[-20:]
@@ -383,6 +394,10 @@ class Bot:
         m = self.api.get(f"/matches/{d['resultingMatchId']}")
         out = [t("saved", id=m["id"], blue=m["blueTeam"] or S.label(body, "BLUE"), bs=m["blueScore"], os=m["orangeScore"],
                  orange=m["orangeTeam"] or S.label(body, "ORANGE"), extra=t("extra_tag") if m.get("wentOvertime") else "")]
+        srcs = [t("src_" + s) for s in (info.get("sources") or []) if s in ("typed", "scoreboard", "roster")]
+        if srcs:
+            n = len(info.get("conflicts") or [])
+            out[0] += "\n" + t("sources_line", src=", ".join(srcs), conf=t("src_conflicts", n=n) if n else "")
         if m.get("mazapanSide"):
             out[0] += t("mz_of", side=t("side_blue" if m["mazapanSide"] == "BLUE" else "side_orange"))
         if m.get("roscaSide"):
@@ -413,6 +428,33 @@ class Bot:
     def _listed(c, name):
         """Already in tonight's list (here or guest), ignoring case: 'hugo' and 'Hugo' are one person."""
         return name.lower() in {x.lower() for x in c["here"] + c["guests"]}
+
+    KINDS = {"inicio": "ROSTER", "start": "ROSTER", "final": "SCOREBOARD"}
+
+    def c_foto(self, ch, actor, args, text):
+        """!foto = the next picture is the final screenshot; !foto inicio = the start one; !foto quitar = drop the last picture."""
+        word = args[0].lower() if args else "final"
+        if word in ("quitar", "remove"):
+            did, _ = self.draft(ch, actor)
+            ev = self.api.get(f"/matches/drafts/{did}").get("evidence") or []
+            if not ev:
+                return [t("photo_none")]
+            last = ev[-1]
+            d = self.api.write("DELETE", f"/matches/drafts/{did}/evidence/{last['id']}", actor)
+            return [t("photo_removed", kind=t("kind_roster" if last.get("kind") == "ROSTER" else "kind_final"), n=len(d.get("evidence") or []))]
+        if word not in self.KINDS or len(args) > 1:
+            raise ValueError
+        self.store.ch(ch)["next_kind"] = self.KINDS[word]
+        self.store.save()
+        return [t("photo_next", kind=t("kind_roster" if self.KINDS[word] == "ROSTER" else "kind_final"))]
+
+    def c_fotos(self, ch, actor, args, text):
+        did, _ = self.draft(ch, actor)
+        ev = self.api.get(f"/matches/drafts/{did}").get("evidence") or []
+        if not ev:
+            return [t("photo_none")]
+        return [t("photos_list", list="\n".join(t("photo_line", n=n, kind=t("kind_roster" if e.get("kind") == "ROSTER" else "kind_final"),
+                                                    read=t("photo_read_yes" if e.get("reader") else "photo_read_no")) for n, e in enumerate(ev, 1)))]
 
     def c_aqui(self, ch, actor, args, text):
         c = self.store.ch(ch)
@@ -535,22 +577,42 @@ class Bot:
                   draws=h["draws"], g1=h["firstGoals"], g2=h["secondGoals"], r1=h["firstRoscas"], r2=h["secondRoscas"], score=ms["score"] if ms else "-")]
 
     # ---- photo ----
-    def photo(self, channel, user_id, user_name, message_id, filename, content_type, data):
+    def photo(self, channel, user_id, user_name, message_id, filename, content_type, data, caption=""):
         if str(user_id) not in self.whitelist:
             return [t("not_allowed")]
         if len(data) > MAX_PHOTO:
             return [t("photo_too_big")]
         with self.lock:
             try:
-                return [m for r in self._photo(channel, user_name, message_id, filename, content_type, data) for m in chunk(r)]
+                return [m for r in self._photo(channel, user_name, message_id, filename, content_type, data, caption) for m in chunk(r)]
             except Exception:
                 log.exception("photo failed")
                 return [t("internal_error")]
 
-    def _photo(self, channel, user_name, message_id, filename, content_type, data):
-        """Any screenshot goes to the open draft of the night; the server tells the start-of-game screenshot from the final table."""
+    def is_photo_caption(self, text):
+        """True for a message like "!foto inicio" sent together with the picture: the picture takes it, it is not run as a command."""
+        try:
+            parts = shlex.split((text or "").strip())
+        except ValueError:
+            return False
+        return bool(parts) and parts[0].startswith("!") and i18n.command(parts[0][1:].lower()) == "foto"
+
+    def _photo_kind(self, ch, caption):
+        """ROSTER / SCOREBOARD when the caption or an earlier !foto says so, otherwise AUTO (the server decides from the numbers)."""
+        if self.is_photo_caption(caption):
+            parts = shlex.split(caption.strip())
+            word = parts[1].lower() if len(parts) > 1 else "final"
+            return self.KINDS.get(word, "AUTO")
+        c = self.store.ch(ch)
+        kind, c["next_kind"] = c["next_kind"] or "AUTO", None
+        self.store.save()
+        return kind
+
+    def _photo(self, channel, user_name, message_id, filename, content_type, data, caption=""):
+        """Any screenshot goes to the open draft of the night; the reply says what it was and shows what the match looks like now."""
         ch, actor = str(channel), f"discord:{user_name}"
         files = {"file": (filename, data, content_type or "image/png")}
+        kind = self._photo_kind(ch, caption)
         try:
             before = None
             try:
@@ -559,17 +621,17 @@ class Bot:
                 if e.status != 404:
                     raise
             d = self.api.write("POST", "/matches/drafts/open/image", actor, files=files,
-                               params={"date": self.day(ch), "source": "DISCORD"})
+                               params={"date": self.day(ch), "source": "DISCORD", "kind": kind})
             evidence = d.get("evidence") or []
             if before is not None and len(evidence) == before:
                 return [t("photo_again")]
             last = evidence[-1] if evidence else {}
             if not last.get("reader"):
-                out = [t("photo_stored")]
-            elif last.get("kind") == "ROSTER":
-                out = [t("photo_roster")]
-            else:
-                out = [t("photo_final")]
+                return [t("photo_stored")]
+            out = [t("photo_roster" if last.get("kind") == "ROSTER" else "photo_final")]
+            if d.get("payload") and d["payload"].get("players"):
+                body, problems = S.finalize(S.normalize(d["payload"]))
+                out.append(S.render(body) + (t("missing_inline", what=", ".join(problems)) if problems else ""))
             if d.get("conflicts"):
                 out.append(t("photo_conflicts", list="\n".join("- " + x for x in d["conflicts"])))
             return ["\n".join(out)]
