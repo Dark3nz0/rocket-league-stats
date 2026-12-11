@@ -4,18 +4,19 @@ Plain-language guide with the four ways to record a match (start screenshot, fin
 
 The bot listens in one private channel (`#💻-rl-capture`) and turns chat into the same capture drafts the API already has
 (see [API.md](../API.md), "Capture drafts"). Documentation is in English; **the commands themselves are Spanish**.
-Prefix: `!`. Status: implemented in `bot/` (v1). Not yet in v1: `!logo` and `!escena` (attach an image to the champion team), the optional shared attendance endpoint, and a reader other than none. Bot replies are in Spanish and live in `bot/rlbot/i18n.py` (Spanish default, English with `BOT_LANG=en`).
+Prefix: `!`. Status: implemented in `bot/` (v1). Not yet: `!logo` and `!escena` (attach an image to the champion team) and the optional shared attendance endpoint. Reading screenshots needs a reader turned on in the backend (`PYTHON_OCR` or `CLAUDE_VISION`, see [CONTRIBUTING-SETUP.md](../CONTRIBUTING-SETUP.md)); without one the pictures are stored and the data is typed. Bot replies are in Spanish and live in `bot/rlbot/i18n.py` (Spanish default, English with `BOT_LANG=en`).
 
 ## How one match is captured
 
-Order does not matter, and everything typed before the photo belongs to the same match:
+Order does not matter, and everything typed or sent before the end belongs to the same match. The server keeps **one open match** (the latest not yet saved or discarded, for the night's date); the bot keeps no draft id, so a bot restart loses nothing.
 
-1. `!azul Hugo Pp Fabri` and `!naranja Krane Mayin` (or `!equipo azul Los Betozz` or `!equipos ...`). The bot asks the API who that roster is (`GET /teams/resolve`) and answers "that is Los Betozz" when the team has a name.
-2. Optional facts while playing: some stats, `!mz`, `!extra`. The bot creates the draft on the first of these (`POST /matches/drafts`, `externalRef` = channel + start time) and updates it with partial updates (`PATCH`), so a bot restart loses nothing.
-3. The end-of-match photo, posted in the channel. The bot attaches it to the open draft (`POST /matches/drafts/{id}/image`). What was typed wins over what a reader reads; the reader only fills the gaps.
-4. `!ver` to check, fixes with the stat commands, then `!ok`.
+1. Teams, typed or from a screenshot: `!azul Hugo Pp Fabri` and `!naranja Krane Mayin` (or `!equipo azul Los Betozz`, `!equipos ...`). `!azul +Hugo -Pp` edits a team without retyping it. The bot asks the API who that roster is (`GET /teams/resolve`) and answers "that is Los Betozz" when the team has a name. A start screenshot also gives names and sides (`!foto inicio`).
+2. Optional facts while playing: some stats, `!mz`, `!extra`. The first of these opens the match (`POST /matches/drafts/open`); later ones update it with partial updates (`PATCH`), sending only what changed.
+3. The end-of-match screenshot, posted in the channel (`!foto` first, or in the same message, makes sure it counts as the final one). The bot sends it to the open match (`POST /matches/drafts/open/image`), and answers with what was read and any differences. What was typed wins over the final screenshot, which wins over the start screenshot. `!foto quitar` removes a wrong one; `!fotos` lists them.
+4. `!ver` to check, fixes with the stat commands, then `!ok`; the bot says where the data came from.
 
-The bot keeps **one open match per channel**. A new photo or `!nuevo` while one is open asks whether to discard it first.
+`!nuevo` discards the open match (if any) and opens an empty one; `!cancelar` only discards.
+Plain-language version for players: [../CAPTURE-GUIDE.md](../CAPTURE-GUIDE.md).
 
 ## Who can use it
 
@@ -26,7 +27,7 @@ An allow-list of Discord user ids in the bot's environment (git-ignored `.env`):
 ### Basic flow
 | Command | Purpose |
 |---|---|
-| (photo, no command) | Attaches the image to the open match, or opens one. With a reader configured, fills in what it can read. |
+| (photo, no command) | Attaches the image to the open match, or opens one. With a reader configured, fills in what it can read; the server decides start or final from the numbers (use `!foto` to say it). |
 | `!nuevo` | Opens an empty match, to type everything by hand. |
 | `!ver` | Shows the open match: sides, score, players, MVP, rosca, super rosca, mazapan (when present), what is still missing and the differences between what was typed and the screenshots. |
 | `!fotos` | Lists the screenshots of the open match (start or final, read or only stored). |

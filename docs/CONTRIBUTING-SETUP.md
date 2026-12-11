@@ -117,7 +117,21 @@ Run the bot: with `APP_SERVICE_TOKEN`, `APP_READONLY_TOKEN` and the three `DISCO
 
 Discord side (for the bot, C-6): in the Discord Developer Portal create an application and a bot, copy the bot token into `.env` as `DISCORD_TOKEN` (never into the repo), enable the Message Content intent, invite the bot to the server with the permissions View Channel, Send Messages, Read Message History and Attach Files, and create one private text channel (for example `#💻-rl-capture`) that only the players and the bot can see. The bot listens only in that channel.
 
-Screenshot reading with a Claude vision model: put `ANTHROPIC_API_KEY=...`, `APP_SCREENSHOT_MODE=READ_AND_STORE` and `APP_SCREENSHOT_READER=CLAUDE_VISION` in `.env` (git-ignored; `.env.example` shows the names), then `docker compose up -d --build backend`. Local reading without an API key: `python ocr-py/tools/export_paddle_onnx.py` once (needs paddleocr and paddle2onnx), then `docker compose --profile ocr up -d --build ocr` and set `APP_SCREENSHOT_READER=PYTHON_OCR,NONE`. Test screenshots for trying a reader live in `legacy/data/screenshots/` (git-ignored, never committed).
+### Reading screenshots (optional)
+
+The bot and the API store every screenshot. Turning on a **reader** also fills in the match from the picture (you always confirm with `!ok`). Settings go in `.env` (git-ignored; `.env.example` shows the names), then restart.
+
+| Reader | What it needs | Settings |
+|---|---|---|
+| `PYTHON_OCR` (local, no key, no cost per photo) | `python ocr-py/tools/export_paddle_onnx.py` once (needs paddleocr and paddle2onnx in a venv; writes about 140 MB to the git-ignored `ocr-py/models/onnx/`), then `docker compose --profile ocr up -d --build ocr` | `APP_SCREENSHOT_MODE=READ_AND_STORE`, `APP_SCREENSHOT_READER=PYTHON_OCR,NONE` |
+| `CLAUDE_VISION` (API, a few cents per photo) | `ANTHROPIC_API_KEY=...` | `APP_SCREENSHOT_MODE=READ_AND_STORE`, `APP_SCREENSHOT_READER=CLAUDE_VISION,NONE` |
+| both, local first | the two above | `APP_SCREENSHOT_READER=PYTHON_OCR,CLAUDE_VISION,NONE` and `APP_SCREENSHOT_PYTHON_OCR_REJECT_REVIEW=true`: a reading the local reader flags for review is read again by Claude |
+
+Then `docker compose up -d --build backend` (or `scripts/session.sh restart`). Check with `scripts/session.sh doctor`. Without a reader the pictures are stored and the data is typed. Accuracy of the local reader on 93 held-out photos: 98.5% of cells, 84 photos fully right (see `ocr-py/README.md`). Test screenshots for trying a reader live in `legacy/data/screenshots/` (git-ignored, never committed).
+
+### Setting up a match night (what people do)
+
+Follow [CAPTURE-GUIDE.md](CAPTURE-GUIDE.md) (players) and [discord-bot/COMMANDS.md](discord-bot/COMMANDS.md) (every command). In short: type the teams or send the start screenshot, play, send the final screenshot, check with `!ver`, save with `!ok`.
 
 Full stack in containers instead: `docker compose up -d --build` (verified on macOS with Colima: db, backup and backend all come up; the API answers on :8080).
 
