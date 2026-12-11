@@ -47,6 +47,8 @@ PUT /api/v1/tournaments/12
 3. `POST /api/v1/matches/drafts/{draftId}/confirm` creates the match (or `/discard`). Drafts survive restarts; `GET /api/v1/matches/drafts?status=PENDING` lists what is waiting.
 
 Typing before the photo (the usual night): `POST /api/v1/matches/drafts` (optional `externalRef`, `source`, `matchDate`, partial `payload`; no image needed), then `PATCH /api/v1/matches/drafts/{id}` with whatever changed (fields sent replace the stored ones, `null` removes one, `players` is replaced whole), then `POST /api/v1/matches/drafts/{id}/image` (multipart `file`; with a reader configured it only fills what was not typed), then `/confirm`. A half-typed draft is only validated at confirm (400 with the missing fields).
+Two screenshots per game: add the start-of-game screenshot with `POST /api/v1/matches/drafts/{id}/image?kind=ROSTER` (names and sides only, numbers ignored) and the final table with `?kind=SCOREBOARD` (the default). `GET /matches/drafts/{id}` shows `evidence[]` and `conflicts[]`. Typed values always win, then the final scoreboard, then the roster screenshot; players are matched by name and alias. See BR-DRAFT-5 and BR-DRAFT-6.
+
 
 Insight for the bot: `GET /api/v1/teams/resolve?players=Hugo,Pp,Fabri` (comma separated; a name may contain spaces) or `?name=Los Betozz` (the team, whether it has a name, `known=false` for a roster that never played together); `GET /api/v1/stats/matchup?team1=&team2=` (record, win chance, rosca / super rosca / mazapan frequency, colors, streaks, form; optional `date` for one session, `from`/`to`, `finalsOnly=true`); `GET /api/v1/stats/teams/{id}/profile` (same block for one team against everybody, same bounds).
 

@@ -14,7 +14,9 @@ import jakarta.validation.Valid;
 import jakarta.validation.Validator;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.function.Function;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -35,7 +37,11 @@ public class DraftController {
     public record DraftDto(long id, String status, String externalRef, String source, String reader, String requestedBy,
                            LocalDate matchDate, Long imageAssetId, String imageUrl,
                            @Schema(description = "Match body to check and confirm; null while nothing has been read or typed")
-                           JsonNode payload, Long resultingMatchId, OffsetDateTime uploadedAt, OffsetDateTime updatedAt) {}
+                           JsonNode payload, Long resultingMatchId, OffsetDateTime uploadedAt, OffsetDateTime updatedAt,
+                           @Schema(description = "Screenshots attached to this draft, oldest first (only on GET /{id})") List<EvidenceDto> evidence,
+                           @Schema(description = "Disagreements between typed values and screenshots (only on GET /{id}); the higher source already won") List<String> conflicts) {}
+
+    public record EvidenceDto(String kind, String reader, Long imageAssetId, String imageUrl, OffsetDateTime at) {}
 
     private static final String SELECT = """
         SELECT id, status, external_ref, source, reader_code, requested_by, match_date, image_asset_id,
@@ -82,8 +88,8 @@ public class DraftController {
         LocalDate day = req != null && req.matchDate() != null ? req.matchDate() : LocalDate.now();
         Long id = audit.track("pending_match_uploads", List.of("id"), "external_ref = :r", Map.of("r", ref == null ? "" : ref), () ->
                 jdbc.queryForObject("""
-                    INSERT INTO pending_match_uploads (match_date, status, extracted_payload, external_ref, source, requested_by)
-                    VALUES (:d, :s, CAST(:p AS jsonb), :r, :src, :by) RETURNING id""",
+                    INSERT INTO pending_match_uploads (match_date, status, extracted_payload, manual_payload, external_ref, source, requested_by)
+                    VALUES (:d, :s, CAST(:p AS jsonb), CAST(:p AS jsonb), :r, :src, :by) RETURNING id""",
                         new MapSqlParameterSource().addValue("d", day).addValue("s", hasPayload ? "OCR_READY" : "PENDING")
                                 .addValue("p", hasPayload ? toJson(payload) : null).addValue("r", ref).addValue("src", src)
                                 .addValue("by", com.thursdayrl.audit.Actor.get()), Long.class));
@@ -99,7 +105,8 @@ public class DraftController {
     public DraftDto patch(@PathVariable long id, @RequestBody JsonNode changes) {
         DraftDto d = requireOpen(id);
         if (changes == null || !changes.isObject()) throw new IllegalArgumentException("body must be a JSON object");
-        ObjectNode merged = d.payload() != null && d.payload().isObject() ? ((ObjectNode) d.payload()).deepCopy() : mapper.createObjectNode();
+        JsonNode typed = manual(id);
+        ObjectNode merged = typed != null && typed.isObject() ? ((ObjectNode) typed).deepCopy() : mapper.createObjectNode();
         changes.fields().forEachRemaining(e -> { if (e.getValue().isNull()) merged.remove(e.getKey()); else merged.set(e.getKey(), e.getValue()); });
         LocalDate day;
         try {
@@ -109,46 +116,39 @@ public class DraftController {
         }
         audit.track("pending_match_uploads", List.of("id"), "id = :id", Map.of("id", id), () ->
                 jdbc.update("""
-                    UPDATE pending_match_uploads SET extracted_payload = CAST(:p AS jsonb), status = 'OCR_READY',
+                    UPDATE pending_match_uploads SET manual_payload = CAST(:p AS jsonb),
                            match_date = COALESCE(:d, match_date), updated_at = NOW() WHERE id = :id""",
                         new MapSqlParameterSource().addValue("p", toJson(merged)).addValue("d", day).addValue("id", id)));
+        recompute(id);
         return get(id);
     }
 
     /**
-     * Attach the photo to an open draft. When a reader is configured it reads the image, but whatever was typed already wins:
-     * the reader only fills the fields that are still empty (and the players, if none were typed).
+     * Attach a screenshot to an open draft as evidence. kind=SCOREBOARD (default) is the final table; kind=ROSTER is the
+     * screenshot taken when the game starts (names, sides and bots only, its numbers are ignored). When a reader is configured
+     * it reads the image; typed values always win, then the final scoreboard, then the roster. The same image sent twice
+     * to one draft is ignored.
      */
     @PostMapping(path = "/{id}/image", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
     @Transactional
-    public DraftDto attachImage(@PathVariable long id, @RequestParam("file") org.springframework.web.multipart.MultipartFile file)
-            throws java.io.IOException {
+    public DraftDto attachImage(@PathVariable long id, @RequestParam("file") org.springframework.web.multipart.MultipartFile file,
+                                @RequestParam(required = false) String kind) throws java.io.IOException {
         DraftDto d = requireOpen(id);
+        String k = kindOf(kind);
         byte[] bytes = file.getBytes();
+        String sha = sha256(bytes);
+        if (!jdbc.queryForList("SELECT id FROM draft_evidence WHERE draft_id = :d AND sha256 = :h", Map.of("d", id, "h", sha), Long.class).isEmpty()) {
+            return get(id);
+        }
         var asset = assets.upload(bytes, file.getOriginalFilename(), file.getContentType());
-        ObjectNode merged = d.payload() != null && d.payload().isObject() ? ((ObjectNode) d.payload()).deepCopy() : mapper.createObjectNode();
         String reader = null;
+        JsonNode reading = null;
         if (props.mode().equals("READ_AND_STORE")) {
             var out = readers.read(bytes, file.getContentType());
             reader = out.reader();
-            if (out.draft() != null) {
-                ObjectNode read = (ObjectNode) mapper.valueToTree(out.draft());
-                read.fields().forEachRemaining(e -> {
-                    if (e.getValue().isNull() || merged.hasNonNull(e.getKey())) return;
-                    if (e.getValue().isArray() && e.getValue().isEmpty()) return;
-                    merged.set(e.getKey(), e.getValue());
-                });
-            }
+            if (out.draft() != null) reading = mapper.valueToTree(out.draft());
         }
-        final String readerCode = reader;
-        final boolean hasPayload = !merged.isEmpty();
-        audit.track("pending_match_uploads", List.of("id"), "id = :id", Map.of("id", id), () ->
-                jdbc.update("""
-                    UPDATE pending_match_uploads SET image_asset_id = :a, reader_code = COALESCE(:rc, reader_code),
-                           extracted_payload = CAST(:p AS jsonb), status = CASE WHEN :has THEN 'OCR_READY' ELSE status END,
-                           updated_at = NOW() WHERE id = :id""",
-                        new MapSqlParameterSource().addValue("a", asset.getId()).addValue("rc", readerCode)
-                                .addValue("p", hasPayload ? toJson(merged) : null).addValue("has", hasPayload).addValue("id", id)));
+        addEvidence(id, k, asset, sha, reader, reading);
         return get(id);
     }
 
@@ -164,7 +164,88 @@ public class DraftController {
     public DraftDto get(@PathVariable long id) {
         var l = jdbc.query(SELECT + " WHERE id = :id", Map.of("id", id), (rs, i) -> map(rs));
         if (l.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "draft " + id);
-        return l.get(0);
+        DraftDto d = l.get(0);
+        var evidence = jdbc.query("SELECT kind, reader_code, image_asset_id, created_at FROM draft_evidence WHERE draft_id = :id ORDER BY id",
+                Map.of("id", id), (rs, i) -> {
+                    Object a = rs.getObject("image_asset_id");
+                    Long asset = a == null ? null : ((Number) a).longValue();
+                    return new EvidenceDto(rs.getString("kind"), rs.getString("reader_code"), asset, asset == null ? null : assets.urlFor(asset),
+                            rs.getObject("created_at", OffsetDateTime.class));
+                });
+        List<String> conflicts = d.status().equals("PENDING") && evidence.isEmpty() ? List.of() : computed(id).conflicts();
+        return new DraftDto(d.id(), d.status(), d.externalRef(), d.source(), d.reader(), d.requestedBy(), d.matchDate(), d.imageAssetId(),
+                d.imageUrl(), d.payload(), d.resultingMatchId(), d.uploadedAt(), d.updatedAt(), evidence, conflicts);
+    }
+
+    // ---- layers: typed (manual_payload) > final scoreboard evidence > roster evidence, merged by DraftMerge into extracted_payload ----
+
+    public static String sha256(byte[] bytes) {
+        try {
+            return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(bytes));
+        } catch (java.security.NoSuchAlgorithmException e) { throw new IllegalStateException(e); }
+    }
+
+    private Function<String, String> canon() {
+        Map<String, String> alias = new HashMap<>();
+        jdbc.query("SELECT lower(a.alias) AS al, lower(p.name) AS nm FROM player_aliases a JOIN players p ON p.id = a.player_id",
+                rs -> { alias.put(rs.getString("al"), rs.getString("nm")); });
+        return n -> { String k = n.trim().toLowerCase(); return alias.getOrDefault(k, k); };
+    }
+
+    private JsonNode jsonOrNull(String s) {
+        try { return s == null ? null : mapper.readTree(s); } catch (com.fasterxml.jackson.core.JsonProcessingException e) { throw new IllegalStateException(e); }
+    }
+
+    private JsonNode manual(long id) {
+        return jsonOrNull(jdbc.queryForObject("SELECT manual_payload::text FROM pending_match_uploads WHERE id = :id", Map.of("id", id), String.class));
+    }
+
+    private record Layer(JsonNode payload, Long assetId, String reader) {}
+
+    private Layer latest(long id, String kind) {
+        var l = jdbc.query("SELECT payload::text AS p, image_asset_id, reader_code FROM draft_evidence WHERE draft_id = :id AND kind = :k ORDER BY id DESC LIMIT 1",
+                Map.of("id", id, "k", kind), (rs, i) -> {
+                    Object a = rs.getObject("image_asset_id");
+                    return new Layer(jsonOrNull(rs.getString("p")), a == null ? null : ((Number) a).longValue(), rs.getString("reader_code"));
+                });
+        return l.isEmpty() ? null : l.get(0);
+    }
+
+    private DraftMerge.Result computed(long id) {
+        Layer board = latest(id, "SCOREBOARD"), roster = latest(id, "ROSTER");
+        return DraftMerge.merge(mapper, manual(id), board == null ? null : board.payload(), roster == null ? null : roster.payload(), canon());
+    }
+
+    /** Recompute extracted_payload, status, image and reader of a draft from its layers. */
+    private void recompute(long id) {
+        Layer board = latest(id, "SCOREBOARD"), roster = latest(id, "ROSTER");
+        var r = DraftMerge.merge(mapper, manual(id), board == null ? null : board.payload(), roster == null ? null : roster.payload(), canon());
+        Layer main = board != null ? board : roster;
+        boolean has = !r.payload().isEmpty();
+        audit.track("pending_match_uploads", List.of("id"), "id = :id", Map.of("id", id), () ->
+                jdbc.update("""
+                    UPDATE pending_match_uploads SET extracted_payload = CAST(:p AS jsonb),
+                           status = CASE WHEN :has THEN 'OCR_READY' ELSE 'PENDING' END,
+                           image_asset_id = COALESCE(:img, image_asset_id), reader_code = COALESCE(:rc, reader_code), updated_at = NOW()
+                    WHERE id = :id""",
+                        new MapSqlParameterSource().addValue("p", has ? toJson(r.payload()) : null).addValue("has", has)
+                                .addValue("img", main == null ? null : main.assetId()).addValue("rc", main == null ? null : main.reader()).addValue("id", id)));
+    }
+
+    /** Append a screenshot as evidence (kind ROSTER or SCOREBOARD) and recompute the draft. reading is the raw reader output or null. */
+    public void addEvidence(long draftId, String kind, com.thursdayrl.assets.Asset asset, String sha, String readerCode, JsonNode reading) {
+        jdbc.update("""
+            INSERT INTO draft_evidence (draft_id, kind, image_asset_id, sha256, reader_code, payload, created_by)
+            VALUES (:d, :k, :a, :h, :rc, CAST(:p AS jsonb), :by)""",
+                new MapSqlParameterSource().addValue("d", draftId).addValue("k", kind).addValue("a", asset.getId()).addValue("h", sha)
+                        .addValue("rc", readerCode).addValue("p", reading == null ? null : toJson(reading)).addValue("by", com.thursdayrl.audit.Actor.get()));
+        recompute(draftId);
+    }
+
+    public static String kindOf(String kind) {
+        String k = kind == null || kind.isBlank() ? "SCOREBOARD" : kind.trim().toUpperCase();
+        if (!k.equals("ROSTER") && !k.equals("SCOREBOARD")) throw new IllegalArgumentException("kind must be ROSTER or SCOREBOARD");
+        return k;
     }
 
     /** Replace the match body of a draft (a correction). The body is validated like POST /matches. */
@@ -174,9 +255,10 @@ public class DraftController {
         requireOpen(id);
         audit.track("pending_match_uploads", List.of("id"), "id = :id", Map.of("id", id), () ->
                 jdbc.update("""
-                    UPDATE pending_match_uploads SET extracted_payload = CAST(:p AS jsonb), status = 'OCR_READY',
+                    UPDATE pending_match_uploads SET manual_payload = CAST(:p AS jsonb),
                            match_date = COALESCE(:d, match_date), updated_at = NOW() WHERE id = :id""",
                         new MapSqlParameterSource().addValue("p", toJson(body)).addValue("d", body.playedOn()).addValue("id", id)));
+        recompute(id);
         return get(id);
     }
 
@@ -243,7 +325,7 @@ public class DraftController {
                     rs.getString("reader_code"), rs.getString("requested_by"), rs.getObject("match_date", LocalDate.class),
                     asset, asset == null ? null : assets.urlFor(asset), payload == null ? null : mapper.readTree(payload),
                     m == null ? null : ((Number) m).longValue(), rs.getObject("uploaded_at", OffsetDateTime.class),
-                    rs.getObject("updated_at", OffsetDateTime.class));
+                    rs.getObject("updated_at", OffsetDateTime.class), List.of(), List.of());
         } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
             throw new IllegalStateException(e);
         }

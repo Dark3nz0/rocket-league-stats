@@ -376,6 +376,21 @@
       },
       "DraftDto": {
         "properties": {
+          "conflicts": {
+            "description": "Disagreements between typed values and screenshots (only on GET /{id}); the higher source already won",
+            "items": {
+              "description": "Disagreements between typed values and screenshots (only on GET /{id}); the higher source already won",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "evidence": {
+            "description": "Screenshots attached to this draft, oldest first (only on GET /{id})",
+            "items": {
+              "$ref": "#/components/schemas/EvidenceDto"
+            },
+            "type": "array"
+          },
           "externalRef": {
             "type": "string"
           },
@@ -446,6 +461,29 @@
           },
           "validTo": {
             "format": "date",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "EvidenceDto": {
+        "description": "Screenshots attached to this draft, oldest first (only on GET /{id})",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "imageAssetId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "imageUrl": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "reader": {
             "type": "string"
           }
         },
@@ -2911,6 +2949,14 @@
               "format": "int64",
               "type": "integer"
             }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -2975,6 +3021,14 @@
             "required": false,
             "schema": {
               "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
               "type": "string"
             }
           }
