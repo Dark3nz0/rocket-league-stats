@@ -59,8 +59,26 @@ services:
       APP_SCREENSHOT_MODE: ${APP_SCREENSHOT_MODE:-STORE_ONLY}
       APP_SCREENSHOT_READER: ${APP_SCREENSHOT_READER:-NONE}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      APP_SCREENSHOT_PYTHON_OCR_URL: ${APP_SCREENSHOT_PYTHON_OCR_URL:-http://ocr:8000}
+      APP_SCREENSHOT_PYTHON_OCR_REJECT_REVIEW: ${APP_SCREENSHOT_PYTHON_OCR_REJECT_REVIEW:-false}
     volumes:
       - match_uploads:/app/uploads
+
+  # Local OCR service (profile "ocr": docker compose --profile ocr up -d --build ocr). Used by the PYTHON_OCR reader. Big image
+  # (about 3 GB: PaddleOCR + models), built once. Not started by default and not reachable from outside the compose network.
+  ocr:
+    profiles: ["ocr"]
+    build: ./ocr-py
+    container_name: rl_ocr
+    restart: unless-stopped
+    environment:
+      OCR_ENGINE: ${OCR_ENGINE:-paddleocr}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/health').status == 200 else 1)"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
 
   # Discord bot (profile "bot": docker compose --profile bot up -d --build bot). Gets only the editor and read-only tokens, never admin.
   bot:

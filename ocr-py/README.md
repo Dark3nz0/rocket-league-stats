@@ -75,3 +75,13 @@ Rounds (what changed, kept or rejected):
 What is left in PaddleOCR (about 1% of cells: the most tilted photos, where rows pair with the wrong name, plus a few missed digits and own goals): a whole team header not found in a few photos, own goals (the team score is
 higher than the goals of its rows), and a few misreads of small digits. Suspected typos in `final.csv` where PaddleOCR and
 RapidOCR agree with each other against it: see `docs/TASKS.md` C-16.
+
+## Running as a service (PYTHON_OCR reader)
+
+`server.py` exposes `POST /read` (raw image bytes) and `GET /health`. The backend `PythonOcrReader`
+(`app.screenshots.reader=PYTHON_OCR,...`) calls it and logs the review flags. With
+`APP_SCREENSHOT_PYTHON_OCR_REJECT_REVIEW=true`, flagged readings fall through to the next reader (for example CLAUDE_VISION).
+
+`docker compose --profile ocr up ocr` builds the image. PaddleOCR segfaults during prediction on Linux arm64
+containers, so use `OCR_ENGINE=rapidocr` there (96.8% cells on holdout vs 99.0% for Paddle + digit model),
+or run `python server.py` natively on the host and point the backend at `http://host.docker.internal:8000`.
