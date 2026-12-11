@@ -102,4 +102,4 @@ A player who left and was replaced by a bot is normal: the final screenshot may 
 
 - The automatic reading of pictures needs a reader turned on (the local Python reader or Claude vision); see `ocr-py/README.md` and `docs/CONTRIBUTING-SETUP.md`. Without one the bot still stores the pictures and everything is typed.
 - Programs (the web or phone app, scripts) use the same ideas through the API: `POST /api/v1/matches/drafts/open/image` (kind AUTO, ROSTER or SCOREBOARD), `GET` and `POST /api/v1/matches/drafts/open`, `PATCH /api/v1/matches/drafts/{id}`; see `docs/API.md` and rules BR-DRAFT-5 to BR-DRAFT-7 in `docs/BLUEPRINT.md`.
-- Not yet verified: how well the start screenshot (all zeros) is read by the automatic reader; only final scoreboards were measured so far. If a start picture is misread, type the teams.
+- Start screenshots are rare in practice, so scenarios A and D are supported but have low priority; B and C are the usual ways. Not yet verified: how well the start screenshot (all zeros) is read by the automatic reader; only final scoreboards were measured so far. If a start picture is misread, type the teams.
