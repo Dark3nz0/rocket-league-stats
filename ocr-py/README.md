@@ -82,6 +82,8 @@ RapidOCR agree with each other against it: see `docs/TASKS.md` C-16.
 (`app.screenshots.reader=PYTHON_OCR,...`) calls it and logs the review flags. With
 `APP_SCREENSHOT_PYTHON_OCR_REJECT_REVIEW=true`, flagged readings fall through to the next reader (for example CLAUDE_VISION).
 
-`docker compose --profile ocr up ocr` builds the image. PaddleOCR segfaults during prediction on Linux arm64
-containers, so use `OCR_ENGINE=rapidocr` there (96.8% cells on holdout vs 99.0% for Paddle + digit model),
-or run `python server.py` natively on the host and point the backend at `http://host.docker.internal:8000`.
+Docker: export the models once (`python tools/export_paddle_onnx.py`, needs paddleocr and paddle2onnx and a prior paddleocr run; writes git-ignored `models/onnx/`, about 140 MB),
+then `docker compose --profile ocr up --build ocr`. The image runs the `paddle_onnx` engine (Paddle models through onnxruntime) because Paddle itself
+segfaults during prediction on Linux arm64. Holdout: paddle_onnx 98.5% cells, 89% photos fully right; paddleocr 99.0% / 92%; rapidocr 96.8% / 63%.
+
+Tested and rejected: homography (perspective) correction from the header grid lowered accuracy (holdout 98.0% vs 98.5%), same outcome as the earlier keystone attempt.
