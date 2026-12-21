@@ -28,3 +28,17 @@ button { cursor:pointer; }
 a { color:var(--blue); }
 .win { color:#86efac; } .loss { color:#fca5a5; }
 @media (max-width:600px) { main { padding:.6rem; } th, td { padding:.3rem .4rem; font-size:.9rem; } }
+/* Boards: light, like the old desktop screens, so the exported PNG looks the same */
+.board { background:#f0f0f0; color:#111; padding:1rem 1.2rem; border-radius:6px; font-family:Segoe UI, system-ui, sans-serif; overflow-x:auto; }
+.board .head { display:grid; grid-template-columns:max-content 1fr; gap:.1rem 2rem; font-size:1.3rem; margin:0 0 .8rem; }
+.board .head dt { margin:0; } .board .head dd { margin:0; }
+.board .cap { margin:0 0 .6rem; color:#444; }
+.board table.grid { border-collapse:collapse; background:#fff; font-size:.95rem; }
+.board table.grid th, .board table.grid td { border:1px solid #bbb; padding:.3rem .7rem; color:#111; text-align:left; white-space:nowrap; }
+.board table.grid th { background:#fafafa; font-weight:500; }
+.board table.grid tbody tr:nth-child(even) td { background:#add8e6; }
+.board .cards { display:flex; flex-wrap:wrap; gap:1rem; }
+.board table.card2 { width:auto; min-width:15rem; } .board .card2 td { background:#fff !important; }
+.board .card2 td.g { background:#90ee90 !important; } .board .card2 td.r { background:#f00 !important; color:#fff; }
+.board .awards { display:grid; grid-template-columns:repeat(3,minmax(14rem,1fr)); gap:1.4rem 2rem; font-size:1.2rem; }
+.board .award .t { font-size:1.1rem; } .board .award .n { font-size:1.2rem; margin-top:.2rem; } .board .award .s { color:#555; font-size:.85rem; }

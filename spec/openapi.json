@@ -119,6 +119,81 @@
         },
         "type": "object"
       },
+      "AwardDto": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "playerId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "together": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "AwardPlayerDto": {
+        "properties": {
+          "goals": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "losses": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "mvps": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "playerId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "wins": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "AwardsDto": {
+        "properties": {
+          "bestPartners": {
+            "items": {
+              "$ref": "#/components/schemas/AwardDto"
+            },
+            "type": "array"
+          },
+          "bestPlayer": {
+            "$ref": "#/components/schemas/AwardPlayerDto"
+          },
+          "date": {
+            "format": "date",
+            "type": "string"
+          },
+          "matches": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "worstPartners": {
+            "items": {
+              "$ref": "#/components/schemas/AwardDto"
+            },
+            "type": "array"
+          },
+          "worstPlayer": {
+            "$ref": "#/components/schemas/AwardPlayerDto"
+          }
+        },
+        "type": "object"
+      },
       "ChampionDto": {
         "properties": {
           "name": {
@@ -4122,6 +4197,46 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/SessionDetailDto"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "session-controller"
+        ]
+      }
+    },
+    "/api/v1/sessions/{date}/awards": {
+      "get": {
+        "operationId": "awards",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "date",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "exclude",
+            "required": false,
+            "schema": {
+              "default": "",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwardsDto"
                 }
               }
             },

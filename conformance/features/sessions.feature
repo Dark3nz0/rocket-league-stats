@@ -109,3 +109,72 @@ Feature: Nightly recap and head to head
     When I send GET to "/api/v1/stats/head-to-head/players?player1=999999999&player2=999999998"
     Then the response status is 404
 
+
+  Scenario: The night awards come from every match of the night
+    Given I send GET to "/api/v1/sessions/1999-01-01"
+    Then the response status is 404
+    When I send POST to "/api/v1/matches" with JSON
+      """
+      {"playedOn": "{{day}}", "blueTeamName": "{{uid}}-Tab", "orangeTeamName": "{{uid}}-Ucd", "blueScore": 2, "orangeScore": 0,
+       "players": [{"playerName": "{{uid}}-a", "side": "BLUE", "mvp": true}, {"playerName": "{{uid}}-b", "side": "BLUE"}, {"playerName": "{{uid}}-c", "side": "ORANGE"}, {"playerName": "{{uid}}-d", "side": "ORANGE"}]}
+      """
+    And I send POST to "/api/v1/matches" with JSON
+      """
+      {"playedOn": "{{day}}", "blueTeamName": "{{uid}}-Tab", "orangeTeamName": "{{uid}}-Ucd", "blueScore": 2, "orangeScore": 1,
+       "players": [{"playerName": "{{uid}}-a", "side": "BLUE", "mvp": true}, {"playerName": "{{uid}}-b", "side": "BLUE"}, {"playerName": "{{uid}}-c", "side": "ORANGE"}, {"playerName": "{{uid}}-d", "side": "ORANGE"}]}
+      """
+    And I send POST to "/api/v1/matches" with JSON
+      """
+      {"playedOn": "{{day}}", "blueTeamName": "{{uid}}-Tac", "orangeTeamName": "{{uid}}-Ubd", "blueScore": 3, "orangeScore": 1,
+       "players": [{"playerName": "{{uid}}-a", "side": "BLUE", "mvp": true}, {"playerName": "{{uid}}-c", "side": "BLUE"}, {"playerName": "{{uid}}-b", "side": "ORANGE"}, {"playerName": "{{uid}}-d", "side": "ORANGE"}]}
+      """
+    When I send GET to "/api/v1/sessions/{{day}}/awards"
+    Then the response status is 200
+    And the JSON at "$.matches" equals 3
+    And the JSON at "$.bestPlayer.name" equals "{{uid}}-a"
+    And the JSON at "$.bestPlayer.wins" equals 3
+    And the JSON at "$.bestPartners[0].name" equals "{{uid}}-b"
+    And the JSON at "$.bestPartners[0].together" equals 2
+    And the JSON at "$.bestPartners[1].name" equals "{{uid}}-c"
+    And the JSON at "$.worstPlayer.name" equals "{{uid}}-d"
+    And the JSON at "$.worstPartners[0].name" equals "{{uid}}-c"
+    And the JSON at "$.worstPartners[0].together" equals 2
+    And the JSON at "$.worstPartners[1].name" equals "{{uid}}-b"
+    When I send GET to "/api/v1/sessions/{{day}}/awards?exclude={{uid}}-a,{{uid}}-d"
+    Then the JSON at "$.bestPlayer.name" equals "{{uid}}-b"
+    And the JSON at "$.worstPlayer.name" equals "{{uid}}-c"
+    When I send GET to "/api/v1/sessions/1999-01-01/awards"
+    Then the response status is 404
+
+  Scenario: Award ties break by goals, then assists, then saves, then shots
+    When I send POST to "/api/v1/matches" with JSON
+      """
+      {"playedOn": "{{day}}", "blueTeamName": "{{uid}}-Tday", "orangeTeamName": "{{uid}}-Uday", "blueScore": 2, "orangeScore": 0,
+       "players": [{"playerName": "{{uid}}-a", "side": "BLUE", "assists": 3}, {"playerName": "{{uid}}-b", "side": "BLUE", "assists": 1}, {"playerName": "{{uid}}-c", "side": "ORANGE", "assists": 0}, {"playerName": "{{uid}}-d", "side": "ORANGE", "assists": 2}]}
+      """
+    When I send GET to "/api/v1/sessions/{{day}}/awards"
+    Then the JSON at "$.bestPlayer.name" equals "{{uid}}-a"
+    And the JSON at "$.worstPlayer.name" equals "{{uid}}-c"
+    When I send POST to "/api/v1/matches" with JSON
+      """
+      {"playedOn": "{{day2}}", "blueTeamName": "{{uid}}-Tday2", "orangeTeamName": "{{uid}}-Uday2", "blueScore": 2, "orangeScore": 0,
+       "players": [{"playerName": "{{uid}}-a", "side": "BLUE", "saves": 1}, {"playerName": "{{uid}}-b", "side": "BLUE", "saves": 4}, {"playerName": "{{uid}}-c", "side": "ORANGE", "saves": 0}, {"playerName": "{{uid}}-d", "side": "ORANGE", "saves": 2}]}
+      """
+    When I send GET to "/api/v1/sessions/{{day2}}/awards"
+    Then the JSON at "$.bestPlayer.name" equals "{{uid}}-b"
+    And the JSON at "$.worstPlayer.name" equals "{{uid}}-c"
+    When I send POST to "/api/v1/matches" with JSON
+      """
+      {"playedOn": "{{day3}}", "blueTeamName": "{{uid}}-Tday3", "orangeTeamName": "{{uid}}-Uday3", "blueScore": 2, "orangeScore": 0,
+       "players": [{"playerName": "{{uid}}-a", "side": "BLUE", "shots": 5}, {"playerName": "{{uid}}-b", "side": "BLUE", "shots": 2}, {"playerName": "{{uid}}-c", "side": "ORANGE", "shots": 1}, {"playerName": "{{uid}}-d", "side": "ORANGE", "shots": 3}]}
+      """
+    When I send GET to "/api/v1/sessions/{{day3}}/awards"
+    Then the JSON at "$.bestPlayer.name" equals "{{uid}}-a"
+    And the JSON at "$.worstPlayer.name" equals "{{uid}}-c"
+    When I send POST to "/api/v1/matches" with JSON
+      """
+      {"playedOn": "{{day}}", "blueTeamName": "{{uid}}-Tday", "orangeTeamName": "{{uid}}-Uday", "blueScore": 2, "orangeScore": 0,
+       "players": [{"playerName": "{{uid}}-e", "side": "BLUE", "goals": 1}, {"playerName": "{{uid}}-f", "side": "BLUE", "assists": 9}, {"playerName": "{{uid}}-g", "side": "ORANGE"}, {"playerName": "{{uid}}-h", "side": "ORANGE"}]}
+      """
+    When I send GET to "/api/v1/sessions/{{day}}/awards?exclude={{uid}}-a,{{uid}}-b"
+    Then the JSON at "$.bestPlayer.name" equals "{{uid}}-e"

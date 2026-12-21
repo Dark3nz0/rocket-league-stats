@@ -24,7 +24,7 @@ export async function get<T>(path: string, params: Record<string, string | numbe
 export interface PlayerStat {
   playerId: number; name: string; bot: boolean; matchesPlayed: number; wins: number; losses: number; draws: number; winRate: number;
   goals: number; assists: number; saves: number; shots: number; ownGoals: number; mvp: number; roscas: number; superRoscas: number;
-  mazapans?: number; comebackWins?: number; championships?: number; avgGoals: number; avgSaves: number;
+  mazapans?: number; comebackWins?: number; championships?: number; avgGoals: number; avgSaves: number; avgMvp: number; avgRoscas: number;
 }
 export interface TeamStat {
   team_id: number; name: string; has_name: boolean; matches_played: number; wins: number; losses: number; draws: number;
@@ -32,7 +32,7 @@ export interface TeamStat {
 }
 export interface Streak { playerId: number; name: string; currentWinStreak: number; currentLossStreak: number; lastWeek: string }
 export interface SessionRow { date: string; matches: number; teams: number; players: number; roscas: number; finals: number }
-export interface SessionPlayer { playerId: number; name: string; bot: boolean; matches: number; wins: number; losses: number; goals: number; assists: number; saves: number; mvps: number; roscas: number }
+export interface SessionPlayer { playerId: number; name: string; bot: boolean; matches: number; wins: number; losses: number; goals: number; assists: number; saves: number; ownGoals: number; mvps: number; roscas: number }
 export interface SessionBest { playerId: number; name: string; wins: number; losses: number; mvps: number; partners: { name: string; sharedWins: number }[] }
 export interface Session {
   summary: SessionRow; champion: { teamId: number; name: string; titles: number } | null; best: SessionBest | null; worst: SessionBest | null; players: SessionPlayer[];
@@ -54,3 +54,6 @@ export interface H2H {
   firstId: number; secondId: number; matches: number; firstWins: number; secondWins: number; draws: number;
   firstGoals: number; secondGoals: number; firstRoscas: number; secondRoscas: number; mostFrequentScore: { score: string; times: number } | null;
 }
+export interface AwardPlayer { playerId: number; name: string; wins: number; losses: number; mvps: number; goals: number }
+export interface AwardPartner { playerId: number; name: string; together: number }
+export interface Awards { date: string; matches: number; bestPlayer: AwardPlayer | null; bestPartners: AwardPartner[]; worstPlayer: AwardPlayer | null; worstPartners: AwardPartner[] }
