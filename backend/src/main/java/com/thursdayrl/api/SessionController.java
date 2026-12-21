@@ -81,7 +81,9 @@ public class SessionController {
         return new SessionDetailDto(found.get(0), champ, highlight(best, date), highlight(worst, date), shown, teams);
     }
 
-    public record AwardPlayerDto(long playerId, String name, int wins, int losses, int mvps, int goals) {}
+    public record AwardPlayerDto(long playerId, String name, int wins, int losses, int mvps, int goals,
+                                 @com.fasterxml.jackson.annotation.JsonIgnore int assists, @com.fasterxml.jackson.annotation.JsonIgnore int saves,
+                                 @com.fasterxml.jackson.annotation.JsonIgnore int shots) {}
     public record AwardDto(long playerId, String name, int together) {}
     public record AwardsDto(LocalDate date, int matches, AwardPlayerDto bestPlayer, List<AwardDto> bestPartners,
                             AwardPlayerDto worstPlayer, List<AwardDto> worstPartners) {}
@@ -89,8 +91,8 @@ public class SessionController {
     /**
      * The night's awards (BR-SESSION-4), from every match of the night, humans only. Best player = most wins, then most MVPs; worst =
      * the opposite (fewest wins, then fewest MVPs). Best player's partners = teammates they won most matches with (rank 1 is "best
-     * partner", rank 2 "third player who shone"); worst player's partners = teammates they lost most matches with. Ties break by goals (most for the best,
-     * fewest for the worst), then name. exclude = comma separated names left out (regular-player filter).
+     * partner", rank 2 "third player who shone"); worst player's partners = teammates they lost most matches with. Ties break by goals, assists, saves, shots
+     * (most for the best, fewest for the worst), then name. exclude = comma separated names left out (regular-player filter).
      */
     @GetMapping("/{date}/awards")
     public AwardsDto awards(@PathVariable LocalDate date, @RequestParam(defaultValue = "") String exclude) {
@@ -99,17 +101,21 @@ public class SessionController {
         if (found.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "no matches on " + date);
         List<String> skip = java.util.Arrays.stream(exclude.split(",")).map(x -> x.trim().toLowerCase()).filter(x -> !x.isEmpty()).toList();
         List<AwardPlayerDto> humans = jdbc.query("""
-            SELECT s.player_id, p.name, s.wins, s.losses, s.mvps, s.goals FROM v_session_player_summary s JOIN players p ON p.id = s.player_id
+            SELECT s.player_id, p.name, s.wins, s.losses, s.mvps, s.goals, s.assists, s.saves, s.shots FROM v_session_player_summary s JOIN players p ON p.id = s.player_id
             WHERE s.played_on = :d AND NOT s.is_bot""", Map.of("d", date),
-                (rs, i) -> new AwardPlayerDto(rs.getLong(1), rs.getString(2), rs.getInt(3), rs.getInt(4), rs.getInt(5), rs.getInt(6))).stream()
+                (rs, i) -> new AwardPlayerDto(rs.getLong(1), rs.getString(2), rs.getInt(3), rs.getInt(4), rs.getInt(5), rs.getInt(6), rs.getInt(7), rs.getInt(8), rs.getInt(9))).stream()
                 .filter(p -> !skip.contains(p.name().toLowerCase())).toList();
         java.util.Comparator<AwardPlayerDto> byName = java.util.Comparator.comparing(AwardPlayerDto::name);
         var best = humans.stream().min(java.util.Comparator.comparingInt(AwardPlayerDto::wins).reversed()
                 .thenComparing(java.util.Comparator.comparingInt(AwardPlayerDto::mvps).reversed())
-                .thenComparing(java.util.Comparator.comparingInt(AwardPlayerDto::goals).reversed()).thenComparing(byName)).orElse(null);
+                .thenComparing(java.util.Comparator.comparingInt(AwardPlayerDto::goals).reversed())
+                .thenComparing(java.util.Comparator.comparingInt(AwardPlayerDto::assists).reversed())
+                .thenComparing(java.util.Comparator.comparingInt(AwardPlayerDto::saves).reversed())
+                .thenComparing(java.util.Comparator.comparingInt(AwardPlayerDto::shots).reversed()).thenComparing(byName)).orElse(null);
         var worst = humans.stream().min(java.util.Comparator.comparingInt(AwardPlayerDto::wins)
                 .thenComparingInt(AwardPlayerDto::mvps)
-                .thenComparingInt(AwardPlayerDto::goals).thenComparing(byName)).orElse(null);
+                .thenComparingInt(AwardPlayerDto::goals).thenComparingInt(AwardPlayerDto::assists)
+                .thenComparingInt(AwardPlayerDto::saves).thenComparingInt(AwardPlayerDto::shots).thenComparing(byName)).orElse(null);
         return new AwardsDto(date, found.get(0).matches(), best, best == null ? List.of() : teammates(date, best.playerId(), "WIN", skip),
                 worst, worst == null ? List.of() : teammates(date, worst.playerId(), "LOSS", skip));
     }
