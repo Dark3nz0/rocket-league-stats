@@ -40,3 +40,5 @@ a { color:var(--blue); }
 .board .cards { display:flex; flex-wrap:wrap; gap:1rem; }
 .board table.card2 { width:auto; min-width:15rem; } .board .card2 td { background:#fff !important; }
 .board .card2 td.g { background:#90ee90 !important; } .board .card2 td.r { background:#f00 !important; color:#fff; }
+.board .awards { display:grid; grid-template-columns:repeat(3,minmax(14rem,1fr)); gap:1.4rem 2rem; font-size:1.2rem; }
+.board .award .t { font-size:1.1rem; } .board .award .n { font-size:1.2rem; margin-top:.2rem; } .board .award .s { color:#555; font-size:.85rem; }

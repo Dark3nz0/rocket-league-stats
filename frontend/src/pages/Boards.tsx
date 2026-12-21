@@ -1,17 +1,20 @@
 import { useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { toPng } from "html-to-image";
-import { PlayerStat, Session, SessionPlayer, SessionRow, Streak, get } from "../api";
+import { Awards, PlayerStat, Session, SessionPlayer, SessionRow, Streak, get } from "../api";
 import { Async, useData } from "../components/ui";
 
 /** The three classic boards (night summary, this night against the last, all-time), laid out like the old desktop screens so they can be
  *  downloaded as a PNG and pasted in the chat. Bots are left out. */
-type Kind = "night" | "compare" | "alltime";
-const NAMES: Record<Kind, string> = { night: "Night summary", compare: "This night vs last", alltime: "All time" };
+type Kind = "night" | "compare" | "alltime" | "awards";
+const NAMES: Record<Kind, string> = { night: "Night summary", compare: "This night vs last", alltime: "All time", awards: "Night awards" };
+/** Not regular players: left off every board for now (also passed to the awards endpoint). Pp is an alias of Pepe, not a separate player. */
+const NOT_REGULAR = ["Sofi", "Rodri", "Fabri", "Rafa"];
+const regular = (name: string) => !NOT_REGULAR.includes(name);
 
 export default function Boards() {
   const [qs] = useSearchParams();   // ?board=compare opens that board (handy for links and screenshots)
-  const [kind, setKind] = useState<Kind>((["night", "compare", "alltime"] as string[]).includes(qs.get("board") ?? "") ? (qs.get("board") as Kind) : "night");
+  const [kind, setKind] = useState<Kind>((["night", "compare", "alltime", "awards"] as string[]).includes(qs.get("board") ?? "") ? (qs.get("board") as Kind) : "night");
   const [picked, setPicked] = useState("");
   const nights = useData(() => get<SessionRow[]>("/sessions"), []);
   const board = useRef<HTMLDivElement>(null);
@@ -37,6 +40,7 @@ export default function Boards() {
             {kind === "night" && date && <NightBoard date={date} />}
             {kind === "compare" && date && <CompareBoard date={date} prev={prev} />}
             {kind === "alltime" && <AllTimeBoard />}
+            {kind === "awards" && date && <AwardsBoard date={date} />}
           </div>
         </>
       );
@@ -47,7 +51,7 @@ export default function Boards() {
 function NightBoard({ date }: { date: string }) {
   const s = useData(() => get<Session>(`/sessions/${date}`), [date]);
   return <Async state={s}>{(n) => {
-    const ps = n.players.filter((p) => !p.bot).sort((a, b) => b.wins - a.wins || b.goals - a.goals);
+    const ps = n.players.filter((p) => !p.bot && regular(p.name)).sort((a, b) => b.wins - a.wins || b.goals - a.goals);
     return (
       <>
         <dl className="head">
@@ -83,7 +87,7 @@ function CompareBoard({ date, prev }: { date: string; prev?: string }) {
   const old = useData(() => (prev ? get<Session>(`/sessions/${prev}`) : Promise.resolve(null)), [prev]);
   return <Async state={now}>{(n) => <Async state={old}>{(o) => {
     const before = new Map((o?.players ?? []).map((p) => [p.playerId, p]));
-    const ps = n.players.filter((p) => !p.bot).sort((a, b) => a.name.localeCompare(b.name));
+    const ps = n.players.filter((p) => !p.bot && regular(p.name)).sort((a, b) => a.name.localeCompare(b.name));
     return (
       <>
         <p className="cap">Actual: {date} &nbsp; Pasada: {prev ?? "sin noche anterior"}</p>
@@ -109,7 +113,7 @@ function AllTimeBoard() {
   const streaks = useData(() => get<Streak[]>("/stats/players/streaks"), []);
   return <Async state={players}>{(ps) => <Async state={streaks}>{(ss) => {
     const st = new Map(ss.map((s) => [s.playerId, s]));
-    const rows = ps.filter((p) => !p.bot).sort((a, b) => b.wins - a.wins);
+    const rows = ps.filter((p) => !p.bot && regular(p.name)).sort((a, b) => b.wins - a.wins);
     const f = (x: number, d = 3) => x.toFixed(d);
     return (
       <table className="grid">
@@ -121,4 +125,27 @@ function AllTimeBoard() {
       </table>
     );
   }}</Async>}</Async>;
+}
+
+function AwardsBoard({ date }: { date: string }) {
+  const a = useData(() => get<Awards>(`/sessions/${date}/awards`, { exclude: NOT_REGULAR.join(",") }), [date]);
+  return <Async state={a}>{(w) => {
+    const cell = (title: string, who?: string | null, note?: string | null) => (
+      <div className="award"><div className="t">{title}</div><div className="n">{who ?? "-"}</div>{note && <div className="s">{note}</div>}</div>
+    );
+    const b = w.bestPlayer, x = w.worstPlayer;
+    return (
+      <>
+        <p className="cap">Noche {date} &nbsp; {w.matches} partidos</p>
+        <div className="awards">
+          {cell("Mejor Jugador", b?.name, b && `${b.wins} victorias, ${b.mvps} MVP`)}
+          {cell("Mejor Compañero del mejor jugador", w.bestPartners[0]?.name, w.bestPartners[0] && `${w.bestPartners[0].together} victorias juntos`)}
+          {cell("Tercer jugador que hizo lucir bien", w.bestPartners[1]?.name, w.bestPartners[1] && `${w.bestPartners[1].together} victorias juntos`)}
+          {cell("Peor Jugador", x?.name, x && `${x.wins} victorias, ${x.mvps} MVP`)}
+          {cell("Jugador arrastrado por el peor jugador", w.worstPartners[0]?.name, w.worstPartners[0] && `${w.worstPartners[0].together} derrotas juntos`)}
+          {cell("Tercer jugador que no hizo nada", w.worstPartners[1]?.name, w.worstPartners[1] && `${w.worstPartners[1].together} derrotas juntos`)}
+        </div>
+      </>
+    );
+  }}</Async>;
 }

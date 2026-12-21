@@ -54,3 +54,6 @@ export interface H2H {
   firstId: number; secondId: number; matches: number; firstWins: number; secondWins: number; draws: number;
   firstGoals: number; secondGoals: number; firstRoscas: number; secondRoscas: number; mostFrequentScore: { score: string; times: number } | null;
 }
+export interface AwardPlayer { playerId: number; name: string; wins: number; losses: number; mvps: number }
+export interface AwardPartner { playerId: number; name: string; together: number }
+export interface Awards { date: string; matches: number; bestPlayer: AwardPlayer | null; bestPartners: AwardPartner[]; worstPlayer: AwardPlayer | null; worstPartners: AwardPartner[] }

@@ -100,7 +100,7 @@ Trail added now: every non-GET request (and any error) is logged on logger `acce
 | F-6 | Team and championship pages | F-1,A-6,A-7 | PARTLY DONE: team standings and trophy shelf; name history and logo gallery are not built |
 | F-8 | Crowning dialog after saving a final: ask name / logo / scene only for what `needs*` says | F-4,A-12 | TODO |
 | F-12 | Boards page (`/boards`): night summary, this night vs last (green/red cards), all-time table, laid out like the old desktop screens, with a Download PNG button; `?board=compare` or `alltime` opens one | F-1 | DONE |
-| F-13 | Awards board (best player, best partner of the best player, third who shone, worst player, player dragged by the worst, third who did nothing): needs the owner to define the rules first | F-12 | TODO (needs rules) |
+| F-13 | Awards board (best player, best partner of the best player, third who shone, worst player, player dragged by the worst, third who did nothing): `GET /sessions/{date}/awards` (BR-SESSION-4) and the Night awards board; Sofi, Rodri, Fabri and Rafa are left off every board | F-12 | DONE |
 | F-14 | Boards as images without the browser: headless Chrome renders `/boards?board=...` to PNG; bot command to post it in the channel | F-12 | TODO |
 | F-7 | Nginx container + compose service (`web` profile, `WEB_PORT`) | F-2 | DONE |
 | F-10 | Dashboards v1 in `frontend/`: night recap, leaderboard, streaks, trends and week over week, players head to head, team standings, finals and trophies, records, player profile, bots. Plain SVG charts. Checked against the live API with screenshots | F-1 | `npm run build` clean; each page rendered against the live backend | DONE |

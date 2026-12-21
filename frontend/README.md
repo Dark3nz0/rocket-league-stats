@@ -30,7 +30,7 @@ quarter reports, most dramatic match, rivalry of the month, and team head to hea
 
 ## Boards
 
-`#/boards` shows three boards styled like the old desktop screens: the night summary, this night against the previous one (green = better, red = worse; losses, own goals and roscas count lower as better) and the all-time table. **Download PNG** saves the board as an image to paste in the chat; `#/boards?board=compare` (or `alltime`) opens a board directly. Bots are left out. The awards board is not built yet (F-13).
+`#/boards` shows three boards styled like the old desktop screens: the night summary, this night against the previous one (green = better, red = worse; losses, own goals and roscas count lower as better) and the all-time table. **Download PNG** saves the board as an image to paste in the chat; `#/boards?board=compare` (or `alltime`, `awards`) opens a board directly. Bots are left out. A fourth board, **Night awards**, shows the best player, his best partner and the third who shone, the worst player, who was dragged by him and the third who did nothing (rules: BR-SESSION-4). Sofi, Rodri, Fabri and Rafa are not regular players and are left off every board (`NOT_REGULAR` in `Boards.tsx`).
 
 ## Docker
 

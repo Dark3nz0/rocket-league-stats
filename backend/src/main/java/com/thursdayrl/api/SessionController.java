@@ -81,6 +81,52 @@ public class SessionController {
         return new SessionDetailDto(found.get(0), champ, highlight(best, date), highlight(worst, date), shown, teams);
     }
 
+    public record AwardPlayerDto(long playerId, String name, int wins, int losses, int mvps) {}
+    public record AwardDto(long playerId, String name, int together) {}
+    public record AwardsDto(LocalDate date, int matches, AwardPlayerDto bestPlayer, List<AwardDto> bestPartners,
+                            AwardPlayerDto worstPlayer, List<AwardDto> worstPartners) {}
+
+    /**
+     * The night's awards (BR-SESSION-4), from every match of the night, humans only. Best player = most wins, then most MVPs; worst =
+     * the opposite (fewest wins, then fewest MVPs). Best player's partners = teammates they won most matches with (rank 1 is "best
+     * partner", rank 2 "third player who shone"); worst player's partners = teammates they lost most matches with. Ties break by more
+     * losses (best) / fewer losses (worst), then name. exclude = comma separated names left out (regular-player filter).
+     */
+    @GetMapping("/{date}/awards")
+    public AwardsDto awards(@PathVariable LocalDate date, @RequestParam(defaultValue = "") String exclude) {
+        var found = jdbc.query("SELECT played_on, matches, teams, players, roscas, finals FROM v_session_summary WHERE played_on = :d",
+                Map.of("d", date), (rs, i) -> summary(rs));
+        if (found.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "no matches on " + date);
+        List<String> skip = java.util.Arrays.stream(exclude.split(",")).map(x -> x.trim().toLowerCase()).filter(x -> !x.isEmpty()).toList();
+        List<AwardPlayerDto> humans = jdbc.query("""
+            SELECT s.player_id, p.name, s.wins, s.losses, s.mvps FROM v_session_player_summary s JOIN players p ON p.id = s.player_id
+            WHERE s.played_on = :d AND NOT s.is_bot""", Map.of("d", date),
+                (rs, i) -> new AwardPlayerDto(rs.getLong(1), rs.getString(2), rs.getInt(3), rs.getInt(4), rs.getInt(5))).stream()
+                .filter(p -> !skip.contains(p.name().toLowerCase())).toList();
+        java.util.Comparator<AwardPlayerDto> byName = java.util.Comparator.comparing(AwardPlayerDto::name);
+        var best = humans.stream().min(java.util.Comparator.comparingInt(AwardPlayerDto::wins).reversed()
+                .thenComparing(java.util.Comparator.comparingInt(AwardPlayerDto::mvps).reversed())
+                .thenComparingInt(AwardPlayerDto::losses).thenComparing(byName)).orElse(null);
+        var worst = humans.stream().min(java.util.Comparator.comparingInt(AwardPlayerDto::wins)
+                .thenComparingInt(AwardPlayerDto::mvps)
+                .thenComparing(java.util.Comparator.comparingInt(AwardPlayerDto::losses).reversed()).thenComparing(byName)).orElse(null);
+        return new AwardsDto(date, found.get(0).matches(), best, best == null ? List.of() : teammates(date, best.playerId(), "WIN", skip),
+                worst, worst == null ? List.of() : teammates(date, worst.playerId(), "LOSS", skip));
+    }
+
+    /** Teammates of one player on one night ranked by how many matches with that result they shared (top 3, humans only). */
+    private List<AwardDto> teammates(LocalDate date, long player, String result, List<String> skip) {
+        return jdbc.query("""
+            SELECT b.player_id, pl.name, COUNT(*) AS n
+            FROM v_player_match_results a
+            JOIN v_player_match_results b ON b.match_id = a.match_id AND b.side = a.side AND b.player_id <> a.player_id
+            JOIN players pl ON pl.id = b.player_id
+            WHERE a.played_on = :d AND a.player_id = :p AND a.result = :r AND NOT pl.is_bot
+            GROUP BY b.player_id, pl.name ORDER BY n DESC, pl.name""", Map.of("d", date, "p", player, "r", result),
+                (rs, i) -> new AwardDto(rs.getLong(1), rs.getString(2), rs.getInt(3))).stream()
+                .filter(a -> !skip.contains(a.name().toLowerCase())).limit(3).toList();
+    }
+
     private HighlightDto highlight(PlayerNightDto p, LocalDate date) {
         if (p == null) return null;
         List<PartnerDto> partners = jdbc.query("""
