@@ -10,10 +10,11 @@ import Records from "./pages/Records";
 import Finals from "./pages/Finals";
 import PlayerProfile from "./pages/PlayerProfile";
 import Bots from "./pages/Bots";
+import Boards from "./pages/Boards";
 
 const links: [string, string][] = [
   ["/recap", "Night recap"], ["/leaderboard", "Leaderboard"], ["/streaks", "Streaks"], ["/trends", "Trends"], ["/versus", "Head to head"],
-  ["/teams", "Teams"], ["/finals", "Finals & trophies"], ["/records", "Records"], ["/player", "Player"], ["/bots", "Bots"],
+  ["/teams", "Teams"], ["/finals", "Finals & trophies"], ["/records", "Records"], ["/player", "Player"], ["/bots", "Bots"], ["/boards", "Boards"],
 ];
 
 export default function App() {
@@ -38,6 +39,7 @@ export default function App() {
           <Route path="/player" element={<PlayerProfile />} />
           <Route path="/player/:id" element={<PlayerProfile />} />
           <Route path="/bots" element={<Bots />} />
+          <Route path="/boards" element={<Boards />} />
         </Routes>
       </main>
     </>
