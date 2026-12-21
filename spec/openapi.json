@@ -137,6 +137,10 @@
       },
       "AwardPlayerDto": {
         "properties": {
+          "goals": {
+            "format": "int32",
+            "type": "integer"
+          },
           "losses": {
             "format": "int32",
             "type": "integer"
