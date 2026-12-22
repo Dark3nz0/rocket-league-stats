@@ -84,3 +84,6 @@ ocr-py/.venv/
 __pycache__/
 ocr-py/.cache/
 ocr-py/models/onnx/
+
+# macOS
+.DS_Store
