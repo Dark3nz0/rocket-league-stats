@@ -2,7 +2,7 @@
 
 Generated from the status column of [TASKS.md](TASKS.md) by `python3 scripts/progress.py`; do not edit by hand. Done counts 1 and partly done 0.5, every task weighs the same (it counts tasks, not effort). Tasks whose status cannot be read are left out.
 
-## Overall: 64% (117 tasks)
+## Overall: 64% (107 tasks with a readable status, 10 left out)
 
 ```
 ██████████████████████████░░░░░░░░░░░░░░ 64%

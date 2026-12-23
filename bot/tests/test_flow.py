@@ -41,6 +41,10 @@ class FakeApi:
             if not any(e["sha"] == kw["files"]["file"][1] for e in d["evidence"]):
                 d["evidence"].append({"id": len(d["evidence"]) + 1, "sha": kw["files"]["file"][1], "kind": kw["params"].get("kind") if kw["params"].get("kind") != "AUTO" else self.kind, "reader": "PYTHON_OCR"})
             return d
+        if method == "DELETE" and "/drafts/" not in path:
+            if int(path.rsplit("/", 1)[1]) in getattr(self, "gone", set()):
+                raise ApiError(404, "no such match")
+            return {}
         if method == "DELETE":
             eid = int(path.rsplit("/", 1)[1])
             self.drafts[1]["evidence"] = [e for e in self.drafts[1]["evidence"] if e["id"] != eid]
@@ -113,6 +117,33 @@ class Flow(unittest.TestCase):
             del os.environ["BOT_DRY_RUN"]
         self.assertIn("PRUEBA", out[0])
         self.assertFalse([c for c in api.calls if str(c).find("/confirm") >= 0])
+    def test_borrar_forgets_the_match_so_deshacer_does_not_hit_it(self):
+        bot, api = self._ready()
+        bot.handle(5, 1, "m", "!ok")   # dry run: nothing saved, so seed the undo list by hand
+        ch = bot.store.ch("5")
+        ch["saved"] = [{"id": 40, "by": "discord:m"}, {"id": 50, "by": "discord:m"}]
+        bot.handle(5, 1, "m", "!borrar 50")
+        self.assertEqual([40], [x["id"] for x in ch["saved"]])
+    def test_deshacer_on_an_already_deleted_match_forgets_it(self):
+        bot, api = make()
+        api.gone = {50}
+        ch = bot.store.ch("5")
+        ch["saved"] = [{"id": 40, "by": "discord:m"}, {"id": 50, "by": "discord:m"}]
+        bot.handle(5, 1, "m", "!deshacer")
+        self.assertEqual([40], [x["id"] for x in ch["saved"]])
+    def test_dry_run_mode_does_not_tell_to_use_ok(self):
+        import os
+        os.environ["BOT_DRY_RUN"] = "true"
+        try:
+            bot, api = self._ready()
+            out = bot.handle(5, 1, "m", "!ok")
+        finally:
+            del os.environ["BOT_DRY_RUN"]
+        self.assertIn("modo prueba", out[0])
+        self.assertNotIn("Usa !ok", out[0])
+    def test_probar_without_the_switch_points_to_ok(self):
+        bot, api = self._ready()
+        self.assertIn("Usa !ok", bot.handle(5, 1, "m", "!probar")[0])
     def test_mz_marks_both_led(self):
         bot, api = make()
         bot.handle(5, 1, "m", "!nuevo")

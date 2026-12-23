@@ -90,9 +90,9 @@ public class SessionController {
 
     /**
      * The night's awards (BR-SESSION-4), from every match of the night, humans only. Best player = most wins, then most MVPs; worst =
-     * the opposite (fewest wins, then fewest MVPs). Best player's partners = teammates they won most matches with (rank 1 is "best
+     * the opposite (fewest wins, then fewest MVPs) among players with at least one loss. Best player's partners = teammates they won most matches with (rank 1 is "best
      * partner", rank 2 "third player who shone"); worst player's partners = teammates they lost most matches with. Ties break by goals, assists, saves, shots
-     * (most for the best, fewest for the worst), then name. exclude = comma separated names left out (regular-player filter).
+     * (most for the best, fewest for the worst), then name; partners with equal counts are ordered by name. exclude = comma separated names left out (regular-player filter).
      */
     @GetMapping("/{date}/awards")
     public AwardsDto awards(@PathVariable LocalDate date, @RequestParam(defaultValue = "") String exclude) {
@@ -112,7 +112,7 @@ public class SessionController {
                 .thenComparing(java.util.Comparator.comparingInt(AwardPlayerDto::assists).reversed())
                 .thenComparing(java.util.Comparator.comparingInt(AwardPlayerDto::saves).reversed())
                 .thenComparing(java.util.Comparator.comparingInt(AwardPlayerDto::shots).reversed()).thenComparing(byName)).orElse(null);
-        var worst = humans.stream().min(java.util.Comparator.comparingInt(AwardPlayerDto::wins)
+        var worst = humans.stream().filter(p -> p.losses() > 0).min(java.util.Comparator.comparingInt(AwardPlayerDto::wins)
                 .thenComparingInt(AwardPlayerDto::mvps)
                 .thenComparingInt(AwardPlayerDto::goals).thenComparingInt(AwardPlayerDto::assists)
                 .thenComparingInt(AwardPlayerDto::saves).thenComparingInt(AwardPlayerDto::shots).thenComparing(byName)).orElse(null);

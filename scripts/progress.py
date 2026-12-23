@@ -4,7 +4,7 @@ Run from anywhere: python3 scripts/progress.py   (the history comes from git log
 import collections, os, re, subprocess
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-ID = re.compile(r"^[A-Z]+(-[A-Z]+)?-\d+$")
+ID = re.compile(r"^[A-Z]+(-[A-Z]+)?-\d+[a-z]?(\.\d+)?$")
 STATUS = re.compile(r"^(DONE|TODO|PARTLY DONE|PENDING|BACK BURNER|BLOCKED|IN PROGRESS)", re.I)
 AREAS = {"A": "API", "AS": "Asset storage", "BP": "Blueprint and contract", "BOT": "Bots dashboard", "C": "Capture and Discord bot", "DB": "Database",
          "DOC": "Documentation", "DQ": "Data quality", "F": "Frontend", "L": "Long-term operations", "OPS": "Operations", "QA": "Quality",
@@ -21,9 +21,13 @@ def parse(text):
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
         if len(cells) < 3 or not ID.match(cells[0]):
             continue
-        status = next((m.group(1).upper() for m in (STATUS.match(c) for c in reversed(cells[1:])) if m), None)
-        if status is None:
-            status = next((m.group(1).upper() for m in (STATUS.match(c) for c in cells[1:]) if m), "UNKNOWN")
+        # the status is the last cell in nearly every table; otherwise take a short cell (a long description starting with "Pending" is not a status)
+        last = STATUS.match(cells[-1])
+        if last:
+            status = last.group(1).upper()
+        else:
+            short = [c for c in cells[1:] if len(c) <= 40]
+            status = next((m.group(1).upper() for m in (STATUS.match(c) for c in reversed(short)) if m), "UNKNOWN")
         out.append((re.match(r"^[A-Z]+", cells[0]).group(0), status))
     return out
 
@@ -67,7 +71,7 @@ def main():
     L = ["# Project progress", "",
          "Generated from the status column of [TASKS.md](TASKS.md) by `python3 scripts/progress.py`; do not edit by hand. "
          "Done counts 1 and partly done 0.5, every task weighs the same (it counts tasks, not effort). Tasks whose status cannot be read are left out.", "",
-         f"## Overall: {pct(rows):.0f}% ({len(rows)} tasks)", "", "```", f"{bar(pct(rows), 40)} {pct(rows):.0f}%", "```", ""]
+         f"## Overall: {pct(rows):.0f}% ({sum(1 for _, s in rows if s != 'UNKNOWN')} tasks with a readable status, {sum(1 for _, s in rows if s == 'UNKNOWN')} left out)", "", "```", f"{bar(pct(rows), 40)} {pct(rows):.0f}%", "```", ""]
     L += ["```mermaid", "pie showData title Tasks by status"]
     for s in ("DONE", "PARTLY DONE", "TODO", "PENDING", "BACK BURNER", "BLOCKED", "IN PROGRESS", "UNKNOWN"):
         if total[s]:
