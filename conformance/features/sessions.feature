@@ -178,3 +178,21 @@ Feature: Nightly recap and head to head
       """
     When I send GET to "/api/v1/sessions/{{day}}/awards?exclude={{uid}}-a,{{uid}}-b"
     Then the JSON at "$.bestPlayer.name" equals "{{uid}}-e"
+
+  Scenario: A player who only drew is never the worst player of the night
+    When I send POST to "/api/v1/matches" with JSON
+      """
+      {"playedOn": "{{day}}", "blueTeamName": "{{uid}}-Tx", "orangeTeamName": "{{uid}}-Ux", "blueScore": 1, "orangeScore": 1,
+       "players": [{"playerName": "{{uid}}-a", "side": "BLUE"}, {"playerName": "{{uid}}-b", "side": "ORANGE"}]}
+      """
+    Then the response status is 201
+    When I send GET to "/api/v1/sessions/{{day}}/awards"
+    Then the response status is 200
+    And the JSON at "$.worstPlayer" is null
+    When I send POST to "/api/v1/matches" with JSON
+      """
+      {"playedOn": "{{day}}", "blueTeamName": "{{uid}}-Ty", "orangeTeamName": "{{uid}}-Uy", "blueScore": 2, "orangeScore": 0,
+       "players": [{"playerName": "{{uid}}-a", "side": "BLUE"}, {"playerName": "{{uid}}-c", "side": "ORANGE"}]}
+      """
+    And I send GET to "/api/v1/sessions/{{day}}/awards"
+    Then the JSON at "$.worstPlayer.name" equals "{{uid}}-c"

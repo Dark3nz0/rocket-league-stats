@@ -398,13 +398,16 @@ class Bot:
             return [t("missing", what=", ".join(problems))]
         self.put(did, actor, body, p)
         r = self.api.write("POST", f"/matches/drafts/{did}/dry-run", actor, json={})
-        out = t("dry_ok", blue=r.get("blueTeamName") or S.label(body, "BLUE"), bs=r["blueScore"], os=r["orangeScore"],
+        out = t("dry_mode" if self._dry_mode() else "dry_ok", blue=r.get("blueTeamName") or S.label(body, "BLUE"), bs=r["blueScore"], os=r["orangeScore"],
                 orange=r.get("orangeTeamName") or S.label(body, "ORANGE"), players=", ".join(r.get("players") or []))
         if r.get("crowned"):
             out += t("dry_crown", label=r.get("champion"))
         return [out]
+    @staticmethod
+    def _dry_mode():
+        return os.environ.get("BOT_DRY_RUN", "").lower() in ("1", "true", "yes")
     def c_ok(self, ch, actor, args, text):
-        if os.environ.get("BOT_DRY_RUN", "").lower() in ("1", "true", "yes"):
+        if self._dry_mode():
             return self._dry(ch, actor)
         did, p = self.draft(ch, actor)
         body, problems = S.finalize(p)
@@ -439,7 +442,11 @@ class Bot:
         if not mine:
             return [t("nothing_to_undo")]
         mid = mine[-1]["id"]
-        self.api.write("DELETE", f"/matches/{mid}", actor)
+        try:
+            self.api.write("DELETE", f"/matches/{mid}", actor)
+        except ApiError as e:
+            if e.status != 404:   # 404 = already deleted some other way: just forget it
+                raise
         c["saved"].remove(mine[-1])
         self.store.save()
         return [t("undone", id=mid)]
@@ -447,6 +454,9 @@ class Bot:
     def c_borrar(self, ch, actor, args, text):
         mid = nat(args[0])
         self.api.write("DELETE", f"/matches/{mid}", actor)
+        c = self.store.ch(ch)
+        c["saved"] = [s for s in c["saved"] if s["id"] != mid]
+        self.store.save()
         return [t("undone", id=mid)]
 
     @staticmethod
