@@ -80,6 +80,7 @@ The report lists anything that did not reconcile with the old summary tables, an
 | [docs/VISUAL-OVERVIEW.md](docs/VISUAL-OVERVIEW.md) | pictures: architecture, how a match gets in, roadmap, main tables |
 | [docs/BLUEPRINT.md](docs/BLUEPRINT.md) | know what is fixed, the business rules, and how to rebuild it in another stack |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | see what comes next and what is deliberately not being done yet |
+| [docs/PROGRESS.md](docs/PROGRESS.md) | charts of how far the project is, by area and over time (generated) |
 | [docs/TASKS.md](docs/TASKS.md) | pick a task (granular, with dependencies) and find the open product questions |
 | [docs/CONTRIBUTING-SETUP.md](docs/CONTRIBUTING-SETUP.md) | set up your machine |
 | [docs/REVIEW.md](docs/REVIEW.md) | see why the schema and migration are shaped the way they are |
