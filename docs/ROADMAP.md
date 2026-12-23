@@ -74,4 +74,4 @@ Collisions per session, demolitions per match, times demolished, ping, match dur
 - Rankings or ratings systems (Elo and similar); the data supports them later as views
 
 ## How this document is kept honest
-Each horizon item points to task ids; when a task changes status in TASKS.md, move the item here. Anything new that is requested but not scheduled goes into "Explicitly not now" or "Version 10" instead of being lost in chat.
+The charts of how far the project is are in [PROGRESS.md](PROGRESS.md); refresh them with `python3 scripts/progress.py` after changing statuses in TASKS.md. Each horizon item points to task ids; when a task changes status in TASKS.md, move the item here. Anything new that is requested but not scheduled goes into "Explicitly not now" or "Version 10" instead of being lost in chat.
